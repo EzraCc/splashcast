@@ -1,6 +1,6 @@
 {
   "site_id": "hutto",
-  "generated_at": "2026-11-28T19:56:56",
+  "generated_at": "2026-11-29T07:26:49",
   "site_geometry": {
     "site_px": [
       1695.7281029931903,
@@ -28,10 +28,10 @@
   "launch_dates": [
     {
       "target_date": "2026-12-05",
-      "capture_date": "2026-11-28",
-      "lead_days": 7,
-      "label": "Sat, Dec 5 (T-7)",
-      "data_path": "data/hutto/live/2026-12-05/splash_zones_captured_2026-11-28.json",
+      "capture_date": "2026-11-29",
+      "lead_days": 6,
+      "label": "Sat, Dec 5 (T-6)",
+      "data_path": "data/hutto/live/2026-12-05/splash_zones_captured_2026-11-29.json",
       "history_path": "data/hutto/live/2026-12-05/points_history.json",
       "real_flight_paths": []
     },
