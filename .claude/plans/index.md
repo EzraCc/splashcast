@@ -15,3 +15,4 @@
 | Descent physics upgrade (vector easing, shear, apogee velocity, Coriolis) | in-progress | high | refinement | descent-physics-upgrade.md | 2026-12-03 |
 | High-altitude backtest (BALLS tracks vs. reanalysis) | backlog | medium | new-feature | high-altitude-backtest.md | 2026-12-03 |
 | Multi-stage recovery as one flight | backlog | low | new-feature | multi-stage-recovery.md | 2026-12-03 |
+| Time-of-day playback + on-map time overlay | backlog | medium | new-feature | time-playback-and-overlay.md | 2026-12-03 |
