@@ -24,11 +24,38 @@ What exists today (checked 2026-12-03):
 The landing delta is the sum of errors along the whole descent. The goal is to split it by
 altitude band, so a miss can be attributed rather than just measured.
 
+### User's approach (2026-12-03)
+1. Forecast winds are means; real wind varies around them, with a spread that may or may not be published.
+2. Each band should carry a ±1σ envelope (about 68%) around the mean, for speed and direction, not
+   just one value.
+3. A real flight gives lat/lon/alt through the descent.
+4. Calculate real main and drogue rates automatically (drogue from a 2-3k ft window and down, main
+   similarly, density-scaled to ground equivalent as today) and drive the sim with them. The sim's
+   vertical timeline has to match the real one.
+5. The sim steps every 50 ft. For each step, compare the sim's lat/lon change to the real lat/lon change
+   **for that step alone** (isolated, not accumulated). Map the isolated delta along the whole descent path
+   and list it in a table. Later, colour each band by how far outside its ±σ envelope the real
+   motion was. That isolates altitudes where shear layers etc. were.
+
+### Data reality check (2026-12-03, local logs)
+- The AIM XTRA logs (houston_south J270/J435) have GPS fixes at **1 Hz**, even though rows are 20 Hz. At
+  1 Hz a drogue at 80-100 fps covers 80-100 ft between fixes, so a 50 ft drogue band often holds
+  **no fix at all**. Under a 20 fps main, a 50 ft band is about 2.5 fixes.
+- GPS horizontal noise (about ±10 ft per fix) is comparable to a 50 ft band's own drift: 20 mph
+  under a 20 fps main is about 73 ft per band. So isolated 50 ft deltas will be noisy. The cumulative
+  path is clean.
+- The BlueRaven LR logs (apache_pass, hutto) carry a **constant** lat/lon through descent, so there's no GPS
+  in them. Those flights depend on a separate tracker file (events/Fluctus/KML) for a track.
+
 ## Tasks
 - [ ] Per-band comparison in `analyze_real_flight.py`: resample the GPS descent to the
       sim's altitude grid (or each model's real levels), and record the real horizontal position
       and velocity per band against the modelled path, for the HRRR-analysis "actual" and each
       forecast model, all driven by the same real apogee, real rates and real launch time.
+- [ ] **Vertical timeline from the real flight.** For isolated bands, drive each band with the
+      *measured* time spent in it, interpolated from GPS/baro altitude vs time. Rate mismatch then
+      can't masquerade as wind error. The full-descent re-sim still uses the auto-calculated,
+      density-scaled rates (`implied_ground_rate()`); report rate error per band separately.
 - [ ] **Re-anchored deltas.** Restart the sim from the real GPS position/velocity at the top of each
       band, and measure only that band's error. This separates error that *enters* in a band from
       error inherited from above. That's what points at a specific shear layer or altitude.
@@ -46,6 +73,17 @@ altitude band, so a miss can be attributed rather than just measured.
       letting one dropout look like a shear layer. Use GPS positions, never a board's INS-derived
       velocity, unless it's verified against the board's sensor limits (see the retired BlueRaven
       unit in memory).
+- [ ] **Per-band wind σ (phase 2).** Deterministic models publish no spread. Two sources:
+      (a) **empirical**, from our own History: forecast vs HRRR f00 wind error per model × altitude
+      band × lead time, already captured every 6h for every site. It's calibrated to our sites and
+      needs no new feed. (b) Ensemble members (GEFS, ECMWF ENS, ICON-EPS, GEM ens) via Open-Meteo's
+      ensemble API, if pressure-level winds are on the free tier (unverified). Start with (a).
+- [ ] Compute σ in **u/v components**, not speed/direction. Direction σ blows up as wind speed goes to zero,
+      and the sim already interpolates in u/v. Convert to speed/direction only for display.
+- [ ] **Score each isolated band**: predicted band drift σ ≈ σ_wind × Δt_band. z = |isolated
+      delta| / σ_band. Colour bands by z (inside 1σ / 1-2σ / >2σ). In 2D, the 1σ region is an
+      ellipse. A 1σ ellipse holds about 39% of outcomes, not 68%; 68% needs about 1.5σ. Label the colour
+      classes by what they really contain.
 - [ ] Summary output: a per-band delta table in the summary JSON. Publish derived per-band
       deltas only. The raw track stays private, as today.
 - [ ] Visualise: in 3D History, draw the real GPS descent (solid) against the modelled path
@@ -60,6 +98,10 @@ altitude band, so a miss can be attributed rather than just measured.
 ## Decisions
 - 2026-12-03 (user): measure and explain deltas on real flights **before** building any
   probabilistic zone. There isn't enough clean real-flight data yet to calibrate predictions.
+- 2026-12-03 (user): isolated per-band deltas (sim vs real displacement for each band alone),
+  not only accumulated deltas. Shown as a map along the path and as a table, later coloured by σ.
+- 2026-12-03: per-band σ is used to **score real-flight deltas**. It does not un-defer
+  probabilistic zones. The empirical σ table is a building block that plan can reuse later.
 - Each model is compared on its own. Profiles are never blended to find shear (that would muddy
   attribution). The HRRR f00 analysis is compared as a separate "actual" member.
 
@@ -67,8 +109,10 @@ altitude band, so a miss can be attributed rather than just measured.
 - (none yet)
 
 ## Open questions
-- Band size: a fixed grid (e.g. 500 ft), or each model's own level boundaries? The latter
-  shows directly whether errors cluster inside level gaps.
+- ~~Band size: fixed grid or model levels?~~ Partly answered 2026-12-03: compute isolated deltas
+  at the sim's 50 ft step (user). Still open: what to **display/score** at, given 1 Hz GPS (drogue
+  bands often have no fix). Options: aggregate to 250-500 ft, aggregate to each model's level gaps,
+  or smooth the GPS track first (e.g. a spline or Kalman fit) and difference that.
 - Which of the 7 flights have clean enough GPS through the descent to use? Triage needed.
 - Should the BALLS-specific backtest ([high-altitude-backtest.md](high-altitude-backtest.md))
   reuse this per-band core? It should. That plan's implied-wind task becomes a special case of this one.
