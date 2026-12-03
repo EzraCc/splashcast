@@ -59,11 +59,12 @@ data, and the regime split.
       the drawn profile stop at min(site waiver, ~105k ft). The user can still *type* a higher
       apogee. The sim then carries the vehicle's horizontal velocity with zero wind above the
       data ceiling and back down (see descent-physics-upgrade).
-- [ ] **Hidden over-waiver unlock, all sites: `?breakWaiverP=1`.** Lets the typed apogee exceed
+- [ ] **Hidden over-waiver unlock, all sites: `?isWaiverUnlocked=1`.** Lets the typed apogee exceed
       the site's waiver (for building splash data for FAA waiver-increase applications). Only ever
       entered by hand in the URL, with no GUI control or link anywhere. Once seen, persist it
       (localStorage) so it survives reloads and the param can be dropped. Decide how to clear it
-      (e.g. `?breakWaiverP=0`). Keep it out of generated permalinks.
+      (e.g. `?isWaiverUnlocked=0`). Keep it out of generated permalinks. Use the same name for
+      the internal flag and the localStorage key.
 - [ ] README and `docs/adding-a-site.md`: document the new regime and the timezone field.
 
 ## Decisions
@@ -76,9 +77,13 @@ data, and the regime split.
 - 2026-12-03 (user): Splashcast shows only up to about 105k ft, where the wind models stop, but
   accepts typed apogees above that. Above the data there is no wind; horizontal velocity
   is carried through and bled off by drag on the way down.
-- 2026-12-03 (user): exceeding a site's waiver is allowed at every site, but only via the
-  hand-entered hidden `?breakWaiverP=1` param, stored behind the scenes. Use case: FAA
-  waiver-increase applications.
+- 2026-12-03 (user): exceeding a site's waiver is allowed at every site, but only via a
+  hand-entered hidden URL param, stored behind the scenes. Use case: FAA waiver-increase
+  applications.
+- ~~Param name `?breakWaiverP=1`~~ — superseded 2026-12-03: renamed to `?isWaiverUnlocked=1`
+  (user's choice), matching the codebase's `is`/`has` boolean prefix style rather than a
+  Lisp-style `P` suffix.
+- Param, internal flag and localStorage key are all named `isWaiverUnlocked`.
 - 2026-12-03 (user): times are site-local everywhere a user sees them. Launch window opens 09:00
   local. UTC is internal normalization only.
 
