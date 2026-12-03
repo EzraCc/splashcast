@@ -136,6 +136,64 @@ def _locked(profile, apogee_ft, phases, step_ft=50.0):
     return x, y
 
 
+VEER = [(0.0, 8.0, 180.0), (3000.0, 25.0, 220.0), (9000.0, 45.0, 260.0), (20000.0, 70.0, 280.0)]
+
+
+def test_drift_segment_chained_matches_simulate():
+    """Whole phases through drift_segment(), velocity carried across, equal simulate() exactly."""
+    phases = [(90.0, 15000.0, 1500.0), (20.0, 1500.0, 0.0)]
+    want = sz.simulate(VEER, 15000.0, phases, ELEV_FT, step_ft=50.0, apogee_vel_ftps=(120.0, -40.0), lat_deg=LAT)
+    x = y = 0.0
+    vel = (120.0, -40.0)
+    for rate, top, bottom in phases:
+        dx, dy, vx, vy = sz.drift_segment(VEER, top, bottom, ELEV_FT, ground_rate_ftps=rate, vel_ftps=vel, lat_deg=LAT, step_ft=50.0)
+        x, y, vel = x + dx, y + dy, (vx, vy)
+    assert math.hypot(x - want[0], y - want[1]) < 1e-9, (x, y, want)
+
+
+def test_drift_segment_honours_measured_duration():
+    """With duration_s the span takes exactly that long: in a uniform wind,
+    wind-locked under a main, drift = wind x duration whatever the rate shape."""
+    u, v = sz.wind_uv(20.0, 270.0)
+    for top, bottom, dur in ((1000.0, 900.0, 5.0), (8000.0, 7900.0, 1.0), (3000.0, 0.0, 140.0)):
+        prof = uniform(20.0, 270.0)
+        dx, dy, vx, vy = sz.drift_segment(prof, top, bottom, ELEV_FT, duration_s=dur, vel_ftps=(u, v))
+        assert abs(dx - u * dur) < 1e-6 and abs(dy - v * dur) < 1e-6, (top, dx, u * dur)
+
+
+def test_fix_to_fix_segments_track_one_shot():
+    """Splitting a descent into 1 Hz-style spans (about 90 ft each, odd sizes,
+    times taken from the sim's own rate) lands within a few ft of one
+    continuous run -- the span size is free, not tied to the 50 ft grid."""
+    want = sz.simulate(VEER, 6000.0, [(90.0, 6000.0, 0.0)], ELEV_FT, step_ft=10.0, lat_deg=LAT)
+    x = y = 0.0
+    vel = (0.0, 0.0)
+    alt = 6000.0
+    while alt > 0:
+        bottom = max(0.0, alt - 87.3)
+        dur = sum(1.0 / sz.descent_rate_at(z + 0.5, 90.0, ELEV_FT) for z in range(int(bottom), int(alt)))
+        dx, dy, vx, vy = sz.drift_segment(VEER, alt, bottom, ELEV_FT, duration_s=dur, vel_ftps=vel, lat_deg=LAT, step_ft=10.0)
+        x, y, vel, alt = x + dx, y + dy, (vx, vy), bottom
+    assert math.hypot(x - want[0], y - want[1]) < 5.0, (x, y, want)
+
+
+def test_ft_to_dlatlon_round_trip():
+    import analyze_real_flight as arf
+    lat0, lon0 = 31.5, -97.2
+    dlat, dlon = sz.ft_to_dlatlon(1234.0, -567.0, lat0)
+    x, y = arf.latlon_to_ft(lat0 + dlat, lon0 + dlon, lat0, lon0)
+    assert abs(x - 1234.0) < 1e-6 and abs(y + 567.0) < 1e-6, (x, y)
+
+
+def test_drift_segment_rejects_bad_input():
+    for kw in ({}, {"ground_rate_ftps": 20.0, "duration_s": 5.0}, {"duration_s": 0.0}):
+        try:
+            sz.drift_segment(VEER, 1000.0, 900.0, ELEV_FT, **kw)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted {kw}")
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

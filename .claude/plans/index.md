@@ -16,5 +16,5 @@
 | High-altitude backtest (BALLS tracks vs. reanalysis) | backlog | medium | new-feature | high-altitude-backtest.md | 2026-12-03 |
 | Multi-stage recovery as one flight | backlog | low | new-feature | multi-stage-recovery.md | 2026-12-03 |
 | Time-of-day playback + on-map time overlay | backlog | medium | new-feature | time-playback-and-overlay.md | 2026-12-03 |
-| Real-flight path deltas (GPS track vs. model, per altitude band) | backlog | high | new-feature | real-flight-path-deltas.md | 2026-12-03 |
+| Real-flight path deltas (GPS track vs. model, per altitude band) | in-progress | high | new-feature | real-flight-path-deltas.md | 2026-12-03 |
 | Probabilistic landing zones | deferred | low | new-feature | probabilistic-landing-zones.md | 2026-12-03 |

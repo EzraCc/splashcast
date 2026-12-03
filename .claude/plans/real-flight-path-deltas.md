@@ -1,4 +1,4 @@
-Status: backlog
+Status: in-progress
 Priority: high
 Type: new-feature
 Last updated: 2026-12-03
@@ -52,6 +52,12 @@ altitude band, so a miss can be attributed rather than just measured.
       sim's altitude grid (or each model's real levels), and record the real horizontal position
       and velocity per band against the modelled path, for the HRRR-analysis "actual" and each
       forecast model, all driven by the same real apogee, real rates and real launch time.
+- [x] **Span-agnostic drift core** (2026-12-03): `splash_zones.drift_segment()` takes start
+      alt, end alt and either a ground-equivalent rate (density-scaled) or a measured duration,
+      plus entry velocity and latitude. It returns the expected (dx, dy) and exit velocity;
+      `ft_to_dlatlon()` gives lat/lon. `simulate()` uses the same core. The 50 ft step is for
+      forecast sims only. Real-flight comparison runs span by span at the tracker's own fix spacing
+      (user, 2026-12-03).
 - [ ] **Vertical timeline from the real flight.** For isolated bands, drive each band with the
       *measured* time spent in it, interpolated from GPS/baro altitude vs time. Rate mismatch then
       can't masquerade as wind error. The full-descent re-sim still uses the auto-calculated,
@@ -98,6 +104,8 @@ altitude band, so a miss can be attributed rather than just measured.
 ## Decisions
 - 2026-12-03 (user): measure and explain deltas on real flights **before** building any
   probabilistic zone. There isn't enough clean real-flight data yet to calibrate predictions.
+- 2026-12-03 (user): a band is the span between consecutive tracker fixes. The model is flexible
+  (start alt, end alt, rate or duration in; expected delta out), not tied to the 50 ft sim grid.
 - 2026-12-03 (user): isolated per-band deltas (sim vs real displacement for each band alone),
   not only accumulated deltas. Shown as a map along the path and as a table, later coloured by σ.
 - 2026-12-03: per-band σ is used to **score real-flight deltas**. It does not un-defer
@@ -109,10 +117,10 @@ altitude band, so a miss can be attributed rather than just measured.
 - (none yet)
 
 ## Open questions
-- ~~Band size: fixed grid or model levels?~~ Partly answered 2026-12-03: compute isolated deltas
-  at the sim's 50 ft step (user). Still open: what to **display/score** at, given 1 Hz GPS (drogue
-  bands often have no fix). Options: aggregate to 250-500 ft, aggregate to each model's level gaps,
-  or smooth the GPS track first (e.g. a spline or Kalman fit) and difference that.
+- ~~Band size: fixed grid or model levels?~~ Answered 2026-12-03 (user): isolated deltas are
+  computed per tracker fix interval, whatever its altitude span and rate, via `drift_segment()`. The
+  50 ft step is only the forecast sim's internal resolution. Still open: whether to also show an
+  aggregated view (250-500 ft or model level gaps) to see past per-fix GPS noise.
 - Which of the 7 flights have clean enough GPS through the descent to use? Triage needed.
 - Should the BALLS-specific backtest ([high-altitude-backtest.md](high-altitude-backtest.md))
   reuse this per-band core? It should. That plan's implied-wind task becomes a special case of this one.

@@ -212,6 +212,74 @@ def _drift_step(s: list[float], w: tuple[float, float], vt_ftps: float, dt: floa
     s[3] = w[1] + fy + (dy - fy) * k
 
 
+def _integrate_segment(s: list[float], profile: list[tuple[float, float, float]], top_ft: float, bottom_ft: float,
+                       site_elev_ft: float, ground_rate_ftps: float | None, duration_s: float | None,
+                       sin_lat: float, cos_lat: float, step_ft: float) -> None:
+    """Advance s = [x, y, vx, vy] from top_ft down to bottom_ft (AGL), in
+    slices of at most about step_ft. The fall rate comes from either:
+      - ground_rate_ftps: a ground-equivalent rate, scaled per slice by
+        descent_rate_at() (what every forecast sim uses), or
+      - duration_s: measured time to fall from top_ft to bottom_ft (e.g.
+        between two tracker fixes). Slices keep the same density-shaped
+        rate profile, rescaled so their times add up to exactly duration_s,
+        so the real vertical timeline is honoured whatever the fix spacing.
+    """
+    n = max(1, int((top_ft - bottom_ft) / step_ft))
+    dz = (top_ft - bottom_ft) / n
+    mids = [top_ft - (i + 0.5) * dz for i in range(n)]
+    if duration_s is None:
+        vts = [descent_rate_at(mid, ground_rate_ftps, site_elev_ft) for mid in mids]
+    else:
+        shape = [descent_rate_at(mid, 1.0, site_elev_ft) for mid in mids]
+        scale = sum(dz / v for v in shape) / duration_s
+        vts = [v * scale for v in shape]
+    for mid, vt in zip(mids, vts):
+        _drift_step(s, interp_uv(profile, mid), vt, dz / vt, sin_lat, cos_lat)
+
+
+def _sin_cos_lat(lat_deg: float | None) -> tuple[float, float]:
+    if lat_deg is None:
+        return 0.0, 0.0
+    return math.sin(math.radians(lat_deg)), math.cos(math.radians(lat_deg))
+
+
+def drift_segment(profile: list[tuple[float, float, float]], top_ft: float, bottom_ft: float, site_elev_ft: float, *,
+                  ground_rate_ftps: float | None = None, duration_s: float | None = None,
+                  vel_ftps: tuple[float, float] = (0.0, 0.0), lat_deg: float | None = None,
+                  step_ft: float | None = None) -> tuple[float, float, float, float]:
+    """Expected horizontal drift falling from top_ft to bottom_ft AGL, under
+    `profile`'s wind. Any span: a 50 ft sim slice, the gap between two 1 Hz
+    tracker fixes, or a whole phase. Give exactly one of ground_rate_ftps
+    (density-scaled, as the forecast sim does) or duration_s (measured time
+    for this span). vel_ftps is the horizontal velocity (east, north) at
+    top_ft; for a re-anchored real-flight segment, the tracker's measured
+    velocity there. Internal slices stay at most step_ft (default
+    config.DESCENT_STEP_FT) so a long span still samples the wind finely.
+
+    Returns (dx_ft east, dy_ft north, vx_ftps, vy_ftps at bottom_ft). See
+    ft_to_dlatlon() for the lat/lon form.
+    """
+    if (ground_rate_ftps is None) == (duration_s is None):
+        raise ValueError("give exactly one of ground_rate_ftps or duration_s")
+    if top_ft <= bottom_ft:
+        raise ValueError(f"top_ft ({top_ft}) must be above bottom_ft ({bottom_ft})")
+    if duration_s is not None and duration_s <= 0:
+        raise ValueError(f"duration_s must be positive, got {duration_s}")
+    step_ft = config.DESCENT_STEP_FT if step_ft is None else step_ft
+    s = [0.0, 0.0, float(vel_ftps[0]), float(vel_ftps[1])]
+    sin_lat, cos_lat = _sin_cos_lat(lat_deg)
+    _integrate_segment(s, profile, top_ft, bottom_ft, site_elev_ft, ground_rate_ftps, duration_s, sin_lat, cos_lat, step_ft)
+    return s[0], s[1], s[2], s[3]
+
+
+def ft_to_dlatlon(dx_ft: float, dy_ft: float, lat_deg: float) -> tuple[float, float]:
+    """(dlat, dlon) degrees for an (east, north) offset in feet at lat_deg.
+    Inverse of analyze_real_flight.latlon_to_ft()'s local scale."""
+    dlat = dy_ft * 0.3048 / 111320
+    dlon = dx_ft * 0.3048 / (111320 * math.cos(math.radians(lat_deg)))
+    return dlat, dlon
+
+
 def simulate(profile: list[tuple[float, float, float]], apogee_ft: float, phases: list[tuple[float, float, float]], site_elev_ft: float, step_ft: float = None,
              apogee_vel_ftps: tuple[float, float] = (0.0, 0.0), lat_deg: float | None = None) -> tuple[float, float]:
     """Integrate drift (x_ft east, y_ft north) across one or more descent phases.
@@ -234,22 +302,14 @@ def simulate(profile: list[tuple[float, float, float]], apogee_ft: float, phases
     """
     step_ft = config.DESCENT_STEP_FT if step_ft is None else step_ft
     s = [0.0, 0.0, float(apogee_vel_ftps[0]), float(apogee_vel_ftps[1])]
-    if lat_deg is None:
-        sin_lat = cos_lat = 0.0
-    else:
-        sin_lat, cos_lat = math.sin(math.radians(lat_deg)), math.cos(math.radians(lat_deg))
+    sin_lat, cos_lat = _sin_cos_lat(lat_deg)
     alt = apogee_ft
     for rate_ftps, seg_top, seg_bottom in phases:
         top = min(alt, seg_top)
         bottom = seg_bottom
         if top <= bottom:
             continue
-        n = max(1, int((top - bottom) / step_ft))
-        dz = (top - bottom) / n
-        for i in range(n):
-            mid = top - (i + 0.5) * dz
-            vt = descent_rate_at(mid, rate_ftps, site_elev_ft)
-            _drift_step(s, interp_uv(profile, mid), vt, dz / vt, sin_lat, cos_lat)
+        _integrate_segment(s, profile, top, bottom, site_elev_ft, rate_ftps, None, sin_lat, cos_lat, step_ft)
         alt = bottom
     return s[0], s[1]
 
