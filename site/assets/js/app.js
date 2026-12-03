@@ -2700,6 +2700,7 @@ function closeAscentSimModal() {
 // map.
 function resetAscentSim() {
   ASCENT_RESULTS = null;
+  invalidateZones(); // apogee velocity (apogeeVelocityForModel()) falls back to zero
   ascentPrefetchStop();
   railAngleControl.classList.remove('sim-active');
   railAngleControl.title = '';
@@ -2749,6 +2750,7 @@ window.addEventListener('message', evt => {
   if (evt.source === ascentPrefetchIframe.contentWindow) {
     if (data.type === 'rocketry:ascentResults' && ASCENT_RESULTS && ascentPrefetchHour !== null) {
       ASCENT_RESULTS.resultsByHour[ascentPrefetchHour] = data.results;
+      invalidateZones(); // a new real hour changes the interpolated apogee velocity
       renderDescent3D();
       render();
     }
@@ -2768,6 +2770,7 @@ window.addEventListener('message', evt => {
       rocketConfig: data.rocketConfig,
       resultsByHour: { [ascentSimRequestedHour]: data.results },
     };
+    invalidateZones(); // apogee velocity now comes from this result (apogeeVelocityForModel())
     // Real per-rocket descent rates (and, when there's only one recovery
     // device, a real single-vs-dual deploy correction) -- see
     // applyDescentDevices()'s own comment. Rocket-level, not wind/hour-
@@ -4825,10 +4828,11 @@ function blendProfilesForTime(profiles, hours, timeMinutes) {
       .filter(([alt]) => byAltB.has(alt))
       .map(([alt, s0, d0]) => {
         const [s1, d1] = byAltB.get(alt);
-        const speed = s0 + weightB * (s1 - s0);
-        // Same circular-shortest-path idiom interpWind() already uses below.
-        const diff = (((d1 - d0 + 180) % 360) + 360) % 360 - 180;
-        const direction = (((d0 + weightB * diff) % 360) + 360) % 360;
+        // Blended as a wind VECTOR (u/v components), same reasoning as
+        // interpWindUV() below: a wind backing through 180deg between two
+        // hours passes through calm, not round the compass at full speed.
+        const [u0, v0] = windToUV(s0, d0), [u1, v1] = windToUV(s1, d1);
+        const [speed, direction] = uvToWind(u0 + weightB * (u1 - u0), v0 + weightB * (v1 - v0));
         return [alt, speed, direction];
       });
   }
@@ -4841,30 +4845,126 @@ function profilesForTime(timeMinutes) {
   return blendProfilesForTime(DATA.wind_profiles, windProfileHours(), timeMinutes);
 }
 
-// Wind [speedMph, dirDeg] at `alt`, linearly interpolated (circular for
-// direction) between the two profile points bracketing it -- mirrors
-// interp(). `profile` is one of DATA.wind_profiles[hour][model], already
-// sorted by altitude server-side.
-function interpWind(profile, alt) {
-  if (alt <= profile[0][0]) return [profile[0][1], profile[0][2]];
-  const last = profile[profile.length - 1];
+// --- Wind profile as vectors ------------------------------------------------
+// Profiles arrive as [altFt, speedMph, dirFromDeg] (meteorological FROM
+// convention -- a 270deg wind blows TOWARD the east). Everything that
+// interpolates them now works on the wind VECTOR's east/north components
+// (u, v, "toward" sense, ft/s), not on speed and direction separately: polar
+// interpolation across a directional reversal (e.g. 10 mph from 090 over 10
+// mph from 270) swings round the compass at near-full speed, where the real
+// vector field -- and component interpolation -- passes through calm. Mirrors
+// splash_zones.py's wind_uv()/interp_uv() exactly.
+function windToUV(speedMph, dirFromDeg) {
+  const spdFtps = speedMph * MPH_TO_FTPS;
+  const rad = dirFromDeg * Math.PI / 180;
+  return [-spdFtps * Math.sin(rad), -spdFtps * Math.cos(rad)];
+}
+function uvToWind(u, v) {
+  const speedMph = Math.hypot(u, v) / MPH_TO_FTPS;
+  const dirFromDeg = ((Math.atan2(-u, -v) * 180 / Math.PI) % 360 + 360) % 360;
+  return [speedMph, dirFromDeg];
+}
+
+// Per-profile cache of the u/v conversion -- simulateDrift() samples the
+// same profile hundreds of times per call, and the trig only needs doing
+// once per level. Keyed on the profile array itself (profiles are never
+// mutated after load/blend), so a WeakMap lets old ones be collected.
+const profileUVCache = new WeakMap();
+function profileUV(profile) {
+  let uv = profileUVCache.get(profile);
+  if (!uv) {
+    uv = profile.map(([alt, s, d]) => { const [u, v] = windToUV(s, d); return [alt, u, v]; });
+    profileUVCache.set(profile, uv);
+  }
+  return uv;
+}
+
+// Wind vector [uFtps, vFtps] at `alt`, linearly interpolated per component
+// between the two profile levels bracketing it; held at the end level
+// outside the profile's range (same clamping interp() always had). `profile`
+// must be sorted by altitude (it is, server-side).
+function interpWindUV(profile, alt) {
+  const uv = profileUV(profile);
+  if (alt <= uv[0][0]) return [uv[0][1], uv[0][2]];
+  const last = uv[uv.length - 1];
   if (alt >= last[0]) return [last[1], last[2]];
-  for (let i = 0; i < profile.length - 1; i++) {
-    const [a0, s0, d0] = profile[i];
-    const [a1, s1, d1] = profile[i + 1];
+  for (let i = 0; i < uv.length - 1; i++) {
+    const [a0, u0, v0] = uv[i];
+    const [a1, u1, v1] = uv[i + 1];
     if (a0 <= alt && alt <= a1) {
       const f = (alt - a0) / (a1 - a0);
-      const speed = s0 + f * (s1 - s0);
-      // Python's `%` on a negative operand returns non-negative; JS's
-      // doesn't -- both expressions below need the extra `+360, %360`
-      // wrap or a heading crossing 0deg silently flips the drift vector.
-      const diff = (((d1 - d0 + 180) % 360) + 360) % 360 - 180;
-      const direction = (((d0 + f * diff) % 360) + 360) % 360;
-      return [speed, direction];
+      return [u0 + f * (u1 - u0), v0 + f * (v1 - v0)];
     }
   }
   throw new Error('unreachable -- profile is sorted and alt is bounded above');
 }
+
+// Wind [speedMph, dirFromDeg] at `alt` -- the display-facing form (3D hover
+// readouts etc.), derived from the same component interpolation the sim
+// uses so what's shown is what's integrated. Mirrors interp().
+function interpWind(profile, alt) {
+  const [u, v] = interpWindUV(profile, alt);
+  return uvToWind(u, v);
+}
+
+// --- Horizontal wind coupling (relaxation) + Coriolis ------------------------
+// The sim used to lock the vehicle to the local wind instantly (x += wind*dt).
+// Physically, drag acts on the velocity RELATIVE to the air, so the
+// vehicle's horizontal velocity relaxes toward the local wind with time
+// constant tau = 2*beta/(rho*|Vrel|) (beta = m/(Cd*A), the ballistic
+// coefficient). In altitude terms that's the STOPPING DISTANCE S = 2*beta/rho
+// -- how much altitude the vehicle needs to forget its old horizontal
+// velocity and adopt a new layer's wind. At terminal velocity weight balances
+// drag (m*g = 0.5*rho*vt^2*Cd*A), so 2*beta/rho = vt^2/g: S needs no new
+// inputs, just the local descent rate this sim already computes. 100 fps
+// drogue at the ground: S ~ 310 ft (and ~4x that at 40,000 ft); 20 fps main:
+// ~12 ft. See .claude/plans/research/high-altitude-descent-physics.md.
+//
+// Per step the wind is held at its slice-midpoint value, and the relaxation
+// is integrated in closed form (exact exponential for that slice's tau), so
+// it stays stable whether tau is far shorter than the step (a main canopy,
+// effectively wind-locked -- reduces to the old x += w*dt) or far longer (a
+// drogue high up, or a vehicle still carrying ascent velocity). |Vrel|
+// includes the horizontal mismatch, so a vehicle fighting an opposing shear
+// layer couples FASTER, as quadratic drag says it should. Vertical speed
+// stays quasi-terminal (descentRateAt()) -- valid below ~80,000 ft; the
+// non-terminal high-altitude regime is a separate plan task.
+//
+// Coriolis: full -2*Omega x v (not the f-plane 2*Omega*sin(lat) shortcut --
+// on a mostly vertical fall the dominant term is Omega*cos(lat) acting on the
+// DESCENT speed, an eastward push), applied as a constant forcing across the
+// slice. About 1 m on a 10,000 ft flight; it only matters for very high ones.
+const G_FTPS2 = 32.174;
+const OMEGA_EARTH = 7.292115e-5; // rad/s
+
+// Advances s = {x, y, vx, vy} (ft, ft/s; x east, y north) across one slice of
+// duration dt (s), falling at vtFtps through wind w = [u, v] ft/s.
+// cor = {sinLat, cosLat}.
+function driftStep(s, w, vtFtps, dt, cor) {
+  const dx = s.vx - w[0], dy = s.vy - w[1];
+  const vRel = Math.hypot(vtFtps, dx, dy);
+  const tau = (vtFtps * vtFtps / G_FTPS2) / vRel; // = stopping distance / |Vrel|
+  const ax = 2 * OMEGA_EARTH * (cor.cosLat * vtFtps + cor.sinLat * s.vy); // vz = -vtFtps
+  const ay = -2 * OMEGA_EARTH * cor.sinLat * s.vx;
+  // d(mismatch)/dt = -mismatch/tau + a  =>  mismatch -> a*tau exponentially.
+  const k = Math.exp(-dt / tau), g = tau * (1 - k);
+  const fx = ax * tau, fy = ay * tau;
+  s.x += (w[0] + fx) * dt + (dx - fx) * g;
+  s.y += (w[1] + fy) * dt + (dy - fy) * g;
+  s.vx = w[0] + fx + (dx - fx) * k;
+  s.vy = w[1] + fy + (dy - fy) * k;
+}
+
+function coriolisFor(latDeg) {
+  const rad = latDeg * Math.PI / 180;
+  return { sinLat: Math.sin(rad), cosLat: Math.cos(rad) };
+}
+
+// Horizontal velocity at apogee, [vxFtps east, vyFtps north]. Zero unless a
+// real source supplies one (the rocketry sim's tip-over -- see
+// apogeeVelocityForModel() -- and, later, real flights). Always pass a fresh
+// pair; never shared.
+const ZERO_APOGEE_VELOCITY = Object.freeze([0, 0]);
 
 // Integrate drift (xFt east, yFt north) across one or more descent phases --
 // mirrors simulate(). `phases` is [[rateFtps, segTopFt, segBottomFt], ...],
@@ -4872,8 +4972,12 @@ function interpWind(profile, alt) {
 // a main phase down to the ground. rateFtps is scaled per-step by
 // descentRateAt() (thinner air at altitude -> faster actual fall than the
 // same drogue's ground-level rate), not held constant across the phase.
-function simulateDrift(profile, apogeeFt, phases, siteElevFt, stepFt) {
-  let x = 0, y = 0, alt = apogeeFt;
+// Horizontal velocity carries across phase boundaries (a main opening
+// doesn't reset it -- the bigger canopy just couples it to the wind faster).
+function simulateDrift(profile, apogeeFt, phases, siteElevFt, stepFt, apogeeVelFtps = ZERO_APOGEE_VELOCITY, latDeg = SITE_GEOMETRY.site_lat) {
+  const s = { x: 0, y: 0, vx: apogeeVelFtps[0], vy: apogeeVelFtps[1] };
+  const cor = coriolisFor(latDeg);
+  let alt = apogeeFt;
   const groundRhoRatio = airDensityRatio(siteElevFt / FT_PER_M);
   for (const [rateFtps, segTop, segBottom] of phases) {
     const top = Math.min(alt, segTop);
@@ -4883,21 +4987,16 @@ function simulateDrift(profile, apogeeFt, phases, siteElevFt, stepFt) {
     const dz = (top - bottom) / n;
     for (let i = 0; i < n; i++) {
       const mid = top - (i + 0.5) * dz;
-      const [spdMph, drc] = interpWind(profile, mid);
-      const spdFtps = spdMph * MPH_TO_FTPS;
-      const u = -spdFtps * Math.sin(drc * Math.PI / 180);
-      const v = -spdFtps * Math.cos(drc * Math.PI / 180);
-      const dt = dz / descentRateAt(mid, rateFtps, siteElevFt, groundRhoRatio);
-      x += u * dt;
-      y += v * dt;
+      const vt = descentRateAt(mid, rateFtps, siteElevFt, groundRhoRatio);
+      driftStep(s, interpWindUV(profile, mid), vt, dz / vt, cor);
     }
     alt = bottom;
   }
-  return [x, y];
+  return [s.x, s.y];
 }
 
-// Same physics as simulateDrift() above -- literally the same phase-loop
-// integration -- but returns the FULL cumulative path (one entry per
+// Same physics as simulateDrift() above -- the same phase loop and the same
+// driftStep() -- but returns the FULL cumulative path (one entry per
 // integration breakpoint, apogee-first, x_ft/y_ft running totals not
 // per-step deltas), not just the final [x, y]. Feeds the 3D descent-path
 // view (descent3d.js), which wants to draw the actual shape of the fall,
@@ -4914,13 +5013,15 @@ function simulateDrift(profile, apogeeFt, phases, siteElevFt, stepFt) {
 //
 // This changes exactly which altitudes get sampled for wind (extra
 // midpoints from the subdivided intervals), so its own final point isn't
-// bit-identical to simulateDrift()'s -- confirmed empirically it agrees to
-// well under 1ft for real inputs, consistent with subdividing an
-// already-fine 50ft grid rather than a different physics model.
-function simulateDriftPath(profile, apogeeFt, phases, siteElevFt, stepFt) {
+// bit-identical to simulateDrift()'s -- it agrees to well under 1ft for
+// real inputs, consistent with subdividing an already-fine 50ft grid
+// rather than a different physics model.
+function simulateDriftPath(profile, apogeeFt, phases, siteElevFt, stepFt, apogeeVelFtps = ZERO_APOGEE_VELOCITY, latDeg = SITE_GEOMETRY.site_lat) {
   const groundRhoRatio = airDensityRatio(siteElevFt / FT_PER_M);
   const profileAlts = profile.map(p => p[0]);
-  let x = 0, y = 0, alt = apogeeFt;
+  const s = { x: 0, y: 0, vx: apogeeVelFtps[0], vy: apogeeVelFtps[1] };
+  const cor = coriolisFor(latDeg);
+  let alt = apogeeFt;
   const path = [{ alt_ft: apogeeFt, x_ft: 0, y_ft: 0, isRealLevel: false }];
   for (const [rateFtps, segTop, segBottom] of phases) {
     const top = Math.min(alt, segTop);
@@ -4943,20 +5044,28 @@ function simulateDriftPath(profile, apogeeFt, phases, siteElevFt, stepFt) {
       if (prev - z < 0.01) { prev = z; continue; } // dedupe a near-duplicate breakpoint, not a real extra step
       const dzStep = prev - z;
       const mid = (prev + z) / 2;
-      const [spdMph, drc] = interpWind(profile, mid);
-      const spdFtps = spdMph * MPH_TO_FTPS;
-      const u = -spdFtps * Math.sin(drc * Math.PI / 180);
-      const v = -spdFtps * Math.cos(drc * Math.PI / 180);
-      const dt = dzStep / descentRateAt(mid, rateFtps, siteElevFt, groundRhoRatio);
-      x += u * dt;
-      y += v * dt;
+      const vt = descentRateAt(mid, rateFtps, siteElevFt, groundRhoRatio);
+      driftStep(s, interpWindUV(profile, mid), vt, dzStep / vt, cor);
       const isRealLevel = realBreaks.some(a => Math.abs(a - z) < 0.5);
-      path.push({ alt_ft: z, x_ft: x, y_ft: y, isRealLevel });
+      path.push({ alt_ft: z, x_ft: s.x, y_ft: s.y, isRealLevel });
       prev = z;
     }
     alt = bottom;
   }
   return path;
+}
+
+// Apogee horizontal velocity for one model's live-forecast descent: that
+// model's own rocketry ascent sim when one is active (tip-over velocity at
+// apogee -- see ascentApogeeVelocityFtps(), descent3d.js), otherwise zero.
+// History's captures and the T+1 analysis path deliberately stay at zero:
+// a sim result belongs to the current forecast, not to past captures. Every
+// place ASCENT_RESULTS changes calls invalidateZones(), since this makes the
+// zone/path caches depend on it.
+function apogeeVelocityForModel(model, timeMinutes) {
+  if (!ASCENT_RESULTS) return ZERO_APOGEE_VELOCITY;
+  const ascentPath = ascentPathForModel(model, timeMinutes);
+  return ascentPath ? ascentApogeeVelocityFtps(ascentPath) : ZERO_APOGEE_VELOCITY;
 }
 
 // Zone cache: `${hour}_${deploy}_${altitude}` -> {altitude, points}. Cleared
@@ -5032,7 +5141,7 @@ function zoneFor(timeMinutes, deploy, altitudeFt) {
       : [[r.main, altitudeFt, 0]];
     const points = [];
     for (const [model, profile] of Object.entries(profiles)) {
-      const [x_ft, y_ft] = simulateDrift(profile, altitudeFt, phases, dp.site_elev_ft, dp.descent_step_ft);
+      const [x_ft, y_ft] = simulateDrift(profile, altitudeFt, phases, dp.site_elev_ft, dp.descent_step_ft, apogeeVelocityForModel(model, timeMinutes));
       points.push({ model, x_ft, y_ft });
     }
     zone = { altitude: altitudeFt, points };
@@ -5072,7 +5181,7 @@ function descentPathsFor(timeMinutes, deploy, altitudeFt) {
       ? [[r.drogue, altitudeFt, dp.main_deploy_altitude_ft], [r.main, dp.main_deploy_altitude_ft, 0]]
       : [[r.main, altitudeFt, 0]];
     for (const [model, profile] of Object.entries(profiles)) {
-      const path = simulateDriftPath(profile, altitudeFt, phases, dp.site_elev_ft, dp.descent_step_ft);
+      const path = simulateDriftPath(profile, altitudeFt, phases, dp.site_elev_ft, dp.descent_step_ft, apogeeVelocityForModel(model, timeMinutes));
       out.push({ model, path });
     }
   }

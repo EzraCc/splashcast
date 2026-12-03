@@ -271,6 +271,35 @@ function ascentApogeeFt(ascentPath) {
   };
 }
 
+// Horizontal velocity at apogee, [vxFtps east, vyFtps north], from a
+// model's own ascent sim -- the descent sim's entry state (simulateDrift()'s
+// apogeeVelFtps), so the tip-over velocity bleeds off through drag on the
+// way down instead of the vehicle snapping to the wind at apogee. Magnitude
+// is the APOGEE waypoint's own `speed` (vertical speed is ~0 there by
+// definition, so it's all horizontal); direction is the last horizontal
+// segment of `path` -- the hour-interpolated path keeps positions but not
+// sample times, so a finite-difference velocity isn't available from it
+// directly. Rocketry's frame is x east / y north in metres, same as
+// ascentApogeeFt() reads. [0, 0] when the path gives no usable direction.
+function ascentApogeeVelocityFtps(ascentPath) {
+  const apogee = ascentPath.waypoints.find(w => w.type === 'APOGEE');
+  const pts = ascentPath.path || [];
+  if (!apogee || !(apogee.speed > 0) || pts.length < 2) return [0, 0];
+  // Walk back from the end to the first point that actually moved
+  // horizontally -- duplicate trailing samples would give a 0/0 direction.
+  const last = pts[pts.length - 1].position;
+  for (let i = pts.length - 2; i >= 0; i--) {
+    const p = pts[i].position;
+    const dx = last.x - p.x, dy = last.y - p.y;
+    const len = Math.hypot(dx, dy);
+    if (len > 1e-6) {
+      const speedFtps = apogee.speed * ASCENT_M_TO_FT;
+      return [speedFtps * dx / len, speedFtps * dy / len];
+    }
+  }
+  return [0, 0];
+}
+
 // Mean across every CURRENTLY SELECTED model in the current sim result --
 // used wherever ONE representative shift/altitude is needed rather than a
 // specific model's own value: the 2D map's single ground marker (app.js),

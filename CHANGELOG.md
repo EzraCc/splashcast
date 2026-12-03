@@ -2,6 +2,17 @@
 
 Dated, terse log of notable changes. For the full design rationale and decision history, see [docs/spec.md](docs/spec.md).
 
+## 2026-12-03
+
+**Descent sim: horizontal velocity now eases toward the wind instead of snapping to it; winds interpolate as vectors; Coriolis; rocketry apogee velocity bleeds off**
+- `simulateDrift()`/`simulateDriftPath()` (app.js) and `simulate()` (splash_zones.py) used to add `wind × dt` per slice, so the vehicle took on each layer's wind instantly. They now carry a horizontal velocity that relaxes toward the local wind through drag on the *relative* velocity (`driftStep()`/`_drift_step()`). The time constant comes from the stopping distance S = 2β/ρ = vt²/g, so no new inputs: a 100 fps drogue at the ground has S ≈ 310 ft, a 20 fps main ≈ 12 ft. The update is closed-form per slice, so it reduces to the old behaviour under a main and stays stable for a fast drogue up high. Vertical speed is still quasi-terminal (`descentRateAt()`), valid below ~80k ft.
+- Wind profiles are now interpolated (by altitude) and blended (between hours) as east/north components instead of speed plus circular direction (`interpWindUV()`/`interp_uv()`, `blendProfilesForTime()`, `analyze_real_flight.blend_wind_profiles()`). Through a reversal the wind now passes through calm instead of swinging round the compass at full speed. `interpWind()`/`interp()` still return speed/direction for display, derived from the same components.
+- Coriolis is applied as the full −2Ω×v using the site latitude. Its dominant term on a falling body is the eastward Ωcos(lat)·descent-speed push: 3–17 ft on today's sites.
+- Apogee horizontal velocity is a new optional sim input (default zero). When a rocketry ascent sim is active, each model's own tip-over velocity at apogee feeds it (`ascentApogeeVelocityFtps()`, descent3d.js: APOGEE `speed` + last path heading) and bleeds off on the way down. Checked against rocketry's real Hutto sample: 51.5 ft/s (= its 15.69 m/s) heading 178°, moving that model's 2,000 ft landing point ~90 ft south. Zone/path caches now clear whenever `ASCENT_RESULTS` changes.
+- Impact on real published winds (latest capture per site, every model/hour, default Fast/Slow rates, old vs new): median shift is 1–5% of drift at most sites, e.g. Hutto 10k 61–102 ft, Argonia 50k 223–291 ft (max 1,024). The outlier is Seymour 45k: median 654 ft, max 2,694 ft (~11%). Split by cause there, the interpolation fix is 671 ft, easing 19 ft and Coriolis 12 ft. The worst case is ECMWF with only 4 levels up to 28.7k ft, where polar and vector interpolation diverge badly across the wide gaps.
+- Verified: new `pipeline/test_descent_physics.py` (6 checks: FROM convention, reversal through calm, wind-locked limit within 25 ft of the old integrator, apogee-velocity bleed-off, Coriolis direction and latitude trend, easing magnitude), all passing. New `scripts/check_sim_parity.py` runs the real app.js in headless Chromium against the Python port: 21/21 cases agree, worst 3.3e-11 ft, including one real profile per site. Browser smoke test on Hutto 2D and Argonia 3D: zones and paths render, no console errors.
+- Server-side outputs (History points, HRRR actuals) change on the next pipeline run, so trigger the cron after merging. Plan: `.claude/plans/descent-physics-upgrade.md`. The physics rationale is in `.claude/plans/research/high-altitude-descent-physics.md`.
+
 ## 2026-10-28
 
 **Updated TNT Seymour's 2027 schedule from the club's published calendar**

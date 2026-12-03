@@ -202,9 +202,14 @@ def blend_wind_profiles(profile_a: list[tuple[float, float, float]], profile_b: 
     b_by_alt = {round(alt, 1): (s, d) for alt, s, d in profile_b}
     blended = []
     for alt in sorted(set(a_by_alt) & set(b_by_alt)):
-        s0, d0 = a_by_alt[alt]
-        s1, d1 = b_by_alt[alt]
-        blended.append((alt, s0 + weight_b * (s1 - s0), circular_blend(d0, d1, weight_b)))
+        # Blended as a wind VECTOR (u/v components), same as app.js's
+        # blendProfilesForTime() and splash_zones.interp_uv(): a wind backing
+        # through 180deg between the two hours passes through calm rather
+        # than swinging round the compass at full speed.
+        u0, v0 = sz.wind_uv(*a_by_alt[alt])
+        u1, v1 = sz.wind_uv(*b_by_alt[alt])
+        speed, direction = sz.uv_wind(u0 + weight_b * (u1 - u0), v0 + weight_b * (v1 - v0))
+        blended.append((alt, speed, direction))
     return blended
 
 
@@ -381,7 +386,7 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
     blended_profile = blend_wind_profiles(profile_a, profile_b, weight_b)
 
     phases = [(drogue_rate, apogee.agl_ft, main_deploy.agl_ft), (main_rate, main_deploy.agl_ft, 0)]
-    sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft)
+    sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft, lat_deg=config.SITES[site_id]["lat"])
     descent_only_delta = _delta(sim_x, sim_y, real_x_ft, real_y_ft, real_dist_ft)
 
     total_x, total_y = apogee_x_ft + sim_x, apogee_y_ft + sim_y
@@ -548,7 +553,7 @@ def analyze_no_gps(site_id: str, target_date: date, samples: list[FlightSample],
     blended_profile = blend_wind_profiles(profile_a, profile_b, weight_b)
 
     phases = [(drogue_rate, apogee.agl_ft, main_deploy.agl_ft), (main_rate, main_deploy.agl_ft, 0)]
-    sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft)
+    sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft, lat_deg=config.SITES[site_id]["lat"])
 
     # Estimated apogee position, relative to the configured pad -- built from
     # the real rail GPS, the real BlueRaven data through apogee (real apogee
@@ -696,7 +701,7 @@ def analyze_manual(site_id: str, target_date: date, apogee_agl_ft: float, launch
             else:
                 drogue, main = rate_fps
                 phases = [(drogue, apogee_agl_ft, main_deploy_altitude_ft), (main, main_deploy_altitude_ft, 0)]
-            sim_x, sim_y = sz.simulate(blended_profile, apogee_agl_ft, phases, site_elev_ft)
+            sim_x, sim_y = sz.simulate(blended_profile, apogee_agl_ft, phases, site_elev_ft, lat_deg=config.SITES[site_id]["lat"])
             est_x, est_y = float(real_x_ft - sim_x), float(real_y_ft - sim_y)
             est_dist_ft = math.hypot(est_x, est_y)
             apogee_entry.update({
@@ -829,7 +834,7 @@ def analyze_partial_gps(site_id: str, target_date: date, samples: list[FlightSam
     # Apogee position: backsolved from the anchor (partial sim, apogee down
     # to the anchor's altitude only, drogue rate) -- not from the landing
     # point. See docstring for why this is preferred when an anchor exists.
-    anchor_sim_x, anchor_sim_y = sz.simulate(blended_profile, apogee.agl_ft, [(drogue_rate, apogee.agl_ft, anchor_agl_ft)], site_elev_ft)
+    anchor_sim_x, anchor_sim_y = sz.simulate(blended_profile, apogee.agl_ft, [(drogue_rate, apogee.agl_ft, anchor_agl_ft)], site_elev_ft, lat_deg=config.SITES[site_id]["lat"])
     est_x, est_y = float(anchor_x_ft - anchor_sim_x), float(anchor_y_ft - anchor_sim_y)
     est_dist_ft = math.hypot(est_x, est_y)
     estimated_boost_angle_deg = math.degrees(math.atan2(est_dist_ft, apogee.agl_ft))
@@ -838,7 +843,7 @@ def analyze_partial_gps(site_id: str, target_date: date, samples: list[FlightSam
     # estimated apogee -- a genuine prediction now, not solved to match
     # anything at the ground. Scored against the real landing point below.
     phases = [(drogue_rate, apogee.agl_ft, main_deploy.agl_ft), (main_rate, main_deploy.agl_ft, 0)]
-    sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft)
+    sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft, lat_deg=config.SITES[site_id]["lat"])
     pred_x, pred_y = float(est_x + sim_x), float(est_y + sim_y)
 
     # Denominator for the accuracy delta below: how far the wind actually

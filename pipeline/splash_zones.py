@@ -135,25 +135,85 @@ def build_profile_single(df: pd.DataFrame, hour_dt: datetime, model_key: str, si
     return sorted(points)
 
 
-def interp(profile: list[tuple[float, float, float]], alt: float) -> tuple[float, float]:
-    """Wind (speed_mph, dir_deg) at `alt`, linearly interpolated (circular for direction)."""
+# --- Wind profile as vectors ---------------------------------------------------
+# Profiles are (agl_ft, speed_mph, dir_from_deg), meteorological FROM convention
+# (a 270deg wind blows TOWARD the east). Interpolation works on the wind
+# VECTOR's east/north components (u, v, "toward" sense, ft/s), not on speed and
+# direction separately: polar interpolation across a directional reversal
+# swings round the compass at near-full speed, where the real vector field --
+# and component interpolation -- passes through calm. app.js's windToUV()/
+# interpWindUV() are line-for-line ports of these.
+def wind_uv(speed_mph: float, dir_from_deg: float) -> tuple[float, float]:
+    """(u, v) toward-components in ft/s for a FROM-convention wind."""
+    spd_ftps = speed_mph * MPH_TO_FTPS
+    rad = math.radians(dir_from_deg)
+    return -spd_ftps * math.sin(rad), -spd_ftps * math.cos(rad)
+
+
+def uv_wind(u: float, v: float) -> tuple[float, float]:
+    """Inverse of wind_uv(): (speed_mph, dir_from_deg)."""
+    return math.hypot(u, v) / MPH_TO_FTPS, math.degrees(math.atan2(-u, -v)) % 360
+
+
+def interp_uv(profile: list[tuple[float, float, float]], alt: float) -> tuple[float, float]:
+    """Wind (u_ftps, v_ftps) at `alt`, linearly interpolated per component
+    between the bracketing levels; held at the end level outside the profile."""
     if alt <= profile[0][0]:
-        return profile[0][1], profile[0][2]
+        return wind_uv(profile[0][1], profile[0][2])
     if alt >= profile[-1][0]:
-        return profile[-1][1], profile[-1][2]
+        return wind_uv(profile[-1][1], profile[-1][2])
     for i in range(len(profile) - 1):
         a0, s0, d0 = profile[i]
         a1, s1, d1 = profile[i + 1]
         if a0 <= alt <= a1:
             f = (alt - a0) / (a1 - a0)
-            speed = s0 + f * (s1 - s0)
-            diff = ((d1 - d0 + 180) % 360) - 180
-            direction = (d0 + f * diff) % 360
-            return speed, direction
+            u0, v0 = wind_uv(s0, d0)
+            u1, v1 = wind_uv(s1, d1)
+            return u0 + f * (u1 - u0), v0 + f * (v1 - v0)
     raise AssertionError("unreachable -- profile is sorted and alt is bounded above")
 
 
-def simulate(profile: list[tuple[float, float, float]], apogee_ft: float, phases: list[tuple[float, float, float]], site_elev_ft: float, step_ft: float = None) -> tuple[float, float]:
+def interp(profile: list[tuple[float, float, float]], alt: float) -> tuple[float, float]:
+    """Wind (speed_mph, dir_from_deg) at `alt` -- display form of interp_uv()."""
+    return uv_wind(*interp_uv(profile, alt))
+
+
+# --- Horizontal wind coupling (relaxation) + Coriolis ---------------------------
+# Drag acts on velocity RELATIVE to the air, so horizontal velocity relaxes
+# toward the local wind (time constant tau = 2*beta/(rho*|Vrel|)) instead of
+# snapping to it. At terminal velocity 2*beta/rho = vt^2/g -- the STOPPING
+# DISTANCE -- so no new inputs are needed beyond the local descent rate. Per
+# slice the wind is held at its midpoint value and the relaxation integrated
+# in closed form (stable for tau far shorter or far longer than the slice).
+# Coriolis is the full -2*Omega x v (its dominant term on a mostly vertical
+# fall is Omega*cos(lat) on the descent speed -- an eastward push), applied
+# as constant forcing across the slice. Vertical speed stays quasi-terminal.
+# Full rationale: app.js's driftStep() comment and
+# .claude/plans/research/high-altitude-descent-physics.md. Keep in lockstep
+# with driftStep() -- scripts/check_sim_parity.py checks the two agree.
+G_FTPS2 = 32.174
+OMEGA_EARTH = 7.292115e-5  # rad/s
+
+
+def _drift_step(s: list[float], w: tuple[float, float], vt_ftps: float, dt: float, sin_lat: float, cos_lat: float) -> None:
+    """Advance s = [x, y, vx, vy] (ft, ft/s; x east, y north) across one slice."""
+    x, y, vx, vy = s
+    dx, dy = vx - w[0], vy - w[1]
+    v_rel = math.sqrt(vt_ftps * vt_ftps + dx * dx + dy * dy)
+    tau = (vt_ftps * vt_ftps / G_FTPS2) / v_rel
+    ax = 2 * OMEGA_EARTH * (cos_lat * vt_ftps + sin_lat * vy)  # vz = -vt_ftps
+    ay = -2 * OMEGA_EARTH * sin_lat * vx
+    k = math.exp(-dt / tau)
+    g = tau * (1 - k)
+    fx, fy = ax * tau, ay * tau
+    s[0] = x + (w[0] + fx) * dt + (dx - fx) * g
+    s[1] = y + (w[1] + fy) * dt + (dy - fy) * g
+    s[2] = w[0] + fx + (dx - fx) * k
+    s[3] = w[1] + fy + (dy - fy) * k
+
+
+def simulate(profile: list[tuple[float, float, float]], apogee_ft: float, phases: list[tuple[float, float, float]], site_elev_ft: float, step_ft: float = None,
+             apogee_vel_ftps: tuple[float, float] = (0.0, 0.0), lat_deg: float | None = None) -> tuple[float, float]:
     """Integrate drift (x_ft east, y_ft north) across one or more descent phases.
 
     Each phase is (rate_ftps, seg_top_ft, seg_bottom_ft) -- e.g. dual-deploy
@@ -165,9 +225,19 @@ def simulate(profile: list[tuple[float, float, float]], apogee_ft: float, phases
     rather than held constant across the whole phase -- see that function's
     docstring/the module comment above it. site_elev_ft is this site's own
     ground elevation MSL (config.elev_ft_for_site()), needed for that scaling.
+
+    apogee_vel_ftps is the vehicle's horizontal velocity at apogee (east,
+    north), bled off toward the wind by drag on the way down; horizontal
+    velocity carries across phase boundaries. lat_deg enables Coriolis --
+    pass the site's latitude (every published/compared path does; app.js
+    always applies it). None skips it, for diagnostics only.
     """
     step_ft = config.DESCENT_STEP_FT if step_ft is None else step_ft
-    x = y = 0.0
+    s = [0.0, 0.0, float(apogee_vel_ftps[0]), float(apogee_vel_ftps[1])]
+    if lat_deg is None:
+        sin_lat = cos_lat = 0.0
+    else:
+        sin_lat, cos_lat = math.sin(math.radians(lat_deg)), math.cos(math.radians(lat_deg))
     alt = apogee_ft
     for rate_ftps, seg_top, seg_bottom in phases:
         top = min(alt, seg_top)
@@ -178,15 +248,10 @@ def simulate(profile: list[tuple[float, float, float]], apogee_ft: float, phases
         dz = (top - bottom) / n
         for i in range(n):
             mid = top - (i + 0.5) * dz
-            spd_mph, drc = interp(profile, mid)
-            spd_ftps = spd_mph * MPH_TO_FTPS
-            u = -spd_ftps * math.sin(math.radians(drc))
-            v = -spd_ftps * math.cos(math.radians(drc))
-            dt = dz / descent_rate_at(mid, rate_ftps, site_elev_ft)
-            x += u * dt
-            y += v * dt
+            vt = descent_rate_at(mid, rate_ftps, site_elev_ft)
+            _drift_step(s, interp_uv(profile, mid), vt, dz / vt, sin_lat, cos_lat)
         alt = bottom
-    return x, y
+    return s[0], s[1]
 
 
 def compute_splash_points(df: pd.DataFrame, target_date: date, site_id: str = "hutto") -> pd.DataFrame:
@@ -222,6 +287,7 @@ def compute_splash_points(df: pd.DataFrame, target_date: date, site_id: str = "h
     own comment in config.py).
     """
     site_elev_ft = config.elev_ft_for_site(site_id)
+    site_lat = config.SITES[site_id]["lat"]  # Coriolis in simulate(); same value app.js reads as SITE_GEOMETRY.site_lat
     levels_mb = config.levels_mb_for_site(site_id)
     altitudes = config.altitudes_for_site(site_id)
     all_points = []
@@ -234,11 +300,11 @@ def compute_splash_points(df: pd.DataFrame, target_date: date, site_id: str = "h
             for alt in altitudes:
                 if alt <= config.SINGLE_DEPLOY_MAX_ALT_FT:
                     for rate_name, rate in config.SINGLE_DEPLOY_RATES_FPS.items():
-                        x, y = simulate(profile, float(alt), [(rate, float(alt), 0)], site_elev_ft)
+                        x, y = simulate(profile, float(alt), [(rate, float(alt), 0)], site_elev_ft, lat_deg=site_lat)
                         all_points.append((h, "single", rate_name, alt, m, x, y))
                 for rate_name, (drogue, main) in config.DUAL_DEPLOY_RATES_FPS.items():
                     phases = [(drogue, float(alt), config.MAIN_DEPLOY_ALTITUDE_FT), (main, config.MAIN_DEPLOY_ALTITUDE_FT, 0)]
-                    x, y = simulate(profile, float(alt), phases, site_elev_ft)
+                    x, y = simulate(profile, float(alt), phases, site_elev_ft, lat_deg=site_lat)
                     all_points.append((h, "dual", rate_name, alt, m, x, y))
     return pd.DataFrame(all_points, columns=["hour", "deploy", "rate", "altitude", "model", "x_ft", "y_ft"])
 
@@ -296,6 +362,7 @@ def compute_actual_points(site_id: str, target_date: date) -> tuple[dict[str, di
         return {}, {}
     raw = pd.read_parquet(raw_path)
     site_elev_ft = config.elev_ft_for_site(site_id)
+    site_lat = config.SITES[site_id]["lat"]  # Coriolis in simulate(); same value app.js reads as SITE_GEOMETRY.site_lat
     altitudes = config.altitudes_for_site(site_id)
     actuals = {}
     wind_profile_by_hour = {}
@@ -328,11 +395,11 @@ def compute_actual_points(site_id: str, target_date: date) -> tuple[dict[str, di
         for alt in altitudes:
             if alt <= config.SINGLE_DEPLOY_MAX_ALT_FT:
                 for rate_name, rate in config.SINGLE_DEPLOY_RATES_FPS.items():
-                    x, y = simulate(profile, float(alt), [(rate, float(alt), 0)], site_elev_ft)
+                    x, y = simulate(profile, float(alt), [(rate, float(alt), 0)], site_elev_ft, lat_deg=site_lat)
                     actuals[f"{h}_single_{rate_name}_{alt}"] = {"x_ft": round(float(x), 1), "y_ft": round(float(y), 1)}
             for rate_name, (drogue, main) in config.DUAL_DEPLOY_RATES_FPS.items():
                 phases = [(drogue, float(alt), config.MAIN_DEPLOY_ALTITUDE_FT), (main, config.MAIN_DEPLOY_ALTITUDE_FT, 0)]
-                x, y = simulate(profile, float(alt), phases, site_elev_ft)
+                x, y = simulate(profile, float(alt), phases, site_elev_ft, lat_deg=site_lat)
                 actuals[f"{h}_dual_{rate_name}_{alt}"] = {"x_ft": round(float(x), 1), "y_ft": round(float(y), 1)}
     return actuals, wind_profile_by_hour
 
