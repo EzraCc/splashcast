@@ -32,3 +32,6 @@ pipeline/data/*/raw/
 # specific flier/flight; only the derived summary (apogee, descent rates,
 # landing coords, delta from predictions) gets published, never the raw logs.
 pipeline/data/actuals/
+
+# Scratch area for imported material (session exports etc.) -- never committed
+temp/
