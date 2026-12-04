@@ -188,6 +188,32 @@ def latlon_to_ft(lat: float, lon: float, pad_lat: float, pad_lon: float) -> tupl
     return x_ft, y_ft
 
 
+def gps_horizontal_velocity(samples: list[FlightSample], i: int, window_s: float = 2.0) -> tuple[float, float, int]:
+    """(vx east, vy north) ft/s at samples[i], as the least-squares slope of
+    GPS position against time over the fixes within +/- window_s. Taken from
+    positions, never a board's own velocity fields (see the retired
+    BlueRaven's saturated gyro), and a slope over several fixes rather than
+    a single difference, so one noisy fix can't dominate. Returns (0, 0, n)
+    if fewer than 2 fixes fall in the window. Fixes far from i in time (e.g.
+    across a boost blackout) are outside the window and ignored."""
+    t0 = samples[i].t
+    pts = []
+    for s in samples:
+        dt = (s.t - t0).total_seconds()
+        if abs(dt) <= window_s + 1e-9:
+            x, y = latlon_to_ft(s.lat, s.lon, samples[i].lat, samples[i].lon)
+            pts.append((dt, x, y))
+    if len(pts) < 2:
+        return 0.0, 0.0, len(pts)
+    mt = sum(p[0] for p in pts) / len(pts)
+    var = sum((p[0] - mt) ** 2 for p in pts)
+    if var <= 0:
+        return 0.0, 0.0, len(pts)
+    vx = sum((p[0] - mt) * p[1] for p in pts) / var
+    vy = sum((p[0] - mt) * p[2] for p in pts) / var
+    return vx, vy, len(pts)
+
+
 def extrapolate_touchdown(last: FlightSample, ground_agl_baseline: float, main_ground_rate: float) -> tuple[float, float, float]:
     """(lat, lon, seconds_extrapolated) for the point where the tracker's
     own AGL scale would read `ground_agl_baseline` -- most trackers don't
@@ -411,7 +437,12 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
     blended_profile = blend_wind_profiles(profile_a, profile_b, weight_b)
 
     phases = [(drogue_rate, apogee.agl_ft, main_deploy.agl_ft), (main_rate, main_deploy.agl_ft, 0)]
-    sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft, lat_deg=config.SITES[site_id]["lat"])
+    # The descent starts with the real horizontal velocity GPS measured at
+    # apogee (a vector, east/north), which drag bleeds off toward the wind
+    # over the stopping distance -- not from rest.
+    apogee_vx, apogee_vy, apogee_vel_n = gps_horizontal_velocity(samples, apogee_idx)
+    sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft,
+                               start_vel_ftps=(apogee_vx, apogee_vy), lat_deg=config.SITES[site_id]["lat"])
     descent_only_delta = _delta(sim_x, sim_y, real_x_ft, real_y_ft, real_dist_ft)
 
     total_x, total_y = apogee_x_ft + sim_x, apogee_y_ft + sim_y
@@ -443,6 +474,11 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
         "apogee": {
             "time_local": apogee.t.strftime("%H:%M:%S.%f")[:-3],
             "altitude_agl_ft": round(apogee.agl_ft, 1),
+            "horizontal_velocity_ftps": {
+                "east": round(apogee_vx, 1), "north": round(apogee_vy, 1), "speed": round(math.hypot(apogee_vx, apogee_vy), 1),
+                "heading_deg": round(math.degrees(math.atan2(apogee_vx, apogee_vy)) % 360, 1) if (apogee_vx or apogee_vy) else None,
+                "source": f"GPS position slope over +/-2 s ({apogee_vel_n} fixes); the re-simulation starts with it",
+            },
             "offset_from_pad_ft": {"x": round(apogee_x_ft, 1), "y": round(apogee_y_ft, 1), "dist": round(apogee_dist_ft, 1)},
             "boost_angle_from_vertical_deg": round(boost_angle_deg, 2),
             "configured_boost_angle_deg": config.BOOST_ANGLE_OFF_VERTICAL_DEG,

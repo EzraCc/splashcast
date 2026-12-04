@@ -2,6 +2,14 @@
 
 Dated, terse log of notable changes. For the full design rationale and decision history, see [docs/spec.md](docs/spec.md).
 
+## 2026-12-04
+
+**Real GPS flights: the re-simulation now starts with the GPS-measured horizontal velocity at apogee instead of from rest**
+- Prompted by the question of whether calls not passing a velocity meant every point "comes in without movement". They don't: `simulate()`/`simulateDrift()` carry a horizontal velocity **vector** (east, north) from slice to slice through the whole descent, so stopping distance is modelled at every altitude. Checked through a 30→10 mph reversal at 5,000 ft under a 100 fps drogue: the rocket's east velocity goes −44 → −40 → −18 → +1 → +11 → +14.5 ft/s across 5,000→3,000 ft while the wind has already flipped to +14.7. The optional argument is only the velocity at the *start* of the descent, which defaulted to zero.
+- `analyze()` (Deluxe, AIM XTRA and NMEA GPS flights) now passes the real apogee velocity, from new `gps_horizontal_velocity()`: a least-squares slope of GPS position over ±2 s, positions only, never board velocity fields. Recorded in the summary as `apogee.horizontal_velocity_ftps` (east/north/speed/heading).
+- Effect on the descent-only miss is small, as stopping distance predicts (~100-300 ft under a drogue, so a 20-50 ft/s start bleeds off within a few hundred ft): J270 22.7 ft/s, 191 → 203 ft; J435 49.5 ft/s, 550 → 544 ft; Hearne 20.9 ft/s, 555 → 515 ft; Pawhuska 22.5 ft/s, 3,168 → 3,126 ft. Published summaries are not re-run here.
+- Still starting from rest, for lack of a source: inferred-apogee flights (`analyze_no_gps`, `analyze_partial_gps`, `analyze_manual`, where apogee position itself is estimated), pipeline History/actuals points, browser History, and the live view without a rocketry sim. The live view uses the rocketry sim's apogee velocity whenever one has been run.
+
 ## 2026-12-03
 
 **Real-flight analysis: NMEA 0183 GPS loader (`load_nmea()`, CLI `nmea`), plus a fallback main-deploy detector**
