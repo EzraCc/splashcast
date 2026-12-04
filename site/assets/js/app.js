@@ -275,6 +275,9 @@ function modelNameHTML(m) {
   // entry would leak into both. PROJECTION_MARKER_COLOR matches the same
   // concept's own color in the 2D History star/legend.
   if (m === 'actual') return `<b style="color:${PROJECTION_MARKER_COLOR}">Actual (HRRR analysis)</b>`;
+  // This flight's own apogee and rates run through the sim (dashed line),
+  // not the flight itself: the GPS track is labelled separately.
+  if (m === 'real_flight') return `<b style="color:${REAL_FLIGHT_COLOR}">Real flight &middot; sim</b>`;
   return `<b style="color:${MODEL_COLORS_HEX[m] || 'var(--accent)'}">${MODEL_LABELS[m] || m.toUpperCase()}</b>`;
 }
 // Longest published forecast horizon first, shortest last (GFS 16 days,
@@ -4433,6 +4436,40 @@ document.getElementById('burn-ban-chip').addEventListener('click', evt => {
 // just a bonus; see drawRealFlightMarker() for the interaction wiring).
 const realFlightBox = document.getElementById('real-flight-box');
 
+// Real vs sim landing, each as distance and bearing from the pad's current
+// position (the rail, once a flight is pinned), and the landing delta split
+// the same way the band table splits a band's delta (2026-12-04): the
+// straight-line gap between the two points mixes "landed farther/closer"
+// with "landed at a different angle". Pawhuska: 1,909 ft apart, but only
+// +348 ft farther; the rest is a 17 deg turn. Bearing delta is left out when
+// either point is within 100 ft of the pad, where the angle means little.
+function realFlightLandingCompare(rf) {
+  const polar = o => {
+    if (!o) return null;
+    const x = o.x - padOffsetFt.x, y = o.y - padOffsetFt.y;
+    return { ft: Math.hypot(x, y), brg: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360 };
+  };
+  const realOff = rf.landing.offset_from_pad_ft, simOff = rf.predicted_landing_offset_from_pad_ft;
+  const real = polar(realOff), sim = polar(simOff);
+  if (!real || !sim) return { real, sim: null };
+  return {
+    real, sim,
+    pos: Math.hypot(realOff.x - simOff.x, realOff.y - simOff.y),
+    dist: real.ft - sim.ft,
+    dir: real.ft < 100 || sim.ft < 100 ? null : ((real.brg - sim.brg + 540) % 360) - 180,
+  };
+}
+function landingPolarText(p) {
+  return `${Math.round(p.ft).toLocaleString()} ft from pad, ${Math.round(p.brg).toString().padStart(3, '0')}&deg; ${compassDir(p.brg)}`;
+}
+function landingSplitText(c) {
+  const dist = `${c.dist >= 0 ? '+' : '&minus;'}${Math.abs(Math.round(c.dist)).toLocaleString()} ft ${c.dist >= 0 ? 'farther' : 'closer'}`;
+  const dir = c.dir === null ? 'direction n/a (near pad)'
+    : Math.round(Math.abs(c.dir)) === 0 ? 'same direction'
+    : `${Math.round(Math.abs(c.dir))}&deg; ${c.dir > 0 ? 'cw' : 'ccw'}`;
+  return `${dist}, ${dir}`;
+}
+
 function realFlightBoxHTML() {
   const rf = activeRealFlight();
   if (!rf) return '';
@@ -4458,17 +4495,17 @@ function realFlightBoxHTML() {
   // comparison there).
   const pct = boostAdjusted ? boostAdjusted.pct_of_descent_drift : (descentOnly && descentOnly.pct_of_actual_drift);
   const pctSuffix = boostAdjusted ? 'of actual descent drift' : 'of actual drift';
-  const deltaLine = d ? `${deltaLabel}: ${d.ft.toFixed(0)} ft (${pct}% ${pctSuffix})<br>` : '';
-  // Against the pad's *current* position (configured + any drag offset) --
-  // not the fixed figure baked into the summary JSON at pipeline-run time.
-  // No need to also show a "rail N ft from pad" readout here: clicking the
-  // marker snaps the pad to the rail (see the marker's click handler
-  // below), and dragging the pad by hand un-pins this box (see the pad-drag
-  // handler), so the pad is always exactly at the rail for as long as this
-  // box is actually visible -- that number would only ever read ~0.
-  const land = rf.landing.offset_from_pad_ft;
-  const landFt = Math.hypot(land.x - padOffsetFt.x, land.y - padOffsetFt.y);
-  // Same "distance from the pad's current position" basis as landFt above --
+  const lc = realFlightLandingCompare(rf);
+  const deltaLine = d
+    ? `${deltaLabel}: ${d.ft.toFixed(0)} ft apart (${pct}% ${pctSuffix})<br>` +
+      (lc.sim ? `&nbsp;&nbsp;of which ${landingSplitText(lc)}<br>` : '')
+    : '';
+  // Landing distances (realFlightLandingCompare()) are against the pad's
+  // *current* position (configured + any drag offset), not the figure baked
+  // into the summary JSON. No "rail N ft from pad" readout: clicking the
+  // marker snaps the pad to the rail and dragging the pad un-pins this box,
+  // so while it's visible that number would only ever read ~0.
+  // Same "distance from the pad's current position" basis --
   // once the pad's snapped to the rail (clicking the marker does this), this
   // reads as distance/angle from where the flight actually launched, not
   // just the configured survey point. Angle recomputed from that same live
@@ -4498,7 +4535,8 @@ function realFlightBoxHTML() {
     drogue rate ~${rf.descent_rates_ground_equivalent_fps.drogue.mean.toFixed(0)} fps<br>
     main deploy ${rf.main_deploy.altitude_agl_ft.toLocaleString()} ft<br>
     main rate ~${rf.descent_rates_ground_equivalent_fps.main.mean.toFixed(0)} fps<br>
-    landing ${landFt.toFixed(0)} ft from pad<br>
+    landing ${landingPolarText(lc.real)}<br>
+    ${lc.sim ? `sim landing ${landingPolarText(lc.sim)}<br>` : ''}
     ${deltaLine}${apogeeNote}`;
 }
 
@@ -6409,6 +6447,7 @@ function buildPermalinkParams(includeDate) {
       p.set('analysis', '1');
       const fa = FLIGHT_ANALYSIS;
       if (fa.variant !== (fa.data.default_variant || 'raw')) p.set('track', fa.variant);
+      if (fa.showDeltas === false) p.set('deltas', '0');
       if (fa.pinBand !== null) {
         const b = fa.data.variants[fa.variant].bands[fa.pinBand];
         if (b) p.set('band', b.top);
@@ -6456,7 +6495,7 @@ function applyUrlRealFlight() {
   activateRealFlight(i, evt, realFlightAvoidPoints(REAL_FLIGHTS[i]));
   if (URL_PARAMS.get('analysis') === '1' && typeof faOpen === 'function') {
     const band = URL_PARAMS.has('band') ? Number(URL_PARAMS.get('band')) : null;
-    faOpen(i, { variant: URL_PARAMS.get('track'), bandTop: Number.isFinite(band) ? band : null });
+    faOpen(i, { variant: URL_PARAMS.get('track'), bandTop: Number.isFinite(band) ? band : null, showDeltas: URL_PARAMS.get('deltas') !== '0' });
   }
 }
 

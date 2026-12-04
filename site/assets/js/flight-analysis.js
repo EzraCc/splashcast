@@ -129,7 +129,8 @@ async function faOpen(idx, opts = {}) {
   if (!data.variants) { console.error('flight analysis file predates smoothing variants: re-run analyze_real_flight.py --analysis'); return; }
   const variant = opts.variant && data.variants[opts.variant] ? opts.variant : (data.default_variant || 'raw');
   const pinIdx = opts.bandTop == null ? -1 : data.variants[variant].bands.findIndex(b => b.top === opts.bandTop);
-  FLIGHT_ANALYSIS = { flightIdx: idx, data, hoverBand: null, pinBand: pinIdx >= 0 ? pinIdx : null, variant };
+  FLIGHT_ANALYSIS = { flightIdx: idx, data, hoverBand: null, pinBand: pinIdx >= 0 ? pinIdx : null, variant, showDeltas: opts.showDeltas !== false };
+  faSyncDeltaToggle();
   realFlightBox.style.display = 'none';
   document.body.classList.add('fa-active');
   const btn3d = document.querySelector('#map-view-toggle [data-mode="3d"]');
@@ -142,9 +143,27 @@ async function faOpen(idx, opts = {}) {
 
 // Drops analysis mode without touching the pin (callers are about to unpin
 // or replace REAL_FLIGHTS themselves): pad drag/reset, target change.
+// Map button that hides/shows the delta arrows (track and sim path stay).
+// Only shown while an analysis is open.
+function faSyncDeltaToggle() {
+  const btn = document.getElementById('descent3d-delta-toggle');
+  if (!btn) return;
+  btn.style.display = FLIGHT_ANALYSIS ? '' : 'none';
+  if (FLIGHT_ANALYSIS) btn.querySelector('button').classList.toggle('active', FLIGHT_ANALYSIS.showDeltas);
+}
+function faToggleDeltas() {
+  if (!FLIGHT_ANALYSIS) return;
+  FLIGHT_ANALYSIS.showDeltas = !FLIGHT_ANALYSIS.showDeltas;
+  if (!FLIGHT_ANALYSIS.showDeltas) FLIGHT_ANALYSIS.hoverBand = null;
+  faSyncDeltaToggle();
+  if (typeof renderDescent3D === 'function') renderDescent3D();
+  if (typeof syncUrl === 'function') syncUrl();
+}
+
 function faAbandon() {
   if (!FLIGHT_ANALYSIS) return;
   FLIGHT_ANALYSIS = null;
+  faSyncDeltaToggle();
   document.body.classList.remove('fa-active');
   const el = document.getElementById('flight-analysis');
   if (el) { el.innerHTML = ''; el.style.display = 'none'; }
@@ -153,6 +172,7 @@ function faAbandon() {
 function faClose() {
   if (!FLIGHT_ANALYSIS) return;
   FLIGHT_ANALYSIS = null;
+  faSyncDeltaToggle();
   document.body.classList.remove('fa-active');
   const el = document.getElementById('flight-analysis');
   el.innerHTML = '';
@@ -221,7 +241,10 @@ function faRenderPanels() {
           <div class="fa-stat"><div class="fa-stat-v">${bands.length}</div><div class="fa-stat-l">${d.band_ft} ft bands${gapBands ? `, ${gapBands} across GPS gaps` : ''}</div></div>
           <div class="fa-stat"><div class="fa-stat-v">${faAccPctOfDistance().slice(-1)[0].toFixed(1)}%</div><div class="fa-stat-l">accumulated &Delta; at landing, of ${Math.round(bands.reduce((t, b) => t + Math.hypot(...b.real), 0)).toLocaleString()} ft travelled</div></div>
           <div class="fa-stat"><div class="fa-stat-v">${tot.ft.toFixed(0)} ft</div><div class="fa-stat-l">net of per-band deltas (vector sum; they partly cancel)</div></div>
-          ${landingMiss ? `<div class="fa-stat"><div class="fa-stat-v">${landingMiss.ft.toFixed(0)} ft</div><div class="fa-stat-l">landing delta, full re-sim</div></div>` : ''}
+          ${landingMiss ? (() => {
+            const lc = realFlightLandingCompare(flight);
+            return `<div class="fa-stat"><div class="fa-stat-v">${landingMiss.ft.toFixed(0)} ft</div><div class="fa-stat-l">landing delta, full re-sim (points apart)${lc.sim ? `<br>${landingSplitText(lc)}` : ''}</div></div>`;
+          })() : ''}
         </div>
         <p class="fa-note">Each band restarts the sim from the real GPS position and velocity at every fix and runs it for the real time to the next fix, so a band's delta is error that <b>entered</b> there, not error carried down from above. That's why the per-band deltas don't add up to the landing delta, which also carries forward position and velocity errors and the stretch from apogee to the first good GPS fix. Altitude: ${d.altitude_source}.</p>
         <div class="fa-worst"><span class="fa-worst-l">Largest deltas</span>${worst.map(b =>
@@ -720,3 +743,4 @@ function faDownloadCsv() {
 }
 
 window.addEventListener('resize', () => { if (FLIGHT_ANALYSIS) faRenderCharts(); });
+document.getElementById('descent3d-delta-toggle')?.querySelector('button')?.addEventListener('click', evt => { evt.stopPropagation(); faToggleDeltas(); });

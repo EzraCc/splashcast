@@ -865,6 +865,15 @@ function path3dEndDrag(evt) {
         return;
       }
     }
+    // Landing points (touch has no hover): a tap shows the landing comparison.
+    if (path3dLandingHitAt(mx, my, PATH3D_TAP_PROXIMITY_PX)) {
+      tooltip.innerHTML = path3dLandingTooltipHTML();
+      tooltip.style.display = 'block';
+      positionTooltip(evt);
+      path3dDragging = false; path3dPanMode = false; path3dPinchDist = null;
+      path3dCanvas.classList.remove('dragging');
+      return;
+    }
     let ascentHit = false;
     if (ASCENT_RESULTS) {
       let best = null, bestDist = Infinity;
@@ -946,6 +955,25 @@ path3dCanvas.addEventListener('wheel', evt => {
 // interpolated steps alike, so hovering anywhere along a line finds
 // something nearby, not just the sparse real-level dots.
 let path3dHitPoints = [];
+// Real (GPS) and sim landing points of the active real flight, screen px,
+// reset each render: hovering either shows the landing comparison, combined
+// with the last band's delta when that arrow is under the cursor too.
+let path3dLandingHits = [];
+function path3dLandingHitAt(mx, my, maxDist) {
+  return path3dLandingHits.some(h => Math.hypot(h.sx - mx, h.sy - my) <= maxDist);
+}
+function path3dLandingTooltipHTML() {
+  const rf = activeRealFlight();
+  if (!rf) return '';
+  const lc = realFlightLandingCompare(rf);
+  const rows = [`<div class="tt-row"><b>Landing</b></div>`,
+    `<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">GPS</b> ${landingPolarText(lc.real)}</div>`];
+  if (lc.sim) {
+    rows.push(`<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">Sim</b> ${landingPolarText(lc.sim)}</div>`,
+      `<div class="tt-row">&Delta; ${Math.round(lc.pos).toLocaleString()} ft apart: ${landingSplitText(lc)}</div>`);
+  }
+  return rows.join('');
+}
 
 // Nearest path3dHitPoints entry within maxDist, or null -- shared by the
 // desktop hover path (path3dHandleHover, PROXIMITY_PX) and the touch/click
@@ -964,6 +992,15 @@ function path3dFindDescentHit(mx, my, maxDist) {
 // the hover path below and path3dEndDrag's own tap-to-toggle path (touch
 // has no hover) show identical content from one place.
 function path3dShowDescentTooltip(evt, hit) {
+  if (hit.model === 'gps_track') {
+    const V = faVariant();
+    tooltip.innerHTML = [`<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">GPS track</b>${V.key !== 'raw' ? ` &middot; ${V.label}` : ''}</div>`,
+      `<div class="tt-row">${Math.round(hit.alt_ft).toLocaleString()} ft AGL &middot; t+${Math.round(hit.t_s)} s &middot; ${hit.sats} sats</div>`,
+      `<div class="tt-row" style="color:var(--text-muted);">${Math.round(hit.x_ft)} ft E, ${Math.round(hit.y_ft)} ft N of pad</div>`].join('');
+    tooltip.style.display = 'block';
+    positionTooltip(evt);
+    return;
+  }
   // 'actual' (3D History's T+1 flight) has no entry in DATA.wind_profiles --
   // that's only ever forecast models, keyed off the currently-selected
   // capture. Its own profile lives separately (HISTORY.actual_wind_profile,
@@ -1021,10 +1058,25 @@ function path3dHandleHover(evt) {
   // PROXIMITY_PX -- the same "how close counts as a hover hit" constant
   // the 2D map's own point tooltips use (app.js), not a separate figure
   // invented for this view.
-  if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && faArrowHits.length) {
+  const faOn = typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS;
+  if (path3dLandingHitAt(mx, my, PROXIMITY_PX)) {
+    const ah = faOn && faArrowHits.length ? faArrowHitAt(mx, my) : null;
+    tooltip.innerHTML = path3dLandingTooltipHTML() + (ah ? `<hr class="tt-sep">${faBandDetailHTML(ah.i)}` : '');
+    tooltip.style.display = 'block';
+    positionTooltip(evt);
+    if (faOn) faSetHoverBand(ah ? ah.i : null);
+    return;
+  }
+  if (faOn && faArrowHits.length) {
     const ah = faArrowHitAt(mx, my);
     if (ah) {
-      tooltip.innerHTML = faBandDetailHTML(ah.i);
+      // Arrows sit on the GPS track, so name the line under the cursor too.
+      const near = path3dFindDescentHit(mx, my, PROXIMITY_PX);
+      const nearName = !near ? ''
+        : near.model === 'gps_track' ? `<b style="color:${REAL_FLIGHT_COLOR}">GPS track</b>`
+        : modelNameHTML(near.model);
+      const nearRow = near ? `<div class="tt-row">${nearName} &middot; ${Math.round(near.alt_ft).toLocaleString()} ft AGL</div><hr class="tt-sep">` : '';
+      tooltip.innerHTML = nearRow + faBandDetailHTML(ah.i);
       tooltip.style.display = 'block';
       positionTooltip(evt);
       faSetHoverBand(ah.i);
@@ -1246,6 +1298,7 @@ function path3dDrawScene(paths, altFt, ascentMean) {
   path3dCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   path3dCtx.clearRect(0, 0, rect.width, rect.height);
   path3dHitPoints = [];
+  path3dLandingHits = [];
 
   // X and Y (both horizontal feet, real east/north drift) share ONE scale
   // -- maxXY, not independent maxX/maxY. Normalizing them separately would
@@ -1475,6 +1528,8 @@ function path3dDrawScene(paths, altFt, ascentMean) {
     if (p.model === 'real_flight') {
       const flight = activeRealFlight();
       if (flight) path3dDrawRealFlightMarkers(toScreen, shiftedToScreenPath, flight);
+      const end = p.path[p.path.length - 1];
+      if (end) { const [sx, sy] = shiftedToScreenPath(end.x_ft, end.y_ft, end.alt_ft); path3dLandingHits.push({ kind: 'sim', sx, sy }); }
     }
   });
 
@@ -1521,8 +1576,11 @@ function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
     const [x, y] = faXY(k);
     const [sx, sy] = toScreen(x, y, p[1]);
     if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    // Hover label for the GPS track itself (it had none, even between arrows).
+    path3dHitPoints.push({ sx, sy, model: 'gps_track', alt_ft: p[1], x_ft: x, y_ft: y, t_s: p[0] - d.track[0][0], sats: p[4] });
   });
   ctx.stroke();
+  if (FLIGHT_ANALYSIS.showDeltas === false) { ctx.restore(); return; }
   // True map scale (user, 2026-12-04): an arrow is the band's delta in feet,
   // in the same frame as the track and the sim path, even when that makes it
   // tiny. The earlier auto-exaggeration (x3 on Pawhuska) drew a 357 ft delta
@@ -1619,7 +1677,9 @@ function path3dDrawRealFlightMarkers(toScreen, toScreenPath, flight) {
   const anchor = flight.descent_anchor;
   if (anchor) solidTarget(...toScreen(anchor.offset_from_pad_ft.x, anchor.offset_from_pad_ft.y, anchor.altitude_agl_ft));
   const landing = flight.landing.offset_from_pad_ft;
-  solidTarget(...toScreen(landing.x, landing.y, 0));
+  const [lx, ly] = toScreen(landing.x, landing.y, 0);
+  solidTarget(lx, ly);
+  path3dLandingHits.push({ kind: 'real', sx: lx, sy: ly });
   if (flight.apogee.position_source === 'gps_measured') {
     solidTarget(...toScreenPath(0, 0, flight.apogee.altitude_agl_ft));
   }

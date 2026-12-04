@@ -188,6 +188,9 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
   direction differs. The table shows Speed Δ (signed mph) and Direction Δ (°, cw/ccw; "light" when
   either drift is under 6 kt, the METAR variable limit). The vector stays as Δ ft (position error)
   and as the colour scale, labelled "speed + direction".
+- 2026-12-04 (user): the landing delta has the same problem. It's shown as a split: distance from
+  pad (farther/closer) and bearing (cw/ccw), with the points-apart figure kept. The pad (rail) is
+  the reference, as on the map.
 
 ## Detours
 - (none yet)
