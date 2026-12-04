@@ -1602,6 +1602,7 @@ if __name__ == "__main__":
     p_deluxe.add_argument("--flight-start-after", required=True, help="HH:MM or HH:MM:SS -- skip the pre-launch idle period in the raw log")
     p_deluxe.add_argument("--baseline-window", nargs=2, required=True, metavar=("START", "END"), help="HH:MM:SS HH:MM:SS -- window right before liftoff to measure the tracker's own ground-level AGL reading")
     p_deluxe.add_argument("--out", default=None)
+    p_deluxe.add_argument("--analysis", action="store_true", help="also write the local-only fix-by-fix descent analysis (flight_analysis.py) next to the summary, under real_flights/analysis/ (gitignored)")
 
     p_br = sub.add_parser("blueraven", help="No-GPS altimeter (BlueRaven LR export) -- apogee/rates only, real launch/landing come from hand-recorded GPS pins")
     p_br.add_argument("lr_csv_path")
@@ -1620,6 +1621,7 @@ if __name__ == "__main__":
     p_aim.add_argument("--date", required=True, type=date.fromisoformat)
     p_aim.add_argument("--label", default=None, help="distinguishes multiple same-day flights in the output filename, e.g. a motor designation like J270")
     p_aim.add_argument("--out", default=None)
+    p_aim.add_argument("--analysis", action="store_true", help="also write the local-only fix-by-fix descent analysis (flight_analysis.py) next to the summary, under real_flights/analysis/ (gitignored)")
 
     p_fluctus = sub.add_parser("fluctus", help="Fluctus Blackbox (.fbb) export -- barometer-only reconstruction (this altimeter's ascent-phase GPS never gets a real 3D lock); rail/landing GPS come from the file's own real fixes near its Launch/Touchdown tags, not hand pins")
     p_fluctus.add_argument("fbb_path")
@@ -1639,6 +1641,7 @@ if __name__ == "__main__":
     p_nmea.add_argument("--baro-board", choices=["proton", "quasar"], default="proton", help="which Eggtimer sheet in --baro-xlsx is primary (the other, if present, is reported as a cross-check)")
     p_nmea.add_argument("--label", default=None, help="distinguishes multiple same-day flights in the output filename, e.g. a motor designation like J270")
     p_nmea.add_argument("--out", default=None)
+    p_nmea.add_argument("--analysis", action="store_true", help="also write the local-only fix-by-fix descent analysis (flight_analysis.py) next to the summary, under real_flights/analysis/ (gitignored)")
 
     p_manual = sub.add_parser("manual", help="Headline facts only (apogee altitude/launch time/landing GPS, optionally rail GPS + a known/reused descent config) -- no track at all; a placeholder record until a real tracker log is available")
     p_manual.add_argument("--site", required=True, choices=list(config.SITES))
@@ -1656,6 +1659,19 @@ if __name__ == "__main__":
     p_manual.add_argument("--label", default=None, help="distinguishes multiple same-day flights in the output filename, e.g. a flier's callsign")
     p_manual.add_argument("--out", default=None)
 
+
+    def maybe_write_analysis(args, out_path, summary, gps, alt_of, altitude_source):
+        if not getattr(args, "analysis", False):
+            return
+        import flight_analysis
+        ap = find_apogee_index(gps)
+        descent = gps[ap:]
+        a = flight_analysis.build_analysis(args.site, args.date, getattr(args, "label", None), descent, alt_of, summary, altitude_source)
+        path = flight_analysis.write_analysis(out_path, a)
+        worst = max(a["bands"], key=lambda b: b["models"].get("actual", {}).get("err_mph", 0)) if a["bands"] else None
+        print(f"analysis: {len(a['track'])} fixes, {len(a['bands'])} bands of {a['band_ft']:.0f} ft, members {a['members']}"
+              + (f"; worst 'actual' band {worst['top']:.0f}-{worst['bottom']:.0f} ft at {worst['models']['actual']['err_mph']} mph" if worst and 'actual' in worst['models'] else "")
+              + f" -> {path} (local only)")
     args = parser.parse_args()
 
     out_path = out_path_for(args.site, args.date, args.out, getattr(args, "label", None))
@@ -1664,6 +1680,7 @@ if __name__ == "__main__":
         samples, ground_baseline = load_deluxe_tracker_csv(args.csv_path, args.flight_start_after, tuple(args.baseline_window))
         summary = analyze(args.site, args.date, samples, ground_baseline)
         write_summary(out_path, summary)
+        maybe_write_analysis(args, out_path, summary, samples, lambda x: x.agl_ft - ground_baseline, "GPS (tracker AGL minus pad baseline)")
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft, "
               f"landing {summary['landing']['offset_from_pad_ft']['dist']}ft from pad, "
@@ -1672,6 +1689,7 @@ if __name__ == "__main__":
         samples, ground_baseline = load_aim_xtra_csv(args.csv_path)
         summary = analyze(args.site, args.date, samples, ground_baseline)
         write_summary(out_path, summary)
+        maybe_write_analysis(args, out_path, summary, samples, lambda x: x.agl_ft - ground_baseline, "AIM XTRA altitude AGL")
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft, "
               f"landing {summary['landing']['offset_from_pad_ft']['dist']}ft from pad, "
@@ -1714,6 +1732,7 @@ if __name__ == "__main__":
                       "apogee position back-solved from the first good GPS fix (analyze_partial_gps); no apogee velocity, re-sim starts from rest",
         }
         write_summary(out_path, summary)
+        maybe_write_analysis(args, out_path, summary, gps, lambda x: binfo["alt_at"](x.t), f"baro ({args.baro_board})")
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft (baro {args.baro_board}), anchor {anchor.t.strftime('%H:%M:%S')} "
               f"at {anchor_agl:.0f}ft baro / {anchor.agl_ft:.0f}ft GPS, best rate-match clock shift {align['best_rate_match_shift_s']}s (not applied), "
@@ -1725,6 +1744,7 @@ if __name__ == "__main__":
             raise SystemExit(f"--date {args.date} doesn't match the log's own date {samples[0].t.date()} (local)")
         summary = analyze(args.site, args.date, samples, ground_baseline)
         summary["source_data"] = info
+        maybe_write_analysis(args, out_path, summary, samples, lambda x: x.agl_ft, "GPS (MSL minus pad median)")
         if info["highest_fix_may_be_after_real_apogee"]:
             summary["apogee"]["note"] = (
                 f"GPS lost lock under boost (down to {info['boost_min_sats']} satellites); the highest GPS fix is already "

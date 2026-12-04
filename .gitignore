@@ -35,3 +35,7 @@ pipeline/data/actuals/
 
 # Scratch area for imported material (session exports etc.) -- never committed
 temp/
+
+# Fix-by-fix flight analysis files (flight_analysis.py): they carry the GPS
+# track, so they stay local -- the viewer loads them on demand when present.
+site/data/*/real_flights/analysis/
