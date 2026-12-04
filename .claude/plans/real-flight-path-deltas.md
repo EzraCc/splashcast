@@ -181,6 +181,10 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
   problem" by showing relative speed and direction directly. The only % kept is accumulated Δ ÷
   distance travelled (only grows, so stable when the track doubles back). Pawhuska 2-pass: 4.0% of
   13,721 ft at landing.
+- 2026-12-04 (user): a vector "Δ mph" reads as a speed error that isn't there when only the
+  direction differs. The table shows Speed Δ (signed mph) and Direction Δ (°, cw/ccw; "light" when
+  either drift is under 6 kt, the METAR variable limit). The vector stays as Δ ft (position error)
+  and as the colour scale, labelled "speed + direction".
 
 ## Detours
 - (none yet)

@@ -4,6 +4,14 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Flight analysis: "Δ mph" split into Speed Δ and Direction Δ (follow-up to the airgram entry below)**
+- User-reported issue: Δ mph was the size of the vector difference (real minus sim velocity), so it mixed speed and direction. Pawhuska 3,000–2,750 ft (raw) read 11.8 mph for a band that is 5.3 mph faster and turned 30°. Equal speeds 45° apart would still show a large "Δ mph".
+- The band table now shows **Speed Δ** (real − sim mph, signed) and **Direction Δ** (degrees real is turned from sim, cw/ccw). That band reads +5.3 mph, 30° cw. Fix rows get the same pair.
+- Direction Δ shows "light" when either drift is under 6 kt (6.9 mph). That's the US METAR limit below which wind direction may be reported as variable. Under it a few mph of noise swings the bearing arbitrarily. On Pawhuska this marks the 5,750–4,000 ft layer, where sim drift was ~5 mph.
+- The vector quantity is kept where it's the right measure. Δ ft is the position error, and its colour swatch (vector mph) also colours the 3D arrows and the "Δ per band (vector)" chart. Those are now labelled as speed + direction combined. The tooltip shows Speed Δ, Direction Δ and Vector Δ. "Largest deltas" chips now rank and read in ft.
+- CSV: `delta_mph` renamed `vector_delta_mph`; added `speed_delta_mph` and `direction_delta_deg` (blank when light).
+- Checked in headless Chromium: values above, 22 fix rows for the band, no console errors.
+
 **Flight analysis band table: real-vs-sim airgram, drift as speed/bearing, accumulated Δ as % of distance travelled (follow-up to the Δ-barb entry below)**
 - The Δ barb column is gone. Its replacement is an airgram per band: real (pink) and sim (gold) drift as arrows from one centre. Each arrow points the way that span drifted, and its length is mph on one scale for the whole table (the largest band drift, 31.3 mph on Pawhuska; rings every 10 mph). Wind-barb feathers (short 5, long 10, flag 50) sit on the side facing away from the other arrow, so they never cross. Checked with a 45° vs 80° case: they splay toward 0° and 90°. A shaft too short to carry its feathers goes without; its length already shows the speed.
 - Columns are now Band, s, Fixes, Real drift (mph · bearing), Sim drift, Airgram, Δ ft, Δ mph, Accum. Δ ft, Accum. Δ %. E/N components moved to the tooltip (airgram on top, plus E/N rows), the fix rows' airgrams, and the CSV. The CSV also gains `real_mph`, `real_toward_deg`, `sim_mph`, `sim_toward_deg` and `acc_delta_pct_of_distance`.

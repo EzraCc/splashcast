@@ -1877,6 +1877,7 @@
   .fa-chart-cell { cursor: pointer; }
   .fa-airgram-cell { text-align: center !important; padding-top: 1px !important; padding-bottom: 1px !important; color: var(--text-primary); }
   .fa-airgram { display: inline-block; vertical-align: middle; overflow: visible; }
+  .fa-muted { color: var(--text-secondary); font-style: italic; }
   .fa-key { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
   .fa-tt-body { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .fa-tt-body .fa-tt-table { align-self: stretch; }

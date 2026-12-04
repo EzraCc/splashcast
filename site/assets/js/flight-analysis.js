@@ -188,7 +188,7 @@ function faRenderPanels() {
   el.querySelectorAll('details.fa-panel').forEach(dt => { openState[dt.dataset.panel] = dt.open; });
   const isOpen = (key, dflt) => (key in openState ? openState[key] : dflt) ? ' open' : '';
   const gapBands = bands.filter(b => b.gap).length;
-  const worst = [...bands].sort((a, b) => b.models[m].err_mph - a.models[m].err_mph).slice(0, 3);
+  const worst = [...bands].sort((a, b) => Math.hypot(...b.models[m].delta) - Math.hypot(...a.models[m].delta)).slice(0, 3);
   const tot = V.totals[m];
   const windHours = d.wind.hours.map(h => `${String(h).padStart(2, '0')}:00`).join('–');
   const landingMiss = flight.delta_from_predictions.self_simulated_boost_adjusted || flight.delta_from_predictions.self_simulated_descent_only;
@@ -219,7 +219,7 @@ function faRenderPanels() {
         </div>
         <p class="fa-note">Each band restarts the sim from the real GPS position and velocity at every fix and runs it for the real time to the next fix, so a band's delta is error that <b>entered</b> there, not error carried down from above. That's why the per-band deltas don't add up to the landing delta, which also carries forward position and velocity errors and the stretch from apogee to the first good GPS fix. Altitude: ${d.altitude_source}.</p>
         <div class="fa-worst"><span class="fa-worst-l">Largest deltas</span>${worst.map(b =>
-          `<button type="button" class="fa-chip" data-band="${bands.indexOf(b)}"><span class="fa-swatch" style="background:${faErrColor(b.models[m].err_mph)}"></span>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft &middot; ${b.models[m].err_mph.toFixed(1)} mph toward ${faDir(...b.models[m].delta)}</button>`).join('')}</div>
+          `<button type="button" class="fa-chip" data-band="${bands.indexOf(b)}"><span class="fa-swatch" style="background:${faErrColor(b.models[m].err_mph)}"></span>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft &middot; ${Math.hypot(...b.models[m].delta).toFixed(0)} ft toward ${faDir(...b.models[m].delta)}</button>`).join('')}</div>
       </div>
     </details>
 
@@ -234,7 +234,7 @@ function faRenderPanels() {
         <div class="fa-legend">
           <span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="${REAL_FLIGHT_COLOR}" stroke-width="2"/></svg>Real (GPS)</span>
           <span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="${faSimColor()}" stroke-width="2" stroke-dasharray="5 3"/></svg>Sim (HRRR analysis)</span>
-          <span class="fa-legend-ramp">&Delta;, mph${faRamp().map((c, k) => `<span class="fa-swatch" style="background:${c}"></span>${FA_ERR_LABELS[k]}`).join('')}</span>
+          <span class="fa-legend-ramp" title="Vector delta per band time: speed and direction errors combined">&Delta; ft per band time, mph${faRamp().map((c, k) => `<span class="fa-swatch" style="background:${c}"></span>${FA_ERR_LABELS[k]}`).join('')}</span>
           ${gapBands ? '<span><span class="fa-swatch fa-swatch-gap"></span>GPS gap (average across it)</span>' : ''}
           ${V.key !== 'raw' && V.phases.some(p => p.applied) ? '<span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="currentColor" stroke-width="1.5" stroke-dasharray="1 3" opacity="0.6"/></svg>Real, raw track (for comparison)</span>' : ''}
         </div>
@@ -276,6 +276,7 @@ function faBandDetailHTML(i) {
   const edge = b.coverage !== undefined && b.coverage < 0.999 && V.key !== 'raw' && V.phases.some(p => p.applied)
     ? `<div class="fa-tt-note">near a phase edge or gap: smoothing window ${Math.round(b.coverage * 100)}% of full</div>` : '';
   const accPct = faAccPctOfDistance()[i];
+  const sdd = faSpeedDirDelta(b.real, mm.sim, b.seconds);
   return `<div class="fa-tt-head"><b>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft</b> &middot; ${b.seconds.toFixed(1)} s &middot; ${b.fixes} fixes${b.gap ? ' &middot; <i>GPS gap: average across it</i>' : ''}</div>
     <div class="fa-tt-body">${faAirgramSVG(b.real, mm.sim, b.seconds, faAirgramMaxMph(), 110)}
     <table class="fa-tt-table">
@@ -285,7 +286,9 @@ function faBandDetailHTML(i) {
       ${pr('Sim E / N', `${faFmt(mm.sim[0])} / ${faFmt(mm.sim[1])} ft`)}
       ${pr('&Delta; E / N', `<b>${faFmt(mm.delta[0])} / ${faFmt(mm.delta[1])} ft</b>`)}
       ${pr('&Delta; ft', `<b>${Math.hypot(...mm.delta).toFixed(0)}</b> toward ${faDir(...mm.delta)}`)}
-      ${pr('&Delta; mph', `<b>${mm.err_mph.toFixed(1)}</b>`)}
+      ${pr('Speed &Delta;', `<b>${faSpeedDeltaText(sdd.speed)}</b>`)}
+      ${pr('Direction &Delta;', `<b>${faDirDeltaText(sdd.dir)}</b>`)}
+      ${pr('Vector &Delta;', `${mm.err_mph.toFixed(1)} mph <span class="fa-muted">(speed + direction)</span>`)}
       ${pr('Accum. &Delta;', `${Math.hypot(...mm.acc).toFixed(0)} ft &middot; ${accPct.toFixed(1)}% of distance travelled`)}
     </table></div>${edge}`;
 }
@@ -299,6 +302,26 @@ function faDriftText(v, seconds) {
   const [mph, deg] = faDrift(v, seconds);
   return `${mph.toFixed(1)} mph &middot; ${Math.round(deg).toString().padStart(3, '0')}&deg;`;
 }
+// Speed and direction parts of the delta, separately. The vector delta
+// (Δ ft, and Δ ft ÷ band time) mixes both: equal speeds 45° apart still give
+// a large vector error. Speed Δ = real − sim mph (signed). Direction Δ = how
+// far real is turned from sim, + clockwise (veered). Direction is reported
+// only when both drifts are at least 6 kt (6.9 mph), the US METAR limit
+// below which wind direction may be reported as variable; under it a few
+// mph of noise swings the bearing arbitrarily.
+const FA_VARIABLE_MPH = 6 * 1.15078;
+function faSpeedDirDelta(real, sim, seconds) {
+  const [rm, rd] = faDrift(real, seconds), [sm, sd] = faDrift(sim, seconds);
+  const light = rm < FA_VARIABLE_MPH || sm < FA_VARIABLE_MPH;
+  return { speed: rm - sm, dir: light ? null : ((rd - sd + 540) % 360) - 180 };
+}
+function faDirDeltaText(dir) {
+  if (dir === null) return '<span class="fa-muted" title="Real or sim drift under 6 kt (6.9 mph): direction treated as variable, as in METAR">light</span>';
+  const a = Math.round(Math.abs(dir));
+  return a === 0 ? '0&deg;' : `${a}&deg; ${dir > 0 ? 'cw' : 'ccw'}`;
+}
+function faSpeedDeltaText(v) { return `${faFmt(v, 1)} mph`; }
+
 // Largest drift speed (real or sim, any variant): the airgram radius scale,
 // shared by every row so lengths compare down the table.
 function faAirgramMaxMph() {
@@ -536,7 +559,7 @@ function faRenderCharts() {
     return s + '</svg>';
   }
   function errPanel() {
-    const f = frame('&Delta; per band', 0, errMax, 'mph of wind error', false);
+    const f = frame('&Delta; per band (vector)', 0, errMax, 'mph, speed + direction error', false);
     let s = f.s;
     rows.forEach(r => {
       const y0 = y(r.b.top) + 1, h = Math.max(1, y(r.b.bottom) - y(r.b.top) - 2);
@@ -623,18 +646,20 @@ function faRenderTable() {
     <th title="Real GPS drift across the band: speed and the bearing it travelled toward"><span class="fa-key" style="background:${REAL_FLIGHT_COLOR}"></span>Real drift</th>
     <th title="Simulated drift across the band (HRRR analysis): speed and bearing"><span class="fa-key" style="background:${faSimColor()}"></span>Sim drift</th>
     <th title="Real (pink) and sim (gold) drift from a common centre: arrow points the way it drifted, length = mph on one scale for the whole table (rings every 10 mph, solid = ${faAirgramRingMph(maxMph)} mph); feathers short 5, long 10, flag 50 mph">Airgram</th>
-    <th title="Size of real minus sim, ft">&Delta; ft</th>
-    <th title="Delta divided by the time in the band: wind-equivalent error, mph">&Delta; mph</th>
+    <th title="Position error: size of real minus sim displacement across the band, ft. Combines the speed and direction errors (colour: that ft per band time, mph)">&Delta; ft</th>
+    <th title="Real minus sim drift speed, mph (+ = real faster)">Speed &Delta;</th>
+    <th title="How far the real drift is turned from the sim, degrees; cw = real clockwise of sim (veered). 'light' = real or sim under 6 kt (6.9 mph), direction variable as in METAR">Direction &Delta;</th>
     <th title="Running total of the band deltas from the top, ft">Accum. &Delta; ft</th>
     <th title="Accumulated delta as a share of the distance travelled so far (sum of each band's real drift length)">Accum. &Delta; %</th><th></th></tr></thead>`;
   const body = V.bands.map((b, i) => {
     const mm = b.models.actual;
+    const sdd = faSpeedDirDelta(b.real, mm.sim, b.seconds);
     return `<tr class="fa-band${b.gap ? ' fa-gaprow' : ''}${i === FLIGHT_ANALYSIS.pinBand ? ' fa-pin' : ''}" data-band="${i}">
       <td>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()}</td><td>${b.seconds.toFixed(1)}</td><td>${b.fixes}</td>
       <td>${faDriftText(b.real, b.seconds)}</td><td>${faDriftText(mm.sim, b.seconds)}</td>
       <td class="fa-airgram-cell">${faAirgramSVG(b.real, mm.sim, b.seconds, maxMph)}</td>
-      <td>${Math.hypot(...mm.delta).toFixed(0)}</td>
-      <td><span class="fa-swatch" style="background:${faErrColor(mm.err_mph)}"></span>${mm.err_mph.toFixed(1)}</td>
+      <td><span class="fa-swatch" style="background:${faErrColor(mm.err_mph)}"></span>${Math.hypot(...mm.delta).toFixed(0)}</td>
+      <td>${faSpeedDeltaText(sdd.speed)}</td><td>${faDirDeltaText(sdd.dir)}</td>
       <td>${Math.hypot(...mm.acc).toFixed(0)}</td><td>${accPct[i].toFixed(1)}%</td>
       <td>${b.gap ? '<span class="fa-flag" title="GPS gap: this band shares one long fix interval; its delta is the average across the gap">gap</span>' : ''}</td></tr>`;
   }).join('');
@@ -663,10 +688,11 @@ function faToggleFixes(tr) {
     if (!(mid <= b.top && mid >= b.bottom) && !(gap && overlaps)) return;
     const [sx, sy] = sims[k];
     const t0 = d.track[i][0];
+    const fsd = faSpeedDirDelta([rx, ry], [sx, sy], dt);
     rows.push(`<tr class="fa-fixrow${gap ? ' fa-gaprow' : ''}"><td>&nbsp;&nbsp;${Math.round(topFt).toLocaleString()}&rarr;${Math.round(botFt).toLocaleString()}</td><td>${dt.toFixed(1)}</td><td>t+${t0.toFixed(0)}s</td>
       <td>${faDriftText([rx, ry], dt)}</td><td>${faDriftText([sx, sy], dt)}</td>
       <td class="fa-airgram-cell">${faAirgramSVG([rx, ry], [sx, sy], dt, faAirgramMaxMph(), 56)}</td>
-      <td>${Math.hypot(rx - sx, ry - sy).toFixed(0)}</td><td>${(Math.hypot(rx - sx, ry - sy) / dt * FA_MPH_PER_FTPS).toFixed(1)}</td><td></td><td></td><td>${gap ? 'gap' : ''}</td></tr>`);
+      <td>${Math.hypot(rx - sx, ry - sy).toFixed(0)}</td><td>${faSpeedDeltaText(fsd.speed)}</td><td>${faDirDeltaText(fsd.dir)}</td><td></td><td></td><td>${gap ? 'gap' : ''}</td></tr>`);
   });
   tr.insertAdjacentHTML('afterend', rows.join(''));
 }
@@ -674,13 +700,13 @@ function faToggleFixes(tr) {
 function faDownloadCsv() {
   const d = FLIGHT_ANALYSIS.data;
   const accPct = faAccPctOfDistance();
-  const lines = ['band_top_ft,band_bottom_ft,seconds,fixes,gps_gap,real_mph,real_toward_deg,sim_mph,sim_toward_deg,real_e_ft,real_n_ft,sim_e_ft,sim_n_ft,delta_e_ft,delta_n_ft,delta_ft,delta_mph,acc_delta_e_ft,acc_delta_n_ft,acc_delta_ft,acc_delta_pct_of_distance'];
+  const lines = ['band_top_ft,band_bottom_ft,seconds,fixes,gps_gap,real_mph,real_toward_deg,sim_mph,sim_toward_deg,real_e_ft,real_n_ft,sim_e_ft,sim_n_ft,delta_e_ft,delta_n_ft,delta_ft,vector_delta_mph,speed_delta_mph,direction_delta_deg,acc_delta_e_ft,acc_delta_n_ft,acc_delta_ft,acc_delta_pct_of_distance'];
   faVariant().bands.forEach((b, i) => {
     const mm = b.models.actual;
     const [rm, rd] = faDrift(b.real, b.seconds), [sm, sd] = faDrift(mm.sim, b.seconds);
     lines.push([b.top, b.bottom, b.seconds, b.fixes, b.gap ? 1 : 0, rm.toFixed(2), rd.toFixed(1), sm.toFixed(2), sd.toFixed(1),
       b.real[0], b.real[1], mm.sim[0], mm.sim[1], mm.delta[0], mm.delta[1],
-      Math.hypot(...mm.delta).toFixed(1), mm.err_mph, mm.acc[0], mm.acc[1], Math.hypot(...mm.acc).toFixed(1), accPct[i].toFixed(2)].join(','));
+      Math.hypot(...mm.delta).toFixed(1), mm.err_mph, (rm - sm).toFixed(2), faSpeedDirDelta(b.real, mm.sim, b.seconds).dir?.toFixed(1) ?? '', mm.acc[0], mm.acc[1], Math.hypot(...mm.acc).toFixed(1), accPct[i].toFixed(2)].join(','));
   });
   const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv' });
   const a = document.createElement('a');
