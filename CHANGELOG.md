@@ -4,6 +4,12 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Burn-ban popup is now a per-site setting: off at Hutto and Hearne**
+- User request: the full-screen "burn ban active" popup shouldn't show at fields where a ban doesn't stop flying. New `burn_ban_popup` in `config.SITES`, default 1 (`config.burn_ban_popup()`), written into `maps/regional/sites.json` by `fetch_site_maps.refresh_regional_sites_metadata()`, which the cron already runs on every date it processes.
+- 0 at Hutto and Hearne: the surfaces aren't fire hazards, and the clubs regularly get clearance to fly during bans. Set to 1 explicitly at Gunter (grass field; the club doesn't fly during a ban) and Seymour (TNT; Baylor County doesn't give clearance during a ban). Every other site gets the default, 1, including Apache Pass, AARG's other field.
+- Where it's 0, the chip still turns red ("Burn ban active — <county>"), and clicking it still opens the popup; Dismiss closes it again. The viewer treats a missing flag as 1, so nothing changes until sites.json is regenerated.
+- Checked in headless Chromium with an active ban faked in the page: at Hutto (flag 0) no popup and a red chip; a chip click opens the popup and Dismiss closes it. At Gunter (no flag) the popup shows. No errors on a normal page load.
+
 **Flight KML names carry the motor: `<HHMM>_<rocket>_<motor>.kml`**
 - User request: the motor belongs in the naming convention, so the Alien Interceptor file names its motor too. Every `--to-kml` command takes `--motor` next to `--name`, and each is asked for if missing. Either can be left blank, but not both. Files with only one known name keep just that one (`1212_k1103x.kml`), and same-minute flights still get seconds. The motor also goes into the title (`98mm Alien Interceptor · <motor> · 10:41`) and into the `splashcast:motor` field.
 - The five flights named by motor in the previous entry are now stored as motor-only flights (`rocket_name` null, `motor` set). Their file names are unchanged.

@@ -261,6 +261,9 @@ def refresh_regional_sites_metadata() -> Path:
             "elev_ft": round(config.elev_ft_for_site(site_id), 1),
             "px": [round(px, 1), round(py, 1)],
             "has_data": _site_has_data(site_id),
+            # 0 = no full-screen popup when a burn ban is active (the chip
+            # still shows it): config.burn_ban_popup().
+            "burn_ban_popup": config.burn_ban_popup(site_id),
         }
 
     with open(REGIONAL_META_PATH, "w") as f:

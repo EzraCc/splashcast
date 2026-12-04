@@ -4364,6 +4364,7 @@ function renderWeatherPanel() {
 // case ever shows a chip -- a green "clear" chip for a site we never
 // actually checked would claim a status that isn't real.
 let banDismissed = false;
+let banChipOpened = false; // popup opened from the chip on a site whose burn_ban_popup is 0
 
 // checked_at is UTC but not always explicitly marked as such -- captures
 // pulled before the ISO-with-offset fix land still carry the old naive
@@ -4410,7 +4411,13 @@ function renderBanStatus() {
     return;
   }
   const active = burnBan.active;
-  overlay.classList.toggle('show', active && !banDismissed);
+  // Per-site switch (config.py burn_ban_popup, via sites.json): 0 where the
+  // field isn't a fire hazard and the club regularly gets clearance during a
+  // ban (Hutto, Hearne). The chip below still shows the ban; clicking it
+  // still opens the popup. Missing = 1.
+  const site = regionalSites && regionalSites.sites[currentSiteId];
+  const popupOn = !site || site.burn_ban_popup !== 0;
+  overlay.classList.toggle('show', active && !banDismissed && (popupOn || banChipOpened));
   document.getElementById('ban-headline').textContent = `Burn ban active — ${burnBan.county.charAt(0)}${burnBan.county.slice(1).toLowerCase()} County`;
   chip.style.display = '';
   chip.classList.toggle('clear', !active);
@@ -4419,13 +4426,13 @@ function renderBanStatus() {
     ? `<span class="sw"></span>Burn ban active — ${burnBan.county}`
     : `<span class="sw"></span>No burn ban`;
 }
-document.getElementById('ban-dismiss').addEventListener('click', () => { banDismissed = true; renderBanStatus(); });
+document.getElementById('ban-dismiss').addEventListener('click', () => { banDismissed = true; banChipOpened = false; renderBanStatus(); });
 // Clicking the small "banned" chip (once dismissed) reopens the full overlay
 // -- dismiss only ever hides it, never discards the state. Also shows the
 // checked-at/county tooltip regardless of state, same content mousemove
 // gives desktop -- touch has no hover, so click is the only way to reach it.
 document.getElementById('burn-ban-chip').addEventListener('click', evt => {
-  if (document.getElementById('burn-ban-chip').classList.contains('banned')) { banDismissed = false; renderBanStatus(); }
+  if (document.getElementById('burn-ban-chip').classList.contains('banned')) { banDismissed = false; banChipOpened = true; renderBanStatus(); }
   showBanTooltip(evt);
 });
 
@@ -6987,6 +6994,7 @@ function initFromData() {
   renderMapAltDeployReadout();
   syncAltCustomUI(); // reflects a URL-loaded ?customalt= on first render
   banDismissed = false; // a dismiss on a previous site/date shouldn't suppress a genuinely new ban
+  banChipOpened = false;
   renderWeatherPanel();
   renderBanStatus();
   render();
