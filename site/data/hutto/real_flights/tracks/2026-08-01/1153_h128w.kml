@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+ <Document>
+  <name>H128W · 11:53</name>
+  <description>Launch 11:53:56
+Apogee 4,953 ft (baro, position estimated)
+Drogue 48 fps · main 213 ft, 20 fps
+Landing (hand pin): 2,457 ft 112° ESE from rail
+Sim landing: 2,457 ft 112° ESE from rail
+Sim is solved to land on the landing pin (no GPS): not an independent prediction
+Sim starts at the estimated apogee, solved so the sim lands on the landing pin. Ascent not simulated.
+Track altitude: no GPS track; sim only</description>
+  <Style id="gps">
+   <LineStyle>
+    <color>ff8c1ee9</color>
+    <width>3</width>
+   </LineStyle>
+   <IconStyle>
+    <scale>0</scale>
+   </IconStyle>
+  </Style>
+  <Style id="event">
+   <IconStyle>
+    <color>ff8c1ee9</color>
+    <scale>1.1</scale>
+   </IconStyle>
+  </Style>
+  <Style id="event_estimated">
+   <IconStyle>
+    <color>808c1ee9</color>
+    <scale>1.0</scale>
+   </IconStyle>
+  </Style>
+  <Style id="sim">
+   <LineStyle>
+    <color>ff0087a8</color>
+    <width>2</width>
+   </LineStyle>
+   <IconStyle>
+    <scale>0</scale>
+   </IconStyle>
+  </Style>
+  <Schema id="fix" name="fix">
+   <gx:SimpleArrayField name="gps_alt_msl_ft" type="float">
+    <displayName>gps_alt_msl_ft</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="baro_agl_ft" type="float">
+    <displayName>baro_agl_ft</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="agl_ft" type="float">
+    <displayName>agl_ft</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="sats" type="int">
+    <displayName>sats</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="hdop" type="float">
+    <displayName>hdop</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="horz_speed_fps" type="float">
+    <displayName>horz_speed_fps</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="heading_deg" type="float">
+    <displayName>heading_deg</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="vert_speed_fps" type="float">
+    <displayName>vert_speed_fps</displayName>
+   </gx:SimpleArrayField>
+  </Schema>
+  <ExtendedData>
+   <Data name="splashcast:format">
+    <value>splashcast-flight-kml/1</value>
+   </Data>
+   <Data name="splashcast:site_id">
+    <value>hutto</value>
+   </Data>
+   <Data name="splashcast:date">
+    <value>2026-08-01</value>
+   </Data>
+   <Data name="splashcast:launch_local">
+    <value>11:53:56</value>
+   </Data>
+   <Data name="splashcast:landing_local">
+    <value>11:55:54</value>
+   </Data>
+   <Data name="splashcast:timezone">
+    <value>America/Chicago</value>
+   </Data>
+   <Data name="splashcast:rocket_name">
+    <value>H128W</value>
+   </Data>
+   <Data name="splashcast:site_elev_ft">
+    <value>646.3</value>
+   </Data>
+   <Data name="splashcast:recorders">
+    <value>["BlueRaven"]</value>
+   </Data>
+   <Data name="splashcast:summary_method">
+    <value>no_gps</value>
+   </Data>
+   <Data name="splashcast:trimmed">
+    <value>rail (10 s) to landing</value>
+   </Data>
+   <Data name="splashcast:converter">
+    <value>analyze_real_flight.py --to-kml</value>
+   </Data>
+   <Data name="splashcast:rail">
+    <value>[30.614554,-97.496437]</value>
+   </Data>
+   <Data name="splashcast:landing">
+    <value>[30.611984,-97.489214]</value>
+   </Data>
+   <Data name="splashcast:series_t0_local">
+    <value>11:53:54.443000</value>
+   </Data>
+   <Data name="splashcast:baro_series">
+    <value>0.000,-1.200;1.000,-2.900;2.000,11.700;3.000,602.800;4.000,1371.400;5.000,1997.600;6.000,2527.000;7.000,2981.300;8.000,3370.200;9.000,3693.300;10.000,3984.000;11.000,4225.700;12.000,4429.200;13.000,4594.700;14.000,4734.400;15.000,4827.200;16.000,4901.300;17.000,4942.400;18.000,4952.800;19.000,4935.900;20.000,4899.400;21.000,4862.900;22.000,4841.500;23.000,4769.400;24.000,4697.400;25.000,4685.100;26.000,4612.100;27.000,4559.200;28.000,4516.000;29.000,4467.800;30.000,4394.600;31.000,4356.700;32.000,4287.600;33.000,4244.800;34.000,4217.400;35.000,4135.800;36.000,4097.000;37.000,4044.900;38.000,4013.200;39.000,3935.300;40.000,3882.200;41.000,3836.800;42.000,3805.200;43.000,3732.800;44.000,3670.700;45.000,3626.100;46.000,3552.300;47.000,3509.800;48.000,3470.400;49.000,3414.400;50.000,3360.200;51.000,3301.200;52.000,3254.100;53.000,3194.000;54.000,3139.000;55.000,3104.400;56.000,3042.800;57.000,2986.200;58.000,2922.300;59.000,2881.800;60.000,2842.000;61.000,2769.300;62.000,2725.900;63.000,2665.600;64.000,2631.500;65.000,2570.100;66.000,2541.000;67.000,2462.200;68.000,2416.300;69.000,2361.900;70.000,2319.100;71.000,2258.900;72.000,2213.800;73.000,2177.200;74.000,2125.000;75.000,2054.400;76.000,2005.400;77.000,1951.700;78.000,1907.000;79.000,1866.600;80.000,1791.100;81.000,1753.800;82.000,1695.800;83.000,1665.600;84.000,1587.700;85.000,1556.500;86.000,1492.300;87.000,1447.100;88.000,1373.700;89.000,1346.800;90.000,1287.100;91.000,1241.600;92.000,1192.000;93.000,1163.500;94.000,1083.200;95.000,1014.200;96.000,980.000;97.000,931.400;98.000,882.200;99.000,826.800;100.000,766.900;101.000,725.500;102.000,681.300;103.000,634.800;104.000,564.400;105.000,537.500;106.000,465.600;107.000,434.200;108.000,365.900;109.000,322.700;110.000,267.100;111.000,233.100;112.000,213.300;113.000,184.400;114.000,153.300;115.000,131.300;116.000,104.200;117.000,83.900;118.000,57.400;119.000,32.600;120.000,2.200;121.000,-6.300;122.000,-2.300;123.000,-3.500;124.000,-4.600</value>
+   </Data>
+  </ExtendedData>
+  <Placemark>
+   <name>Sim (HRRR analysis)</name>
+   <description>Apogee 4,953 ft: estimated apogee, solved so the sim lands on the landing pin
+Drogue 48 fps, main 213 ft at 20 fps
+Wind: HRRR analysis 11:00/13:00 at 11:54
+Sim landing: 2,457 ft 112° ESE from rail
+Sim is solved to land on the landing pin (no GPS): not an independent prediction</description>
+   <styleUrl>#sim</styleUrl>
+   <ExtendedData>
+    <Data name="splashcast:kind">
+     <value>sim</value>
+    </Data>
+   </ExtendedData>
+   <gx:Track>
+    <altitudeMode>absolute</altitudeMode>
+    <when>2026-08-01T11:54:12.443-05:00</when>
+    <when>2026-08-01T11:54:13.453-05:00</when>
+    <when>2026-08-01T11:54:15.373-05:00</when>
+    <when>2026-08-01T11:54:17.293-05:00</when>
+    <when>2026-08-01T11:54:19.213-05:00</when>
+    <when>2026-08-01T11:54:21.133-05:00</when>
+    <when>2026-08-01T11:54:23.063-05:00</when>
+    <when>2026-08-01T11:54:24.993-05:00</when>
+    <when>2026-08-01T11:54:26.933-05:00</when>
+    <when>2026-08-01T11:54:28.863-05:00</when>
+    <when>2026-08-01T11:54:30.803-05:00</when>
+    <when>2026-08-01T11:54:32.753-05:00</when>
+    <when>2026-08-01T11:54:34.693-05:00</when>
+    <when>2026-08-01T11:54:36.643-05:00</when>
+    <when>2026-08-01T11:54:38.593-05:00</when>
+    <when>2026-08-01T11:54:40.553-05:00</when>
+    <when>2026-08-01T11:54:42.503-05:00</when>
+    <when>2026-08-01T11:54:44.473-05:00</when>
+    <when>2026-08-01T11:54:46.433-05:00</when>
+    <when>2026-08-01T11:54:48.393-05:00</when>
+    <when>2026-08-01T11:54:50.363-05:00</when>
+    <when>2026-08-01T11:54:52.343-05:00</when>
+    <when>2026-08-01T11:54:54.313-05:00</when>
+    <when>2026-08-01T11:54:56.293-05:00</when>
+    <when>2026-08-01T11:54:58.273-05:00</when>
+    <when>2026-08-01T11:55:00.253-05:00</when>
+    <when>2026-08-01T11:55:02.243-05:00</when>
+    <when>2026-08-01T11:55:04.233-05:00</when>
+    <when>2026-08-01T11:55:06.223-05:00</when>
+    <when>2026-08-01T11:55:08.223-05:00</when>
+    <when>2026-08-01T11:55:10.223-05:00</when>
+    <when>2026-08-01T11:55:12.223-05:00</when>
+    <when>2026-08-01T11:55:14.233-05:00</when>
+    <when>2026-08-01T11:55:16.233-05:00</when>
+    <when>2026-08-01T11:55:18.253-05:00</when>
+    <when>2026-08-01T11:55:20.263-05:00</when>
+    <when>2026-08-01T11:55:22.283-05:00</when>
+    <when>2026-08-01T11:55:24.303-05:00</when>
+    <when>2026-08-01T11:55:26.323-05:00</when>
+    <when>2026-08-01T11:55:28.343-05:00</when>
+    <when>2026-08-01T11:55:30.373-05:00</when>
+    <when>2026-08-01T11:55:32.413-05:00</when>
+    <when>2026-08-01T11:55:34.443-05:00</when>
+    <when>2026-08-01T11:55:36.483-05:00</when>
+    <when>2026-08-01T11:55:38.523-05:00</when>
+    <when>2026-08-01T11:55:40.563-05:00</when>
+    <when>2026-08-01T11:55:42.613-05:00</when>
+    <when>2026-08-01T11:55:44.663-05:00</when>
+    <when>2026-08-01T11:55:46.443-05:00</when>
+    <when>2026-08-01T11:55:47.103-05:00</when>
+    <when>2026-08-01T11:55:52.053-05:00</when>
+    <when>2026-08-01T11:55:57.013-05:00</when>
+    <gx:coord>-97.49209986 30.61437790 1706.61</gx:coord>
+    <gx:coord>-97.49209707 30.61436421 1690.51</gx:coord>
+    <gx:coord>-97.49208287 30.61429679 1660.03</gx:coord>
+    <gx:coord>-97.49206330 30.61420947 1629.55</gx:coord>
+    <gx:coord>-97.49204092 30.61411640 1599.07</gx:coord>
+    <gx:coord>-97.49201653 30.61402192 1568.59</gx:coord>
+    <gx:coord>-97.49199034 30.61392734 1538.11</gx:coord>
+    <gx:coord>-97.49196244 30.61383307 1507.63</gx:coord>
+    <gx:coord>-97.49193283 30.61373923 1477.15</gx:coord>
+    <gx:coord>-97.49190152 30.61364585 1446.67</gx:coord>
+    <gx:coord>-97.49186850 30.61355297 1416.19</gx:coord>
+    <gx:coord>-97.49183378 30.61346057 1385.71</gx:coord>
+    <gx:coord>-97.49179734 30.61336866 1355.23</gx:coord>
+    <gx:coord>-97.49175918 30.61327725 1324.75</gx:coord>
+    <gx:coord>-97.49171930 30.61318633 1294.27</gx:coord>
+    <gx:coord>-97.49167769 30.61309591 1263.79</gx:coord>
+    <gx:coord>-97.49163435 30.61300599 1233.31</gx:coord>
+    <gx:coord>-97.49158921 30.61291672 1202.83</gx:coord>
+    <gx:coord>-97.49154175 30.61282955 1172.35</gx:coord>
+    <gx:coord>-97.49149147 30.61274584 1141.87</gx:coord>
+    <gx:coord>-97.49143822 30.61266601 1111.39</gx:coord>
+    <gx:coord>-97.49138194 30.61259019 1080.91</gx:coord>
+    <gx:coord>-97.49132261 30.61251843 1050.43</gx:coord>
+    <gx:coord>-97.49126022 30.61245076 1019.95</gx:coord>
+    <gx:coord>-97.49119475 30.61238719 989.47</gx:coord>
+    <gx:coord>-97.49112620 30.61232774 958.99</gx:coord>
+    <gx:coord>-97.49105456 30.61227241 928.51</gx:coord>
+    <gx:coord>-97.49097982 30.61222122 898.03</gx:coord>
+    <gx:coord>-97.49090197 30.61217418 867.55</gx:coord>
+    <gx:coord>-97.49082100 30.61213131 837.07</gx:coord>
+    <gx:coord>-97.49073691 30.61209262 806.59</gx:coord>
+    <gx:coord>-97.49064968 30.61205811 776.11</gx:coord>
+    <gx:coord>-97.49055952 30.61202774 745.63</gx:coord>
+    <gx:coord>-97.49046889 30.61200079 715.15</gx:coord>
+    <gx:coord>-97.49038007 30.61197660 684.67</gx:coord>
+    <gx:coord>-97.49029380 30.61195494 654.19</gx:coord>
+    <gx:coord>-97.49021026 30.61193579 623.71</gx:coord>
+    <gx:coord>-97.49012952 30.61191912 593.23</gx:coord>
+    <gx:coord>-97.49005160 30.61190494 562.75</gx:coord>
+    <gx:coord>-97.48997652 30.61189327 532.27</gx:coord>
+    <gx:coord>-97.48990428 30.61188410 501.79</gx:coord>
+    <gx:coord>-97.48983489 30.61187744 471.31</gx:coord>
+    <gx:coord>-97.48976837 30.61187330 440.83</gx:coord>
+    <gx:coord>-97.48970471 30.61187169 410.35</gx:coord>
+    <gx:coord>-97.48964393 30.61187261 379.87</gx:coord>
+    <gx:coord>-97.48958604 30.61187608 349.39</gx:coord>
+    <gx:coord>-97.48953105 30.61188209 318.91</gx:coord>
+    <gx:coord>-97.48947896 30.61189067 288.43</gx:coord>
+    <gx:coord>-97.48943601 30.61190017 262.01</gx:coord>
+    <gx:coord>-97.48942088 30.61190427 257.95</gx:coord>
+    <gx:coord>-97.48931388 30.61194101 227.47</gx:coord>
+    <gx:coord>-97.48921400 30.61198400 196.99</gx:coord>
+   </gx:Track>
+  </Placemark>
+  <Folder>
+   <name>Events</name>
+   <Placemark>
+    <name>Launch</name>
+    <styleUrl>#event</styleUrl>
+    <description>rail pin (hand); time from baro</description>
+    <TimeStamp>
+     <when>2026-08-01T11:53:56.443-05:00</when>
+    </TimeStamp>
+    <ExtendedData>
+     <Data name="type">
+      <value>launch</value>
+     </Data>
+     <Data name="source">
+      <value>hand</value>
+     </Data>
+     <Data name="alt_agl_ft">
+      <value>0.0</value>
+     </Data>
+    </ExtendedData>
+    <Point>
+     <altitudeMode>absolute</altitudeMode>
+     <coordinates>-97.49643700,30.61455400,196.99</coordinates>
+    </Point>
+   </Placemark>
+   <Placemark>
+    <name>Apogee 4,953 ft (est.)</name>
+    <styleUrl>#event_estimated</styleUrl>
+    <description>baro. Position solved so the sim lands on the landing pin; 1,365 ft 093° E from rail</description>
+    <TimeStamp>
+     <when>2026-08-01T11:54:12.443-05:00</when>
+    </TimeStamp>
+    <ExtendedData>
+     <Data name="type">
+      <value>apogee</value>
+     </Data>
+     <Data name="source">
+      <value>estimated</value>
+     </Data>
+     <Data name="alt_agl_ft">
+      <value>4952.8</value>
+     </Data>
+    </ExtendedData>
+    <Point>
+     <altitudeMode>absolute</altitudeMode>
+     <coordinates>-97.49209986,30.61437785,1706.61</coordinates>
+    </Point>
+   </Placemark>
+   <Placemark>
+    <name>Main 213 ft (est.)</name>
+    <styleUrl>#event_estimated</styleUrl>
+    <description>baro rate change; no position (shown at apogee)</description>
+    <TimeStamp>
+     <when>2026-08-01T11:55:46.443-05:00</when>
+    </TimeStamp>
+    <ExtendedData>
+     <Data name="type">
+      <value>main</value>
+     </Data>
+     <Data name="source">
+      <value>estimated</value>
+     </Data>
+     <Data name="alt_agl_ft">
+      <value>213.3</value>
+     </Data>
+    </ExtendedData>
+    <Point>
+     <altitudeMode>absolute</altitudeMode>
+     <coordinates>-97.49209986,30.61437785,262.01</coordinates>
+    </Point>
+   </Placemark>
+   <Placemark>
+    <name>Landing</name>
+    <styleUrl>#event</styleUrl>
+    <description>landing pin (hand); time from baro; 2,457 ft 112° ESE from rail</description>
+    <TimeStamp>
+     <when>2026-08-01T11:55:54.000-05:00</when>
+    </TimeStamp>
+    <ExtendedData>
+     <Data name="type">
+      <value>landing</value>
+     </Data>
+     <Data name="source">
+      <value>hand</value>
+     </Data>
+     <Data name="alt_agl_ft">
+      <value>0.0</value>
+     </Data>
+    </ExtendedData>
+    <Point>
+     <altitudeMode>absolute</altitudeMode>
+     <coordinates>-97.48921400,30.61198400,196.99</coordinates>
+    </Point>
+   </Placemark>
+  </Folder>
+ </Document>
+</kml>

@@ -6,20 +6,20 @@
   "launch": {
     "time_local": "11:53:56.443",
     "offset_from_pad_ft": {
-      "x": -7.3,
+      "x": -7.2,
       "y": -34.0,
-      "dist": 34.8
+      "dist": 34.7
     }
   },
   "apogee": {
     "time_local": "11:54:12.443",
     "altitude_agl_ft": 4952.8,
     "offset_from_pad_ft": {
-      "x": 1238.1,
-      "y": -75.3,
-      "dist": 1240.4
+      "x": 1356.0,
+      "y": -98.3,
+      "dist": 1359.6
     },
-    "boost_angle_from_vertical_deg": 14.32,
+    "boost_angle_from_vertical_deg": 15.35,
     "configured_boost_angle_deg": 10,
     "position_source": "estimated_from_landing_and_wind_model",
     "position_estimation_note": "No GPS on this altimeter -- this position is *inferred*, not measured: it assumes the descent-only wind simulation (real apogee altitude + real derived descent rates + the real wind profile for this flight's actual time of day) is accurate, then backs the boost-phase offset out of the difference between that simulation and the real recorded landing point. predicted_landing_offset_from_pad_ft is this same estimated apogee plus that same descent sim, so it lands exactly on the real landing point by construction -- a self-consistency check on the reconstructed flight, not an independent prediction (see delta_from_predictions, which has no self-simulated accuracy figure for this flight for the same reason)."
@@ -45,11 +45,11 @@
     },
     "configured_dual_deploy_fps": {
       "slow": [
-        80.0,
-        10.0
+        50.0,
+        15.0
       ],
       "fast": [
-        100.0,
+        80.0,
         20.0
       ]
     }
@@ -101,7 +101,7 @@
     "model_forecasts": {
       "11_dual_slow_4000": {
         "gfs": {
-          "ft": 927.1,
+          "ft": 927.0,
           "pct_of_actual_drift": 37.6
         },
         "ecmwf": {
@@ -173,7 +173,7 @@
           "pct_of_actual_drift": 68.6
         },
         "hrrr": {
-          "ft": 976.6,
+          "ft": 976.5,
           "pct_of_actual_drift": 39.6
         }
       },
@@ -183,7 +183,7 @@
           "pct_of_actual_drift": 80.6
         },
         "ecmwf": {
-          "ft": 1534.6,
+          "ft": 1534.5,
           "pct_of_actual_drift": 62.3
         },
         "gem": {
@@ -214,11 +214,11 @@
         "pct_of_actual_drift": 70.4
       },
       "13_dual_slow_4000": {
-        "ft": 1191.8,
+        "ft": 1191.7,
         "pct_of_actual_drift": 48.4
       },
       "13_dual_fast_4000": {
-        "ft": 1606.3,
+        "ft": 1606.2,
         "pct_of_actual_drift": 65.2
       }
     },

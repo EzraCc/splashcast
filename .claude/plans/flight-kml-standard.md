@@ -69,8 +69,9 @@ One `.kml` per flight, KML 2.2 + Google's `gx:` extension (Google Earth reads it
   - [x] Apache Pass + Hutto H128W (BlueRaven, no GPS track), 2026-12-04: events + sim only
 - [ ] Open each in Google Earth (user) to check it reads as expected
 - [ ] Viewer: load the GPS track from the published KML; analysis built from it, published alongside
-- [ ] Publish on main after merge (cron rule: feature branches stay out of site/data): KMLs, summaries
-      republished from them, analyses (user, 2026-12-04: "start putting these to the main repo")
+- [x] Publish on main after merge (cron rule: feature branches stay out of site/data): KMLs, summaries
+      republished from them, analyses (user, 2026-12-04: "start putting these to the main repo"). Done 2026-12-04.
+- [ ] Real rocket names for the flights named by motor (K1103X, J270, J435, H128W, H210R) and "Fluctus" (user)
 
 ## Decisions
 - 2026-12-04 (user): KML over GPX. GPX vs KML test on Pawhuska stays on hold unless KML falls short.

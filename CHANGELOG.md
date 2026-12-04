@@ -4,6 +4,13 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Real flights published on main: 7 standard KMLs, summaries rebuilt from them, 4 analyses**
+- `site/data/<site>/real_flights/tracks/<date>/`: 1212_k1103x (Hearne), 1130_j270 and 1350_j435 (Houston South), 1126_fluctus and 1153_h128w (Hutto), 1139_h210r (Apache Pass), 1041_98mm-alien-interceptor (Pawhuska). 908 KB in total, with the analyses.
+- All 7 summaries were republished with `analyze_real_flight.py kml`, so each one comes from its published KML, not the raw log. Pawhuska changed only in the last digit (5350.1 → 5350.2 ft). The others differ as described in the entry below (current sim). They also gain fields that later code added (e.g. `apogee.horizontal_velocity_ftps`). Hearne's pad AGL baseline is now 75 ft, not ~76 (window 12:11:00–12:12:16; the original window wasn't recorded); landing distance is unchanged at 3,707.4 ft.
+- Analyses for the 4 flights with a descent GPS track (Hearne 166 fixes, J270 74, J435 78, Pawhuska 748). Hutto Fluctus and the two BlueRaven flights have none.
+- Scanned every new and changed file for source file names, serial numbers, flyer initials and base-station/home words: no hits (the only matches were coordinate values containing "1977").
+- Viewer: a shared link with `analysis=1` now checks the analysis exists before opening it. Before, on a flight with none, it fetched the missing file and logged a JSON parse error. The analysis header no longer says "local only". Checked in headless Chromium on 5 flights: links open the analysis for Hearne, J435 and Pawhuska, with no console errors except the availability check's expected 404 on flights without one.
+
 **Standard flight KML for every flight: Hearne, J270, J435, Hutto (Fluctus and H128W) and Apache Pass converted; KMLs and analyses published**
 - New `pipeline/flight_kml_convert.py` holds one converter per analysis path plus KML → summary: `gps_full` (Deluxe, AIM XTRA: `analyze()` rebuilt from the fixes themselves), `fluctus_partial` (1 Hz baro in the baro series, rail/landing/anchor fixes in meta), `no_gps` (BlueRaven: events + sim only, hand rail/landing pins) and `gps_baro_partial` (Pawhuska, moved here from `analyze_real_flight.py`; old names kept as aliases). `deluxe`, `aim_xtra`, `fluctus` and `blueraven` take `--to-kml --name`; `kml` ingests any of the four.
 - `analyze()` and `analyze_no_gps()` now return their sim as a path too (`extras`), so every KML carries the descent sim. `descent_sim_path()` takes the apogee start velocity (GPS-measured on Deluxe/AIM flights).

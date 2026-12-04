@@ -15,11 +15,11 @@
     "time_local": "11:39:29.726",
     "altitude_agl_ft": 5720.6,
     "offset_from_pad_ft": {
-      "x": -1948.8,
-      "y": -1117.8,
-      "dist": 2246.6
+      "x": -1962.9,
+      "y": -1083.7,
+      "dist": 2242.1
     },
-    "boost_angle_from_vertical_deg": 21.44,
+    "boost_angle_from_vertical_deg": 21.4,
     "configured_boost_angle_deg": 10,
     "position_source": "estimated_from_landing_and_wind_model",
     "position_estimation_note": "No GPS on this altimeter -- this position is *inferred*, not measured: it assumes the descent-only wind simulation (real apogee altitude + real derived descent rates + the real wind profile for this flight's actual time of day) is accurate, then backs the boost-phase offset out of the difference between that simulation and the real recorded landing point. predicted_landing_offset_from_pad_ft is this same estimated apogee plus that same descent sim, so it lands exactly on the real landing point by construction -- a self-consistency check on the reconstructed flight, not an independent prediction (see delta_from_predictions, which has no self-simulated accuracy figure for this flight for the same reason)."
@@ -45,11 +45,11 @@
     },
     "configured_dual_deploy_fps": {
       "slow": [
-        80.0,
-        10.0
+        50.0,
+        15.0
       ],
       "fast": [
-        100.0,
+        80.0,
         20.0
       ]
     }
@@ -97,112 +97,113 @@
   },
   "delta_from_predictions": {
     "altitude_bucket_used_ft": 6000,
-    "t0_model_forecasts": {
-      "11_dual_fast_6000": {
-        "gfs": {
-          "ft": 1972.4,
-          "pct_of_actual_drift": 130.6
-        },
-        "hrrr": {
-          "ft": 2276.3,
-          "pct_of_actual_drift": 150.7
-        },
-        "ecmwf": {
-          "ft": 2072.7,
-          "pct_of_actual_drift": 137.2
-        },
-        "icon": {
-          "ft": 2352.3,
-          "pct_of_actual_drift": 155.7
-        },
-        "arpege": {
-          "ft": 1968.6,
-          "pct_of_actual_drift": 130.3
-        }
-      },
+    "forecast_capture_date_used": "2026-07-04",
+    "model_forecasts": {
       "11_dual_slow_6000": {
         "gfs": {
-          "ft": 2580.5,
-          "pct_of_actual_drift": 170.8
-        },
-        "hrrr": {
-          "ft": 2997.1,
-          "pct_of_actual_drift": 198.4
+          "ft": 2815.8,
+          "pct_of_actual_drift": 186.4
         },
         "ecmwf": {
-          "ft": 2670.6,
-          "pct_of_actual_drift": 176.8
+          "ft": 3048.4,
+          "pct_of_actual_drift": 201.8
         },
         "icon": {
-          "ft": 3106.0,
-          "pct_of_actual_drift": 205.6
+          "ft": 3503.4,
+          "pct_of_actual_drift": 231.9
         },
         "arpege": {
-          "ft": 2492.8,
-          "pct_of_actual_drift": 165.0
+          "ft": 2801.9,
+          "pct_of_actual_drift": 185.5
+        },
+        "hrrr": {
+          "ft": 3274.1,
+          "pct_of_actual_drift": 216.7
         }
       },
-      "13_dual_fast_6000": {
+      "11_dual_fast_6000": {
         "gfs": {
-          "ft": 1591.3,
-          "pct_of_actual_drift": 105.3
-        },
-        "hrrr": {
-          "ft": 1769.0,
-          "pct_of_actual_drift": 117.1
+          "ft": 2126.9,
+          "pct_of_actual_drift": 140.8
         },
         "ecmwf": {
-          "ft": 1775.0,
-          "pct_of_actual_drift": 117.5
+          "ft": 2266.0,
+          "pct_of_actual_drift": 150.0
         },
         "icon": {
-          "ft": 1907.8,
-          "pct_of_actual_drift": 126.3
+          "ft": 2580.4,
+          "pct_of_actual_drift": 170.8
         },
         "arpege": {
-          "ft": 1867.9,
-          "pct_of_actual_drift": 123.7
+          "ft": 2126.7,
+          "pct_of_actual_drift": 140.8
+        },
+        "hrrr": {
+          "ft": 2468.0,
+          "pct_of_actual_drift": 163.4
         }
       },
       "13_dual_slow_6000": {
         "gfs": {
-          "ft": 1972.3,
-          "pct_of_actual_drift": 130.6
-        },
-        "hrrr": {
-          "ft": 2191.1,
-          "pct_of_actual_drift": 145.0
+          "ft": 2151.8,
+          "pct_of_actual_drift": 142.4
         },
         "ecmwf": {
-          "ft": 2337.8,
-          "pct_of_actual_drift": 154.8
+          "ft": 2571.5,
+          "pct_of_actual_drift": 170.2
         },
         "icon": {
-          "ft": 2472.8,
-          "pct_of_actual_drift": 163.7
+          "ft": 2685.8,
+          "pct_of_actual_drift": 177.8
         },
         "arpege": {
-          "ft": 2318.4,
-          "pct_of_actual_drift": 153.5
+          "ft": 2539.8,
+          "pct_of_actual_drift": 168.1
+        },
+        "hrrr": {
+          "ft": 2367.9,
+          "pct_of_actual_drift": 156.7
+        }
+      },
+      "13_dual_fast_6000": {
+        "gfs": {
+          "ft": 1688.5,
+          "pct_of_actual_drift": 111.8
+        },
+        "ecmwf": {
+          "ft": 1915.0,
+          "pct_of_actual_drift": 126.8
+        },
+        "icon": {
+          "ft": 2048.3,
+          "pct_of_actual_drift": 135.6
+        },
+        "arpege": {
+          "ft": 1989.9,
+          "pct_of_actual_drift": 131.7
+        },
+        "hrrr": {
+          "ft": 1876.7,
+          "pct_of_actual_drift": 124.2
         }
       }
     },
     "hrrr_analysis_actual_proxy": {
-      "11_dual_fast_6000": {
-        "ft": 1916.1,
-        "pct_of_actual_drift": 126.8
-      },
       "11_dual_slow_6000": {
-        "ft": 2478.2,
-        "pct_of_actual_drift": 164.1
+        "ft": 2702.8,
+        "pct_of_actual_drift": 178.9
       },
-      "13_dual_fast_6000": {
-        "ft": 1533.0,
-        "pct_of_actual_drift": 101.5
+      "11_dual_fast_6000": {
+        "ft": 2061.5,
+        "pct_of_actual_drift": 136.5
       },
       "13_dual_slow_6000": {
-        "ft": 1791.6,
-        "pct_of_actual_drift": 118.6
+        "ft": 1881.0,
+        "pct_of_actual_drift": 124.5
+      },
+      "13_dual_fast_6000": {
+        "ft": 1589.9,
+        "pct_of_actual_drift": 105.2
       }
     },
     "within_published_core_hull": {

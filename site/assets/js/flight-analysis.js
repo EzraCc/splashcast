@@ -1,11 +1,11 @@
 // Flight analysis: fix-by-fix descent deltas for one real GPS-tracked
-// flight (pipeline/flight_analysis.py, run locally with
-// `analyze_real_flight.py ... --analysis`). Each 250 ft band compares the
-// real GPS motion with the descent sim restarted from the real position and
-// velocity at each fix, against the HRRR analysis ("actual") wind. The
-// analysis file carries the GPS track, so it's gitignored and local only:
-// the "Flight analysis" button in the real-flight box only appears when the
-// file is there, and the file is fetched only when someone asks for it.
+// flight (pipeline/flight_analysis.py, built from the flight's standard KML
+// with `analyze_real_flight.py kml ... --analysis`). Each 250 ft band compares
+// the real GPS motion with the descent sim restarted from the real position
+// and velocity at each fix, against the HRRR analysis ("actual") wind. Only
+// flights with a descent GPS track have one: the "Flight analysis" button in
+// the real-flight box only appears when the file is there, and the file is
+// fetched only when someone asks for it.
 //
 // While open: the page switches to the 3D view, time is the flight's own,
 // the day-long weather panel and forecast accuracy table hide (they don't
@@ -223,7 +223,7 @@ function faRenderPanels() {
     <div class="fa-head">
       <div>
         <div class="fa-title">Flight analysis</div>
-        <div class="fa-sub">Launch ${flight.launch.time_local.split('.')[0]} &middot; compared with the HRRR analysis (${windHours}, blended to ${d.descent_start_local}) &middot; local only</div>
+        <div class="fa-sub">Launch ${flight.launch.time_local.split('.')[0]} &middot; compared with the HRRR analysis (${windHours}, blended to ${d.descent_start_local})</div>
       </div>
       <button type="button" class="fa-close" id="fa-close">Close analysis</button>
     </div>

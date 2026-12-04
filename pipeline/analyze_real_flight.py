@@ -1713,7 +1713,7 @@ if __name__ == "__main__":
     p_deluxe.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
     p_deluxe.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
     p_deluxe.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
-    p_deluxe.add_argument("--analysis", action="store_true", help="also write the local-only fix-by-fix descent analysis (flight_analysis.py) next to the summary, under real_flights/analysis/ (gitignored)")
+    p_deluxe.add_argument("--analysis", action="store_true", help="also write the fix-by-fix descent analysis (flight_analysis.py) under real_flights/analysis/")
 
     p_br = sub.add_parser("blueraven", help="No-GPS altimeter (BlueRaven LR export) -- apogee/rates only, real launch/landing come from hand-recorded GPS pins")
     p_br.add_argument("lr_csv_path")
@@ -1739,7 +1739,7 @@ if __name__ == "__main__":
     p_aim.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
     p_aim.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
     p_aim.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
-    p_aim.add_argument("--analysis", action="store_true", help="also write the local-only fix-by-fix descent analysis (flight_analysis.py) next to the summary, under real_flights/analysis/ (gitignored)")
+    p_aim.add_argument("--analysis", action="store_true", help="also write the fix-by-fix descent analysis (flight_analysis.py) under real_flights/analysis/")
 
     p_fluctus = sub.add_parser("fluctus", help="Fluctus Blackbox (.fbb) export -- barometer-only reconstruction (this altimeter's ascent-phase GPS never gets a real 3D lock); rail/landing GPS come from the file's own real fixes near its Launch/Touchdown tags, not hand pins")
     p_fluctus.add_argument("fbb_path")
@@ -1765,7 +1765,7 @@ if __name__ == "__main__":
     p_nmea.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
     p_nmea.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
     p_nmea.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
-    p_nmea.add_argument("--analysis", action="store_true", help="also write the local-only fix-by-fix descent analysis (flight_analysis.py) next to the summary, under real_flights/analysis/ (gitignored)")
+    p_nmea.add_argument("--analysis", action="store_true", help="also write the fix-by-fix descent analysis (flight_analysis.py) under real_flights/analysis/")
 
     p_kml = sub.add_parser("kml", help="Standard flight KML (flight_kml.py, written by --to-kml): the published source -- same summary/analysis as from the raw logs")
     p_kml.add_argument("kml_path")
@@ -1800,7 +1800,7 @@ if __name__ == "__main__":
         descent = gps[ap:]
         a = flight_analysis.build_analysis(args.site, args.date, getattr(args, "label", None), descent, alt_of, summary, altitude_source)
         path = flight_analysis.write_analysis(out_path, a)
-        print(f"analysis: {len(a['track'])} fixes, {a['band_ft']:.0f} ft bands -> {path} (local only)")
+        print(f"analysis: {len(a['track'])} fixes, {a['band_ft']:.0f} ft bands -> {path}")
         for ph in a["smoothing"]["phases"]:
             d = ph["detection"]
             print(f"  {ph['name']:7s} {ph['top_ft']}-{ph['bottom_ft']} ft: "

@@ -210,7 +210,7 @@
     },
     "hrrr_analysis_actual_proxy": {
       "11_dual_slow_10000": {
-        "ft": 5350.1,
+        "ft": 5350.2,
         "pct_of_actual_drift": 85.4
       },
       "11_dual_fast_10000": {
@@ -275,7 +275,7 @@
       "anchor": "GPS liftoff = baro T 0",
       "best_rate_match_shift_s": -1.0,
       "rate_diff_var_best": 161.4,
-      "rate_diff_var_at_0s": 174.4,
+      "rate_diff_var_at_0s": 174.5,
       "applied_shift_s": 0.0,
       "gps_minus_baro_ft": {
         "first": 347.7,

@@ -1,0 +1,1602 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+ <Document>
+  <name>K1103X · 12:12</name>
+  <description>Launch 12:12:18
+Apogee 10,476 ft (GPS, tracker AGL)
+Drogue 60 fps · main 630 ft, 27 fps
+Landing (GPS): 3,704 ft 358° N from rail
+Sim landing: 3,701 ft 001° N from rail
+Δ 214 ft apart: 3 ft farther, 3° ccw
+Sim starts at the measured apogee (GPS). Ascent not simulated.
+Track altitude: tracker AGL + site elevation</description>
+  <Style id="gps">
+   <LineStyle>
+    <color>ff8c1ee9</color>
+    <width>3</width>
+   </LineStyle>
+   <IconStyle>
+    <scale>0</scale>
+   </IconStyle>
+  </Style>
+  <Style id="event">
+   <IconStyle>
+    <color>ff8c1ee9</color>
+    <scale>1.1</scale>
+   </IconStyle>
+  </Style>
+  <Style id="event_estimated">
+   <IconStyle>
+    <color>808c1ee9</color>
+    <scale>1.0</scale>
+   </IconStyle>
+  </Style>
+  <Style id="sim">
+   <LineStyle>
+    <color>ff0087a8</color>
+    <width>2</width>
+   </LineStyle>
+   <IconStyle>
+    <scale>0</scale>
+   </IconStyle>
+  </Style>
+  <Schema id="fix" name="fix">
+   <gx:SimpleArrayField name="gps_alt_msl_ft" type="float">
+    <displayName>gps_alt_msl_ft</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="baro_agl_ft" type="float">
+    <displayName>baro_agl_ft</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="agl_ft" type="float">
+    <displayName>agl_ft</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="sats" type="int">
+    <displayName>sats</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="hdop" type="float">
+    <displayName>hdop</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="horz_speed_fps" type="float">
+    <displayName>horz_speed_fps</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="heading_deg" type="float">
+    <displayName>heading_deg</displayName>
+   </gx:SimpleArrayField>
+   <gx:SimpleArrayField name="vert_speed_fps" type="float">
+    <displayName>vert_speed_fps</displayName>
+   </gx:SimpleArrayField>
+  </Schema>
+  <ExtendedData>
+   <Data name="splashcast:format">
+    <value>splashcast-flight-kml/1</value>
+   </Data>
+   <Data name="splashcast:site_id">
+    <value>hearne</value>
+   </Data>
+   <Data name="splashcast:date">
+    <value>2026-07-11</value>
+   </Data>
+   <Data name="splashcast:launch_local">
+    <value>12:12:18</value>
+   </Data>
+   <Data name="splashcast:landing_local">
+    <value>12:15:30</value>
+   </Data>
+   <Data name="splashcast:timezone">
+    <value>America/Chicago</value>
+   </Data>
+   <Data name="splashcast:rocket_name">
+    <value>K1103X</value>
+   </Data>
+   <Data name="splashcast:site_elev_ft">
+    <value>269.0</value>
+   </Data>
+   <Data name="splashcast:recorders">
+    <value>["Deluxe tracker (GPS)"]</value>
+   </Data>
+   <Data name="splashcast:summary_method">
+    <value>gps_full</value>
+   </Data>
+   <Data name="splashcast:trimmed">
+    <value>rail (10 s) to landing</value>
+   </Data>
+   <Data name="splashcast:converter">
+    <value>analyze_real_flight.py --to-kml</value>
+   </Data>
+   <Data name="splashcast:agl_source">
+    <value>tracker AGL</value>
+   </Data>
+   <Data name="splashcast:agl_baseline_ft">
+    <value>75.444</value>
+   </Data>
+  </ExtendedData>
+  <Placemark>
+   <name>GPS track</name>
+   <styleUrl>#gps</styleUrl>
+   <gx:MultiTrack>
+    <gx:interpolate>0</gx:interpolate>
+    <gx:Track>
+     <altitudeMode>absolute</altitudeMode>
+     <when>2026-07-11T12:12:09.185-05:00</when>
+     <when>2026-07-11T12:12:10.175-05:00</when>
+     <when>2026-07-11T12:12:11.195-05:00</when>
+     <when>2026-07-11T12:12:12.244-05:00</when>
+     <when>2026-07-11T12:12:13.176-05:00</when>
+     <when>2026-07-11T12:12:15.185-05:00</when>
+     <when>2026-07-11T12:12:16.176-05:00</when>
+     <when>2026-07-11T12:12:17.196-05:00</when>
+     <when>2026-07-11T12:12:18.483-05:00</when>
+     <gx:coord>-96.62232000 30.86108000 82.02</gx:coord>
+     <gx:coord>-96.62232000 30.86108000 82.01</gx:coord>
+     <gx:coord>-96.62232000 30.86108000 82.03</gx:coord>
+     <gx:coord>-96.62232000 30.86108000 82.03</gx:coord>
+     <gx:coord>-96.62232000 30.86108000 82.03</gx:coord>
+     <gx:coord>-96.62232000 30.86108000 82.02</gx:coord>
+     <gx:coord>-96.62232000 30.86108000 82.03</gx:coord>
+     <gx:coord>-96.62234000 30.86111000 82.51</gx:coord>
+     <gx:coord>-96.62235000 30.86116000 81.99</gx:coord>
+     <ExtendedData>
+      <SchemaData schemaUrl="#fix">
+       <gx:SimpleArrayData name="agl_ft">
+        <gx:value>0.101</gx:value>
+        <gx:value>0.059</gx:value>
+        <gx:value>0.118</gx:value>
+        <gx:value>0.111</gx:value>
+        <gx:value>0.124</gx:value>
+        <gx:value>0.085</gx:value>
+        <gx:value>0.118</gx:value>
+        <gx:value>1.692</gx:value>
+        <gx:value>-0.768</gx:value>
+       </gx:SimpleArrayData>
+       <gx:SimpleArrayData name="horz_speed_fps">
+        <gx:value>0.000</gx:value>
+        <gx:value />
+        <gx:value>0.000</gx:value>
+        <gx:value>0.000</gx:value>
+        <gx:value>0.000</gx:value>
+        <gx:value>0.000</gx:value>
+        <gx:value>0.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>26.000</gx:value>
+       </gx:SimpleArrayData>
+       <gx:SimpleArrayData name="heading_deg">
+        <gx:value>-93.00</gx:value>
+        <gx:value />
+        <gx:value>78.00</gx:value>
+        <gx:value>-28.00</gx:value>
+        <gx:value>45.00</gx:value>
+        <gx:value>98.00</gx:value>
+        <gx:value>-146.00</gx:value>
+        <gx:value>-22.00</gx:value>
+        <gx:value>7.00</gx:value>
+       </gx:SimpleArrayData>
+       <gx:SimpleArrayData name="vert_speed_fps">
+        <gx:value>0.000</gx:value>
+        <gx:value>0.000</gx:value>
+        <gx:value>0.000</gx:value>
+        <gx:value>0.000</gx:value>
+        <gx:value>0.000</gx:value>
+        <gx:value>0.000</gx:value>
+        <gx:value>0.000</gx:value>
+        <gx:value>0.000</gx:value>
+        <gx:value>-6.000</gx:value>
+       </gx:SimpleArrayData>
+      </SchemaData>
+     </ExtendedData>
+    </gx:Track>
+    <gx:Track>
+     <altitudeMode>absolute</altitudeMode>
+     <when>2026-07-11T12:12:28.206-05:00</when>
+     <when>2026-07-11T12:12:29.196-05:00</when>
+     <when>2026-07-11T12:12:30.216-05:00</when>
+     <when>2026-07-11T12:12:32.253-05:00</when>
+     <when>2026-07-11T12:12:33.186-05:00</when>
+     <when>2026-07-11T12:12:34.174-05:00</when>
+     <when>2026-07-11T12:12:35.284-05:00</when>
+     <when>2026-07-11T12:12:36.393-05:00</when>
+     <when>2026-07-11T12:12:37.270-05:00</when>
+     <when>2026-07-11T12:12:38.703-05:00</when>
+     <when>2026-07-11T12:12:39.363-05:00</when>
+     <when>2026-07-11T12:12:40.176-05:00</when>
+     <when>2026-07-11T12:12:41.254-05:00</when>
+     <when>2026-07-11T12:12:42.245-05:00</when>
+     <when>2026-07-11T12:12:43.175-05:00</when>
+     <when>2026-07-11T12:12:44.403-05:00</when>
+     <when>2026-07-11T12:12:45.185-05:00</when>
+     <when>2026-07-11T12:12:46.176-05:00</when>
+     <when>2026-07-11T12:12:47.195-05:00</when>
+     <when>2026-07-11T12:12:48.186-05:00</when>
+     <when>2026-07-11T12:12:49.204-05:00</when>
+     <when>2026-07-11T12:12:50.223-05:00</when>
+     <when>2026-07-11T12:12:51.213-05:00</when>
+     <when>2026-07-11T12:12:52.205-05:00</when>
+     <when>2026-07-11T12:12:53.223-05:00</when>
+     <when>2026-07-11T12:12:54.213-05:00</when>
+     <when>2026-07-11T12:12:55.204-05:00</when>
+     <when>2026-07-11T12:12:56.223-05:00</when>
+     <when>2026-07-11T12:12:57.215-05:00</when>
+     <when>2026-07-11T12:12:58.203-05:00</when>
+     <when>2026-07-11T12:12:59.223-05:00</when>
+     <when>2026-07-11T12:13:00.186-05:00</when>
+     <when>2026-07-11T12:13:01.206-05:00</when>
+     <when>2026-07-11T12:13:02.195-05:00</when>
+     <when>2026-07-11T12:13:03.185-05:00</when>
+     <when>2026-07-11T12:13:04.175-05:00</when>
+     <when>2026-07-11T12:13:05.195-05:00</when>
+     <when>2026-07-11T12:13:06.186-05:00</when>
+     <when>2026-07-11T12:13:07.175-05:00</when>
+     <when>2026-07-11T12:13:08.195-05:00</when>
+     <when>2026-07-11T12:13:09.185-05:00</when>
+     <when>2026-07-11T12:13:10.176-05:00</when>
+     <when>2026-07-11T12:13:11.199-05:00</when>
+     <when>2026-07-11T12:13:12.188-05:00</when>
+     <when>2026-07-11T12:13:13.178-05:00</when>
+     <when>2026-07-11T12:13:14.196-05:00</when>
+     <when>2026-07-11T12:13:15.213-05:00</when>
+     <when>2026-07-11T12:13:16.203-05:00</when>
+     <when>2026-07-11T12:13:17.223-05:00</when>
+     <when>2026-07-11T12:13:18.215-05:00</when>
+     <when>2026-07-11T12:13:19.203-05:00</when>
+     <when>2026-07-11T12:13:20.224-05:00</when>
+     <when>2026-07-11T12:13:21.213-05:00</when>
+     <when>2026-07-11T12:13:22.203-05:00</when>
+     <when>2026-07-11T12:13:23.224-05:00</when>
+     <when>2026-07-11T12:13:24.212-05:00</when>
+     <when>2026-07-11T12:13:25.205-05:00</when>
+     <when>2026-07-11T12:13:26.196-05:00</when>
+     <when>2026-07-11T12:13:27.215-05:00</when>
+     <when>2026-07-11T12:13:29.241-05:00</when>
+     <when>2026-07-11T12:13:30.186-05:00</when>
+     <gx:coord>-96.62293000 30.86149000 2640.38</gx:coord>
+     <gx:coord>-96.62292000 30.86152000 2768.99</gx:coord>
+     <gx:coord>-96.62296000 30.86157000 2869.66</gx:coord>
+     <gx:coord>-96.62302000 30.86167000 3029.89</gx:coord>
+     <gx:coord>-96.62304000 30.86172000 3092.55</gx:coord>
+     <gx:coord>-96.62306000 30.86177000 3144.38</gx:coord>
+     <gx:coord>-96.62309000 30.86182000 3185.85</gx:coord>
+     <gx:coord>-96.62312000 30.86188000 3217.34</gx:coord>
+     <gx:coord>-96.62314000 30.86193000 3238.81</gx:coord>
+     <gx:coord>-96.62316000 30.86198000 3250.36</gx:coord>
+     <gx:coord>-96.62319000 30.86200000 3252.19</gx:coord>
+     <gx:coord>-96.62321000 30.86205000 3244.20</gx:coord>
+     <gx:coord>-96.62323000 30.86211000 3227.97</gx:coord>
+     <gx:coord>-96.62325000 30.86216000 3209.09</gx:coord>
+     <gx:coord>-96.62322000 30.86218000 3188.17</gx:coord>
+     <gx:coord>-96.62321000 30.86223000 3164.32</gx:coord>
+     <gx:coord>-96.62323000 30.86234000 3138.59</gx:coord>
+     <gx:coord>-96.62327000 30.86241000 3112.28</gx:coord>
+     <gx:coord>-96.62334000 30.86249000 3086.13</gx:coord>
+     <gx:coord>-96.62341000 30.86254000 3061.08</gx:coord>
+     <gx:coord>-96.62346000 30.86259000 3036.00</gx:coord>
+     <gx:coord>-96.62350000 30.86262000 3011.94</gx:coord>
+     <gx:coord>-96.62354000 30.86264000 2989.18</gx:coord>
+     <gx:coord>-96.62357000 30.86264000 2966.21</gx:coord>
+     <gx:coord>-96.62360000 30.86267000 2944.99</gx:coord>
+     <gx:coord>-96.62366000 30.86269000 2923.36</gx:coord>
+     <gx:coord>-96.62373000 30.86277000 2901.72</gx:coord>
+     <gx:coord>-96.62377000 30.86285000 2879.72</gx:coord>
+     <gx:coord>-96.62377000 30.86298000 2857.83</gx:coord>
+     <gx:coord>-96.62374000 30.86308000 2835.86</gx:coord>
+     <gx:coord>-96.62367000 30.86316000 2814.46</gx:coord>
+     <gx:coord>-96.62362000 30.86321000 2793.95</gx:coord>
+     <gx:coord>-96.62358000 30.86326000 2773.55</gx:coord>
+     <gx:coord>-96.62357000 30.86331000 2754.21</gx:coord>
+     <gx:coord>-96.62358000 30.86336000 2736.77</gx:coord>
+     <gx:coord>-96.62358000 30.86349000 2718.48</gx:coord>
+     <gx:coord>-96.62355000 30.86362000 2697.84</gx:coord>
+     <gx:coord>-96.62347000 30.86372000 2676.37</gx:coord>
+     <gx:coord>-96.62337000 30.86379000 2655.21</gx:coord>
+     <gx:coord>-96.62330000 30.86382000 2634.50</gx:coord>
+     <gx:coord>-96.62326000 30.86385000 2613.94</gx:coord>
+     <gx:coord>-96.62326000 30.86390000 2593.29</gx:coord>
+     <gx:coord>-96.62328000 30.86397000 2572.82</gx:coord>
+     <gx:coord>-96.62327000 30.86408000 2552.70</gx:coord>
+     <gx:coord>-96.62324000 30.86415000 2532.43</gx:coord>
+     <gx:coord>-96.62319000 30.86423000 2512.69</gx:coord>
+     <gx:coord>-96.62315000 30.86431000 2493.00</gx:coord>
+     <gx:coord>-96.62315000 30.86433000 2473.19</gx:coord>
+     <gx:coord>-96.62316000 30.86438000 2453.21</gx:coord>
+     <gx:coord>-96.62320000 30.86444000 2433.44</gx:coord>
+     <gx:coord>-96.62324000 30.86454000 2413.48</gx:coord>
+     <gx:coord>-96.62324000 30.86467000 2393.49</gx:coord>
+     <gx:coord>-96.62321000 30.86477000 2373.76</gx:coord>
+     <gx:coord>-96.62317000 30.86485000 2354.20</gx:coord>
+     <gx:coord>-96.62315000 30.86487000 2334.94</gx:coord>
+     <gx:coord>-96.62316000 30.86492000 2315.35</gx:coord>
+     <gx:coord>-96.62321000 30.86497000 2295.28</gx:coord>
+     <gx:coord>-96.62325000 30.86508000 2275.33</gx:coord>
+     <gx:coord>-96.62327000 30.86518000 2255.62</gx:coord>
+     <gx:coord>-96.62322000 30.86536000 2215.53</gx:coord>
+     <gx:coord>-96.62321000 30.86538000 2196.28</gx:coord>
+     <ExtendedData>
+      <SchemaData schemaUrl="#fix">
+       <gx:SimpleArrayData name="agl_ft">
+        <gx:value>8393.662</gx:value>
+        <gx:value>8815.604</gx:value>
+        <gx:value>9145.896</gx:value>
+        <gx:value>9671.578</gx:value>
+        <gx:value>9877.168</gx:value>
+        <gx:value>10047.224</gx:value>
+        <gx:value>10183.261</gx:value>
+        <gx:value>10286.568</gx:value>
+        <gx:value>10357.011</gx:value>
+        <gx:value>10394.924</gx:value>
+        <gx:value>10400.918</gx:value>
+        <gx:value>10374.702</gx:value>
+        <gx:value>10321.450</gx:value>
+        <gx:value>10259.511</gx:value>
+        <gx:value>10190.879</gx:value>
+        <gx:value>10112.628</gx:value>
+        <gx:value>10028.208</gx:value>
+        <gx:value>9941.906</gx:value>
+        <gx:value>9856.099</gx:value>
+        <gx:value>9773.904</gx:value>
+        <gx:value>9691.623</gx:value>
+        <gx:value>9612.680</gx:value>
+        <gx:value>9538.025</gx:value>
+        <gx:value>9462.654</gx:value>
+        <gx:value>9393.037</gx:value>
+        <gx:value>9322.070</gx:value>
+        <gx:value>9251.070</gx:value>
+        <gx:value>9178.891</gx:value>
+        <gx:value>9107.074</gx:value>
+        <gx:value>9034.996</gx:value>
+        <gx:value>8964.806</gx:value>
+        <gx:value>8897.503</gx:value>
+        <gx:value>8830.587</gx:value>
+        <gx:value>8767.106</gx:value>
+        <gx:value>8709.892</gx:value>
+        <gx:value>8649.895</gx:value>
+        <gx:value>8582.175</gx:value>
+        <gx:value>8511.739</gx:value>
+        <gx:value>8442.323</gx:value>
+        <gx:value>8374.379</gx:value>
+        <gx:value>8306.932</gx:value>
+        <gx:value>8239.180</gx:value>
+        <gx:value>8172.024</gx:value>
+        <gx:value>8106.014</gx:value>
+        <gx:value>8039.495</gx:value>
+        <gx:value>7974.728</gx:value>
+        <gx:value>7910.147</gx:value>
+        <gx:value>7845.151</gx:value>
+        <gx:value>7779.586</gx:value>
+        <gx:value>7714.734</gx:value>
+        <gx:value>7649.252</gx:value>
+        <gx:value>7583.658</gx:value>
+        <gx:value>7518.924</gx:value>
+        <gx:value>7454.747</gx:value>
+        <gx:value>7391.555</gx:value>
+        <gx:value>7327.287</gx:value>
+        <gx:value>7261.443</gx:value>
+        <gx:value>7195.987</gx:value>
+        <gx:value>7131.329</gx:value>
+        <gx:value>6999.795</gx:value>
+        <gx:value>6936.629</gx:value>
+       </gx:SimpleArrayData>
+       <gx:SimpleArrayData name="horz_speed_fps">
+        <gx:value>16.000</gx:value>
+        <gx:value>24.000</gx:value>
+        <gx:value>20.000</gx:value>
+        <gx:value>22.000</gx:value>
+        <gx:value>21.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>20.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>18.000</gx:value>
+        <gx:value>35.000</gx:value>
+        <gx:value>12.000</gx:value>
+        <gx:value>14.000</gx:value>
+        <gx:value>25.000</gx:value>
+        <gx:value>34.000</gx:value>
+        <gx:value>36.000</gx:value>
+        <gx:value>29.000</gx:value>
+        <gx:value>27.000</gx:value>
+        <gx:value>18.000</gx:value>
+        <gx:value>15.000</gx:value>
+        <gx:value>11.000</gx:value>
+        <gx:value>8.000</gx:value>
+        <gx:value>20.000</gx:value>
+        <gx:value>21.000</gx:value>
+        <gx:value>36.000</gx:value>
+        <gx:value>39.000</gx:value>
+        <gx:value>39.000</gx:value>
+        <gx:value>41.000</gx:value>
+        <gx:value>35.000</gx:value>
+        <gx:value>23.000</gx:value>
+        <gx:value>14.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>34.000</gx:value>
+        <gx:value>45.000</gx:value>
+        <gx:value>50.000</gx:value>
+        <gx:value>42.000</gx:value>
+        <gx:value>36.000</gx:value>
+        <gx:value>22.000</gx:value>
+        <gx:value>11.000</gx:value>
+        <gx:value>20.000</gx:value>
+        <gx:value>31.000</gx:value>
+        <gx:value>36.000</gx:value>
+        <gx:value>35.000</gx:value>
+        <gx:value>28.000</gx:value>
+        <gx:value>18.000</gx:value>
+        <gx:value>15.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>31.000</gx:value>
+        <gx:value>41.000</gx:value>
+        <gx:value>40.000</gx:value>
+        <gx:value>35.000</gx:value>
+        <gx:value>24.000</gx:value>
+        <gx:value>14.000</gx:value>
+        <gx:value>21.000</gx:value>
+        <gx:value>33.000</gx:value>
+        <gx:value>40.000</gx:value>
+        <gx:value>37.000</gx:value>
+        <gx:value>21.000</gx:value>
+        <gx:value>11.000</gx:value>
+       </gx:SimpleArrayData>
+       <gx:SimpleArrayData name="heading_deg">
+        <gx:value>-46.00</gx:value>
+        <gx:value>-35.00</gx:value>
+        <gx:value>-18.00</gx:value>
+        <gx:value>-26.00</gx:value>
+        <gx:value>-19.00</gx:value>
+        <gx:value>-20.00</gx:value>
+        <gx:value>-23.00</gx:value>
+        <gx:value>-24.00</gx:value>
+        <gx:value>-23.00</gx:value>
+        <gx:value>-23.00</gx:value>
+        <gx:value>-23.00</gx:value>
+        <gx:value>-20.00</gx:value>
+        <gx:value>-29.00</gx:value>
+        <gx:value>29.00</gx:value>
+        <gx:value>49.00</gx:value>
+        <gx:value>-3.00</gx:value>
+        <gx:value>-15.00</gx:value>
+        <gx:value>-30.00</gx:value>
+        <gx:value>-46.00</gx:value>
+        <gx:value>-56.00</gx:value>
+        <gx:value>-45.00</gx:value>
+        <gx:value>-61.00</gx:value>
+        <gx:value>-63.00</gx:value>
+        <gx:value>-47.00</gx:value>
+        <gx:value>-65.00</gx:value>
+        <gx:value>-60.00</gx:value>
+        <gx:value>-30.00</gx:value>
+        <gx:value>-13.00</gx:value>
+        <gx:value>8.00</gx:value>
+        <gx:value>26.00</gx:value>
+        <gx:value>40.00</gx:value>
+        <gx:value>38.00</gx:value>
+        <gx:value>27.00</gx:value>
+        <gx:value>-5.00</gx:value>
+        <gx:value>-6.00</gx:value>
+        <gx:value>2.00</gx:value>
+        <gx:value>23.00</gx:value>
+        <gx:value>42.00</gx:value>
+        <gx:value>55.00</gx:value>
+        <gx:value>56.00</gx:value>
+        <gx:value>13.00</gx:value>
+        <gx:value>-13.00</gx:value>
+        <gx:value>-1.00</gx:value>
+        <gx:value>10.00</gx:value>
+        <gx:value>20.00</gx:value>
+        <gx:value>27.00</gx:value>
+        <gx:value>34.00</gx:value>
+        <gx:value>-4.00</gx:value>
+        <gx:value>-27.00</gx:value>
+        <gx:value>-21.00</gx:value>
+        <gx:value>-7.00</gx:value>
+        <gx:value>5.00</gx:value>
+        <gx:value>18.00</gx:value>
+        <gx:value>27.00</gx:value>
+        <gx:value>-1.00</gx:value>
+        <gx:value>-39.00</gx:value>
+        <gx:value>-30.00</gx:value>
+        <gx:value>-15.00</gx:value>
+        <gx:value>2.00</gx:value>
+        <gx:value>27.00</gx:value>
+        <gx:value>-3.00</gx:value>
+       </gx:SimpleArrayData>
+       <gx:SimpleArrayData name="vert_speed_fps">
+        <gx:value>380.000</gx:value>
+        <gx:value>338.000</gx:value>
+        <gx:value>297.000</gx:value>
+        <gx:value>222.000</gx:value>
+        <gx:value>186.000</gx:value>
+        <gx:value>152.000</gx:value>
+        <gx:value>118.000</gx:value>
+        <gx:value>85.000</gx:value>
+        <gx:value>53.000</gx:value>
+        <gx:value>21.000</gx:value>
+        <gx:value>-10.000</gx:value>
+        <gx:value>-41.000</gx:value>
+        <gx:value>-61.000</gx:value>
+        <gx:value>-60.000</gx:value>
+        <gx:value>-72.000</gx:value>
+        <gx:value>-78.000</gx:value>
+        <gx:value>-86.000</gx:value>
+        <gx:value>-85.000</gx:value>
+        <gx:value>-86.000</gx:value>
+        <gx:value>-84.000</gx:value>
+        <gx:value>-83.000</gx:value>
+        <gx:value>-76.000</gx:value>
+        <gx:value>-71.000</gx:value>
+        <gx:value>-72.000</gx:value>
+        <gx:value>-70.000</gx:value>
+        <gx:value>-74.000</gx:value>
+        <gx:value>-71.000</gx:value>
+        <gx:value>-75.000</gx:value>
+        <gx:value>-70.000</gx:value>
+        <gx:value>-71.000</gx:value>
+        <gx:value>-68.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-59.000</gx:value>
+        <gx:value>-54.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-69.000</gx:value>
+        <gx:value>-68.000</gx:value>
+        <gx:value>-70.000</gx:value>
+        <gx:value>-68.000</gx:value>
+        <gx:value>-67.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-67.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-68.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-67.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-64.000</gx:value>
+       </gx:SimpleArrayData>
+      </SchemaData>
+     </ExtendedData>
+    </gx:Track>
+    <gx:Track>
+     <altitudeMode>absolute</altitudeMode>
+     <when>2026-07-11T12:13:33.185-05:00</when>
+     <when>2026-07-11T12:13:34.175-05:00</when>
+     <when>2026-07-11T12:13:35.198-05:00</when>
+     <when>2026-07-11T12:13:36.186-05:00</when>
+     <when>2026-07-11T12:13:37.175-05:00</when>
+     <when>2026-07-11T12:13:38.195-05:00</when>
+     <when>2026-07-11T12:13:39.185-05:00</when>
+     <when>2026-07-11T12:13:40.175-05:00</when>
+     <when>2026-07-11T12:13:41.345-05:00</when>
+     <when>2026-07-11T12:13:42.185-05:00</when>
+     <when>2026-07-11T12:13:43.175-05:00</when>
+     <when>2026-07-11T12:13:44.195-05:00</when>
+     <when>2026-07-11T12:13:45.665-05:00</when>
+     <when>2026-07-11T12:13:46.176-05:00</when>
+     <when>2026-07-11T12:13:47.195-05:00</when>
+     <when>2026-07-11T12:13:48.187-05:00</when>
+     <when>2026-07-11T12:13:49.176-05:00</when>
+     <when>2026-07-11T12:13:50.196-05:00</when>
+     <when>2026-07-11T12:13:51.187-05:00</when>
+     <when>2026-07-11T12:13:52.175-05:00</when>
+     <when>2026-07-11T12:13:53.195-05:00</when>
+     <when>2026-07-11T12:13:54.184-05:00</when>
+     <when>2026-07-11T12:13:55.175-05:00</when>
+     <when>2026-07-11T12:13:56.315-05:00</when>
+     <when>2026-07-11T12:13:57.185-05:00</when>
+     <when>2026-07-11T12:13:58.177-05:00</when>
+     <when>2026-07-11T12:13:59.195-05:00</when>
+     <when>2026-07-11T12:14:00.185-05:00</when>
+     <when>2026-07-11T12:14:01.177-05:00</when>
+     <when>2026-07-11T12:14:02.195-05:00</when>
+     <when>2026-07-11T12:14:03.185-05:00</when>
+     <when>2026-07-11T12:14:04.175-05:00</when>
+     <when>2026-07-11T12:14:05.195-05:00</when>
+     <when>2026-07-11T12:14:06.185-05:00</when>
+     <when>2026-07-11T12:14:07.205-05:00</when>
+     <when>2026-07-11T12:14:08.195-05:00</when>
+     <when>2026-07-11T12:14:09.185-05:00</when>
+     <when>2026-07-11T12:14:10.175-05:00</when>
+     <when>2026-07-11T12:14:11.197-05:00</when>
+     <when>2026-07-11T12:14:12.185-05:00</when>
+     <when>2026-07-11T12:14:13.176-05:00</when>
+     <when>2026-07-11T12:14:14.196-05:00</when>
+     <when>2026-07-11T12:14:15.185-05:00</when>
+     <when>2026-07-11T12:14:16.176-05:00</when>
+     <when>2026-07-11T12:14:17.196-05:00</when>
+     <when>2026-07-11T12:14:19.175-05:00</when>
+     <when>2026-07-11T12:14:20.197-05:00</when>
+     <when>2026-07-11T12:14:21.185-05:00</when>
+     <when>2026-07-11T12:14:22.175-05:00</when>
+     <when>2026-07-11T12:14:23.198-05:00</when>
+     <when>2026-07-11T12:14:24.186-05:00</when>
+     <when>2026-07-11T12:14:25.204-05:00</when>
+     <when>2026-07-11T12:14:26.207-05:00</when>
+     <when>2026-07-11T12:14:27.186-05:00</when>
+     <when>2026-07-11T12:14:28.175-05:00</when>
+     <when>2026-07-11T12:14:29.195-05:00</when>
+     <when>2026-07-11T12:14:30.185-05:00</when>
+     <when>2026-07-11T12:14:31.175-05:00</when>
+     <when>2026-07-11T12:14:32.195-05:00</when>
+     <when>2026-07-11T12:14:33.185-05:00</when>
+     <when>2026-07-11T12:14:34.175-05:00</when>
+     <when>2026-07-11T12:14:35.195-05:00</when>
+     <when>2026-07-11T12:14:36.188-05:00</when>
+     <when>2026-07-11T12:14:37.175-05:00</when>
+     <when>2026-07-11T12:14:38.195-05:00</when>
+     <when>2026-07-11T12:14:39.188-05:00</when>
+     <when>2026-07-11T12:14:40.177-05:00</when>
+     <when>2026-07-11T12:14:41.195-05:00</when>
+     <when>2026-07-11T12:14:42.185-05:00</when>
+     <when>2026-07-11T12:14:43.175-05:00</when>
+     <when>2026-07-11T12:14:44.195-05:00</when>
+     <when>2026-07-11T12:14:45.185-05:00</when>
+     <when>2026-07-11T12:14:46.179-05:00</when>
+     <when>2026-07-11T12:14:47.195-05:00</when>
+     <when>2026-07-11T12:14:48.185-05:00</when>
+     <when>2026-07-11T12:14:49.178-05:00</when>
+     <when>2026-07-11T12:14:50.223-05:00</when>
+     <when>2026-07-11T12:14:51.215-05:00</when>
+     <when>2026-07-11T12:14:52.203-05:00</when>
+     <when>2026-07-11T12:14:53.224-05:00</when>
+     <when>2026-07-11T12:14:54.215-05:00</when>
+     <when>2026-07-11T12:14:55.203-05:00</when>
+     <when>2026-07-11T12:14:56.224-05:00</when>
+     <when>2026-07-11T12:14:57.215-05:00</when>
+     <when>2026-07-11T12:14:59.195-05:00</when>
+     <when>2026-07-11T12:15:00.185-05:00</when>
+     <when>2026-07-11T12:15:01.175-05:00</when>
+     <when>2026-07-11T12:15:02.196-05:00</when>
+     <when>2026-07-11T12:15:03.185-05:00</when>
+     <when>2026-07-11T12:15:04.175-05:00</when>
+     <when>2026-07-11T12:15:05.196-05:00</when>
+     <when>2026-07-11T12:15:06.185-05:00</when>
+     <when>2026-07-11T12:15:07.176-05:00</when>
+     <when>2026-07-11T12:15:08.197-05:00</when>
+     <when>2026-07-11T12:15:09.185-05:00</when>
+     <when>2026-07-11T12:15:10.176-05:00</when>
+     <when>2026-07-11T12:15:11.196-05:00</when>
+     <when>2026-07-11T12:15:12.185-05:00</when>
+     <when>2026-07-11T12:15:13.176-05:00</when>
+     <when>2026-07-11T12:15:14.196-05:00</when>
+     <when>2026-07-11T12:15:15.185-05:00</when>
+     <when>2026-07-11T12:15:16.177-05:00</when>
+     <when>2026-07-11T12:15:17.197-05:00</when>
+     <when>2026-07-11T12:15:18.185-05:00</when>
+     <when>2026-07-11T12:15:19.177-05:00</when>
+     <when>2026-07-11T12:15:20.197-05:00</when>
+     <when>2026-07-11T12:15:21.185-05:00</when>
+     <when>2026-07-11T12:15:22.175-05:00</when>
+     <when>2026-07-11T12:15:23.196-05:00</when>
+     <when>2026-07-11T12:15:24.186-05:00</when>
+     <when>2026-07-11T12:15:25.175-05:00</when>
+     <when>2026-07-11T12:15:26.195-05:00</when>
+     <when>2026-07-11T12:15:27.184-05:00</when>
+     <when>2026-07-11T12:15:28.176-05:00</when>
+     <when>2026-07-11T12:15:30.186-05:00</when>
+     <gx:coord>-96.62331000 30.86556000 2137.64</gx:coord>
+     <gx:coord>-96.62333000 30.86566000 2118.25</gx:coord>
+     <gx:coord>-96.62332000 30.86577000 2098.53</gx:coord>
+     <gx:coord>-96.62328000 30.86584000 2078.17</gx:coord>
+     <gx:coord>-96.62325000 30.86587000 2058.14</gx:coord>
+     <gx:coord>-96.62323000 30.86592000 2038.53</gx:coord>
+     <gx:coord>-96.62325000 30.86595000 2018.87</gx:coord>
+     <gx:coord>-96.62329000 30.86602000 1998.92</gx:coord>
+     <gx:coord>-96.62331000 30.86610000 1978.52</gx:coord>
+     <gx:coord>-96.62332000 30.86620000 1958.67</gx:coord>
+     <gx:coord>-96.62329000 30.86628000 1939.19</gx:coord>
+     <gx:coord>-96.62327000 30.86630000 1919.96</gx:coord>
+     <gx:coord>-96.62327000 30.86636000 1900.54</gx:coord>
+     <gx:coord>-96.62329000 30.86638000 1880.82</gx:coord>
+     <gx:coord>-96.62334000 30.86643000 1860.80</gx:coord>
+     <gx:coord>-96.62338000 30.86648000 1841.02</gx:coord>
+     <gx:coord>-96.62340000 30.86658000 1821.91</gx:coord>
+     <gx:coord>-96.62338000 30.86666000 1802.99</gx:coord>
+     <gx:coord>-96.62334000 30.86669000 1783.64</gx:coord>
+     <gx:coord>-96.62334000 30.86671000 1764.02</gx:coord>
+     <gx:coord>-96.62335000 30.86674000 1744.63</gx:coord>
+     <gx:coord>-96.62338000 30.86679000 1724.71</gx:coord>
+     <gx:coord>-96.62341000 30.86687000 1704.95</gx:coord>
+     <gx:coord>-96.62341000 30.86694000 1685.76</gx:coord>
+     <gx:coord>-96.62337000 30.86702000 1666.30</gx:coord>
+     <gx:coord>-96.62333000 30.86705000 1646.41</gx:coord>
+     <gx:coord>-96.62330000 30.86707000 1626.13</gx:coord>
+     <gx:coord>-96.62330000 30.86707000 1605.99</gx:coord>
+     <gx:coord>-96.62331000 30.86712000 1586.39</gx:coord>
+     <gx:coord>-96.62333000 30.86720000 1567.64</gx:coord>
+     <gx:coord>-96.62331000 30.86728000 1548.39</gx:coord>
+     <gx:coord>-96.62326000 30.86735000 1528.89</gx:coord>
+     <gx:coord>-96.62320000 30.86743000 1509.09</gx:coord>
+     <gx:coord>-96.62315000 30.86746000 1489.62</gx:coord>
+     <gx:coord>-96.62312000 30.86748000 1470.80</gx:coord>
+     <gx:coord>-96.62311000 30.86753000 1451.60</gx:coord>
+     <gx:coord>-96.62313000 30.86761000 1432.12</gx:coord>
+     <gx:coord>-96.62312000 30.86771000 1412.31</gx:coord>
+     <gx:coord>-96.62309000 30.86782000 1392.75</gx:coord>
+     <gx:coord>-96.62303000 30.86789000 1373.14</gx:coord>
+     <gx:coord>-96.62297000 30.86792000 1353.08</gx:coord>
+     <gx:coord>-96.62294000 30.86797000 1334.08</gx:coord>
+     <gx:coord>-96.62294000 30.86799000 1314.52</gx:coord>
+     <gx:coord>-96.62296000 30.86804000 1295.13</gx:coord>
+     <gx:coord>-96.62294000 30.86815000 1275.51</gx:coord>
+     <gx:coord>-96.62286000 30.86827000 1237.55</gx:coord>
+     <gx:coord>-96.62281000 30.86833000 1219.40</gx:coord>
+     <gx:coord>-96.62280000 30.86833000 1200.41</gx:coord>
+     <gx:coord>-96.62281000 30.86835000 1181.92</gx:coord>
+     <gx:coord>-96.62283000 30.86843000 1163.38</gx:coord>
+     <gx:coord>-96.62283000 30.86851000 1144.93</gx:coord>
+     <gx:coord>-96.62279000 30.86856000 1126.20</gx:coord>
+     <gx:coord>-96.62273000 30.86861000 1108.05</gx:coord>
+     <gx:coord>-96.62269000 30.86863000 1089.24</gx:coord>
+     <gx:coord>-96.62268000 30.86863000 1069.88</gx:coord>
+     <gx:coord>-96.62270000 30.86866000 1050.79</gx:coord>
+     <gx:coord>-96.62272000 30.86871000 1031.62</gx:coord>
+     <gx:coord>-96.62272000 30.86879000 1012.14</gx:coord>
+     <gx:coord>-96.62269000 30.86886000 992.29</gx:coord>
+     <gx:coord>-96.62265000 30.86889000 972.31</gx:coord>
+     <gx:coord>-96.62261000 30.86892000 952.47</gx:coord>
+     <gx:coord>-96.62261000 30.86892000 932.63</gx:coord>
+     <gx:coord>-96.62263000 30.86894000 912.70</gx:coord>
+     <gx:coord>-96.62265000 30.86902000 892.72</gx:coord>
+     <gx:coord>-96.62266000 30.86907000 872.65</gx:coord>
+     <gx:coord>-96.62263000 30.86915000 852.92</gx:coord>
+     <gx:coord>-96.62259000 30.86920000 833.34</gx:coord>
+     <gx:coord>-96.62256000 30.86922000 813.70</gx:coord>
+     <gx:coord>-96.62257000 30.86922000 794.02</gx:coord>
+     <gx:coord>-96.62260000 30.86925000 774.32</gx:coord>
+     <gx:coord>-96.62263000 30.86933000 754.62</gx:coord>
+     <gx:coord>-96.62262000 30.86938000 734.67</gx:coord>
+     <gx:coord>-96.62259000 30.86945000 714.39</gx:coord>
+     <gx:coord>-96.62255000 30.86948000 694.60</gx:coord>
+     <gx:coord>-96.62254000 30.86950000 674.86</gx:coord>
+     <gx:coord>-96.62255000 30.86950000 654.68</gx:coord>
+     <gx:coord>-96.62258000 30.86955000 634.77</gx:coord>
+     <gx:coord>-96.62260000 30.86961000 614.71</gx:coord>
+     <gx:coord>-96.62259000 30.86968000 594.85</gx:coord>
+     <gx:coord>-96.62256000 30.86973000 574.73</gx:coord>
+     <gx:coord>-96.62253000 30.86976000 554.84</gx:coord>
+     <gx:coord>-96.62252000 30.86979000 535.06</gx:coord>
+     <gx:coord>-96.62255000 30.86981000 515.42</gx:coord>
+     <gx:coord>-96.62258000 30.86986000 495.69</gx:coord>
+     <gx:coord>-96.62256000 30.86999000 456.92</gx:coord>
+     <gx:coord>-96.62251000 30.87004000 437.70</gx:coord>
+     <gx:coord>-96.62251000 30.87004000 418.79</gx:coord>
+     <gx:coord>-96.62253000 30.87004000 399.85</gx:coord>
+     <gx:coord>-96.62257000 30.87009000 380.88</gx:coord>
+     <gx:coord>-96.62259000 30.87014000 362.06</gx:coord>
+     <gx:coord>-96.62258000 30.87022000 343.26</gx:coord>
+     <gx:coord>-96.62256000 30.87027000 325.36</gx:coord>
+     <gx:coord>-96.62254000 30.87030000 308.01</gx:coord>
+     <gx:coord>-96.62256000 30.87030000 291.59</gx:coord>
+     <gx:coord>-96.62259000 30.87032000 275.03</gx:coord>
+     <gx:coord>-96.62262000 30.87037000 258.99</gx:coord>
+     <gx:coord>-96.62260000 30.87043000 250.92</gx:coord>
+     <gx:coord>-96.62257000 30.87048000 242.16</gx:coord>
+     <gx:coord>-96.62257000 30.87050000 234.24</gx:coord>
+     <gx:coord>-96.62258000 30.87053000 225.94</gx:coord>
+     <gx:coord>-96.62259000 30.87058000 217.60</gx:coord>
+     <gx:coord>-96.62260000 30.87063000 208.43</gx:coord>
+     <gx:coord>-96.62262000 30.87068000 199.26</gx:coord>
+     <gx:coord>-96.62263000 30.87076000 189.58</gx:coord>
+     <gx:coord>-96.62267000 30.87083000 179.65</gx:coord>
+     <gx:coord>-96.62269000 30.87089000 170.95</gx:coord>
+     <gx:coord>-96.62270000 30.87096000 164.09</gx:coord>
+     <gx:coord>-96.62273000 30.87101000 158.00</gx:coord>
+     <gx:coord>-96.62276000 30.87104000 151.25</gx:coord>
+     <gx:coord>-96.62280000 30.87107000 144.16</gx:coord>
+     <gx:coord>-96.62281000 30.87112000 136.11</gx:coord>
+     <gx:coord>-96.62283000 30.87114000 127.80</gx:coord>
+     <gx:coord>-96.62283000 30.87119000 119.08</gx:coord>
+     <gx:coord>-96.62285000 30.87122000 110.88</gx:coord>
+     <gx:coord>-96.62284000 30.87127000 92.52</gx:coord>
+     <ExtendedData>
+      <SchemaData schemaUrl="#fix">
+       <gx:SimpleArrayData name="agl_ft">
+        <gx:value>6744.254</gx:value>
+        <gx:value>6680.649</gx:value>
+        <gx:value>6615.928</gx:value>
+        <gx:value>6549.153</gx:value>
+        <gx:value>6483.428</gx:value>
+        <gx:value>6419.097</gx:value>
+        <gx:value>6354.605</gx:value>
+        <gx:value>6289.130</gx:value>
+        <gx:value>6222.196</gx:value>
+        <gx:value>6157.068</gx:value>
+        <gx:value>6093.160</gx:value>
+        <gx:value>6030.089</gx:value>
+        <gx:value>5966.362</gx:value>
+        <gx:value>5901.674</gx:value>
+        <gx:value>5836.001</gx:value>
+        <gx:value>5771.103</gx:value>
+        <gx:value>5708.400</gx:value>
+        <gx:value>5646.313</gx:value>
+        <gx:value>5582.845</gx:value>
+        <gx:value>5518.475</gx:value>
+        <gx:value>5454.843</gx:value>
+        <gx:value>5389.492</gx:value>
+        <gx:value>5324.676</gx:value>
+        <gx:value>5261.710</gx:value>
+        <gx:value>5197.852</gx:value>
+        <gx:value>5132.619</gx:value>
+        <gx:value>5066.060</gx:value>
+        <gx:value>4999.991</gx:value>
+        <gx:value>4935.706</gx:value>
+        <gx:value>4874.190</gx:value>
+        <gx:value>4811.008</gx:value>
+        <gx:value>4747.035</gx:value>
+        <gx:value>4682.077</gx:value>
+        <gx:value>4618.216</gx:value>
+        <gx:value>4556.470</gx:value>
+        <gx:value>4493.459</gx:value>
+        <gx:value>4429.545</gx:value>
+        <gx:value>4364.574</gx:value>
+        <gx:value>4300.401</gx:value>
+        <gx:value>4236.057</gx:value>
+        <gx:value>4170.237</gx:value>
+        <gx:value>4107.911</gx:value>
+        <gx:value>4043.731</gx:value>
+        <gx:value>3980.115</gx:value>
+        <gx:value>3915.738</gx:value>
+        <gx:value>3791.198</gx:value>
+        <gx:value>3731.661</gx:value>
+        <gx:value>3669.345</gx:value>
+        <gx:value>3608.679</gx:value>
+        <gx:value>3547.849</gx:value>
+        <gx:value>3487.340</gx:value>
+        <gx:value>3425.897</gx:value>
+        <gx:value>3366.333</gx:value>
+        <gx:value>3304.624</gx:value>
+        <gx:value>3241.100</gx:value>
+        <gx:value>3178.462</gx:value>
+        <gx:value>3115.578</gx:value>
+        <gx:value>3051.661</gx:value>
+        <gx:value>2986.543</gx:value>
+        <gx:value>2920.985</gx:value>
+        <gx:value>2855.910</gx:value>
+        <gx:value>2790.818</gx:value>
+        <gx:value>2725.411</gx:value>
+        <gx:value>2659.879</gx:value>
+        <gx:value>2594.036</gx:value>
+        <gx:value>2529.289</gx:value>
+        <gx:value>2465.060</gx:value>
+        <gx:value>2400.614</gx:value>
+        <gx:value>2336.061</gx:value>
+        <gx:value>2271.418</gx:value>
+        <gx:value>2206.792</gx:value>
+        <gx:value>2141.346</gx:value>
+        <gx:value>2074.791</gx:value>
+        <gx:value>2009.866</gx:value>
+        <gx:value>1945.103</gx:value>
+        <gx:value>1878.905</gx:value>
+        <gx:value>1813.567</gx:value>
+        <gx:value>1747.757</gx:value>
+        <gx:value>1682.606</gx:value>
+        <gx:value>1616.608</gx:value>
+        <gx:value>1551.343</gx:value>
+        <gx:value>1486.461</gx:value>
+        <gx:value>1422.019</gx:value>
+        <gx:value>1357.281</gx:value>
+        <gx:value>1230.066</gx:value>
+        <gx:value>1167.028</gx:value>
+        <gx:value>1104.988</gx:value>
+        <gx:value>1042.829</gx:value>
+        <gx:value>980.618</gx:value>
+        <gx:value>918.875</gx:value>
+        <gx:value>857.183</gx:value>
+        <gx:value>798.456</gx:value>
+        <gx:value>741.520</gx:value>
+        <gx:value>687.648</gx:value>
+        <gx:value>633.337</gx:value>
+        <gx:value>580.710</gx:value>
+        <gx:value>554.240</gx:value>
+        <gx:value>525.496</gx:value>
+        <gx:value>499.515</gx:value>
+        <gx:value>472.258</gx:value>
+        <gx:value>444.899</gx:value>
+        <gx:value>414.830</gx:value>
+        <gx:value>384.735</gx:value>
+        <gx:value>352.970</gx:value>
+        <gx:value>320.404</gx:value>
+        <gx:value>291.864</gx:value>
+        <gx:value>269.351</gx:value>
+        <gx:value>249.384</gx:value>
+        <gx:value>227.232</gx:value>
+        <gx:value>203.957</gx:value>
+        <gx:value>177.560</gx:value>
+        <gx:value>150.299</gx:value>
+        <gx:value>121.671</gx:value>
+        <gx:value>94.791</gx:value>
+        <gx:value>34.551</gx:value>
+       </gx:SimpleArrayData>
+       <gx:SimpleArrayData name="horz_speed_fps">
+        <gx:value>38.000</gx:value>
+        <gx:value>34.000</gx:value>
+        <gx:value>31.000</gx:value>
+        <gx:value>28.000</gx:value>
+        <gx:value>18.000</gx:value>
+        <gx:value>10.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>28.000</gx:value>
+        <gx:value>36.000</gx:value>
+        <gx:value>31.000</gx:value>
+        <gx:value>22.000</gx:value>
+        <gx:value>13.000</gx:value>
+        <gx:value>8.000</gx:value>
+        <gx:value>17.000</gx:value>
+        <gx:value>28.000</gx:value>
+        <gx:value>30.000</gx:value>
+        <gx:value>32.000</gx:value>
+        <gx:value>24.000</gx:value>
+        <gx:value>12.000</gx:value>
+        <gx:value>3.000</gx:value>
+        <gx:value>14.000</gx:value>
+        <gx:value>26.000</gx:value>
+        <gx:value>28.000</gx:value>
+        <gx:value>28.000</gx:value>
+        <gx:value>23.000</gx:value>
+        <gx:value>14.000</gx:value>
+        <gx:value>5.000</gx:value>
+        <gx:value>5.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>30.000</gx:value>
+        <gx:value>36.000</gx:value>
+        <gx:value>30.000</gx:value>
+        <gx:value>27.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>14.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>29.000</gx:value>
+        <gx:value>38.000</gx:value>
+        <gx:value>34.000</gx:value>
+        <gx:value>31.000</gx:value>
+        <gx:value>21.000</gx:value>
+        <gx:value>12.000</gx:value>
+        <gx:value>18.000</gx:value>
+        <gx:value>28.000</gx:value>
+        <gx:value>31.000</gx:value>
+        <gx:value>25.000</gx:value>
+        <gx:value>12.000</gx:value>
+        <gx:value>4.000</gx:value>
+        <gx:value>18.000</gx:value>
+        <gx:value>27.000</gx:value>
+        <gx:value>29.000</gx:value>
+        <gx:value>29.000</gx:value>
+        <gx:value>21.000</gx:value>
+        <gx:value>6.000</gx:value>
+        <gx:value>5.000</gx:value>
+        <gx:value>16.000</gx:value>
+        <gx:value>22.000</gx:value>
+        <gx:value>24.000</gx:value>
+        <gx:value>22.000</gx:value>
+        <gx:value>13.000</gx:value>
+        <gx:value>7.000</gx:value>
+        <gx:value>6.000</gx:value>
+        <gx:value>16.000</gx:value>
+        <gx:value>25.000</gx:value>
+        <gx:value>28.000</gx:value>
+        <gx:value>25.000</gx:value>
+        <gx:value>14.000</gx:value>
+        <gx:value>4.000</gx:value>
+        <gx:value>8.000</gx:value>
+        <gx:value>21.000</gx:value>
+        <gx:value>25.000</gx:value>
+        <gx:value>25.000</gx:value>
+        <gx:value>22.000</gx:value>
+        <gx:value>15.000</gx:value>
+        <gx:value>5.000</gx:value>
+        <gx:value>14.000</gx:value>
+        <gx:value>20.000</gx:value>
+        <gx:value>28.000</gx:value>
+        <gx:value>25.000</gx:value>
+        <gx:value>17.000</gx:value>
+        <gx:value>8.000</gx:value>
+        <gx:value>6.000</gx:value>
+        <gx:value>19.000</gx:value>
+        <gx:value>23.000</gx:value>
+        <gx:value>21.000</gx:value>
+        <gx:value>11.000</gx:value>
+        <gx:value>2.000</gx:value>
+        <gx:value>17.000</gx:value>
+        <gx:value>24.000</gx:value>
+        <gx:value>23.000</gx:value>
+        <gx:value>20.000</gx:value>
+        <gx:value>14.000</gx:value>
+        <gx:value>3.000</gx:value>
+        <gx:value>7.000</gx:value>
+        <gx:value>18.000</gx:value>
+        <gx:value>20.000</gx:value>
+        <gx:value>37.000</gx:value>
+        <gx:value>10.000</gx:value>
+        <gx:value>9.000</gx:value>
+        <gx:value>16.000</gx:value>
+        <gx:value>22.000</gx:value>
+        <gx:value>21.000</gx:value>
+        <gx:value>21.000</gx:value>
+        <gx:value>24.000</gx:value>
+        <gx:value>26.000</gx:value>
+        <gx:value>27.000</gx:value>
+        <gx:value>20.000</gx:value>
+        <gx:value>20.000</gx:value>
+        <gx:value>15.000</gx:value>
+        <gx:value>17.000</gx:value>
+        <gx:value>16.000</gx:value>
+        <gx:value>4.000</gx:value>
+        <gx:value>18.000</gx:value>
+        <gx:value>12.000</gx:value>
+        <gx:value>7.000</gx:value>
+       </gx:SimpleArrayData>
+       <gx:SimpleArrayData name="heading_deg">
+        <gx:value>-18.00</gx:value>
+        <gx:value>0.00</gx:value>
+        <gx:value>16.00</gx:value>
+        <gx:value>31.00</gx:value>
+        <gx:value>28.00</gx:value>
+        <gx:value>-10.00</gx:value>
+        <gx:value>-30.00</gx:value>
+        <gx:value>-19.00</gx:value>
+        <gx:value>-8.00</gx:value>
+        <gx:value>8.00</gx:value>
+        <gx:value>21.00</gx:value>
+        <gx:value>18.00</gx:value>
+        <gx:value>-20.00</gx:value>
+        <gx:value>-42.00</gx:value>
+        <gx:value>-38.00</gx:value>
+        <gx:value>-20.00</gx:value>
+        <gx:value>2.00</gx:value>
+        <gx:value>24.00</gx:value>
+        <gx:value>38.00</gx:value>
+        <gx:value>-22.00</gx:value>
+        <gx:value>-31.00</gx:value>
+        <gx:value>-29.00</gx:value>
+        <gx:value>-8.00</gx:value>
+        <gx:value>17.00</gx:value>
+        <gx:value>35.00</gx:value>
+        <gx:value>50.00</gx:value>
+        <gx:value>56.00</gx:value>
+        <gx:value>-40.00</gx:value>
+        <gx:value>-16.00</gx:value>
+        <gx:value>-3.00</gx:value>
+        <gx:value>19.00</gx:value>
+        <gx:value>35.00</gx:value>
+        <gx:value>53.00</gx:value>
+        <gx:value>47.00</gx:value>
+        <gx:value>13.00</gx:value>
+        <gx:value>-11.00</gx:value>
+        <gx:value>-6.00</gx:value>
+        <gx:value>6.00</gx:value>
+        <gx:value>26.00</gx:value>
+        <gx:value>44.00</gx:value>
+        <gx:value>55.00</gx:value>
+        <gx:value>26.00</gx:value>
+        <gx:value>-20.00</gx:value>
+        <gx:value>-3.00</gx:value>
+        <gx:value>15.00</gx:value>
+        <gx:value>38.00</gx:value>
+        <gx:value>54.00</gx:value>
+        <gx:value>-1.00</gx:value>
+        <gx:value>-25.00</gx:value>
+        <gx:value>-10.00</gx:value>
+        <gx:value>16.00</gx:value>
+        <gx:value>35.00</gx:value>
+        <gx:value>56.00</gx:value>
+        <gx:value>61.00</gx:value>
+        <gx:value>-50.00</gx:value>
+        <gx:value>-18.00</gx:value>
+        <gx:value>-5.00</gx:value>
+        <gx:value>10.00</gx:value>
+        <gx:value>33.00</gx:value>
+        <gx:value>48.00</gx:value>
+        <gx:value>55.00</gx:value>
+        <gx:value>-15.00</gx:value>
+        <gx:value>-30.00</gx:value>
+        <gx:value>-15.00</gx:value>
+        <gx:value>9.00</gx:value>
+        <gx:value>29.00</gx:value>
+        <gx:value>47.00</gx:value>
+        <gx:value>48.00</gx:value>
+        <gx:value>-47.00</gx:value>
+        <gx:value>-31.00</gx:value>
+        <gx:value>-7.00</gx:value>
+        <gx:value>14.00</gx:value>
+        <gx:value>39.00</gx:value>
+        <gx:value>53.00</gx:value>
+        <gx:value>-17.00</gx:value>
+        <gx:value>-45.00</gx:value>
+        <gx:value>-25.00</gx:value>
+        <gx:value>-4.00</gx:value>
+        <gx:value>17.00</gx:value>
+        <gx:value>40.00</gx:value>
+        <gx:value>55.00</gx:value>
+        <gx:value>-30.00</gx:value>
+        <gx:value>-41.00</gx:value>
+        <gx:value>-18.00</gx:value>
+        <gx:value>32.00</gx:value>
+        <gx:value>68.00</gx:value>
+        <gx:value>-77.00</gx:value>
+        <gx:value>-50.00</gx:value>
+        <gx:value>-26.00</gx:value>
+        <gx:value>-2.00</gx:value>
+        <gx:value>13.00</gx:value>
+        <gx:value>27.00</gx:value>
+        <gx:value>26.00</gx:value>
+        <gx:value>-68.00</gx:value>
+        <gx:value>-39.00</gx:value>
+        <gx:value>-9.00</gx:value>
+        <gx:value>27.00</gx:value>
+        <gx:value>23.00</gx:value>
+        <gx:value>-52.00</gx:value>
+        <gx:value>-13.00</gx:value>
+        <gx:value>-6.00</gx:value>
+        <gx:value>-8.00</gx:value>
+        <gx:value>-13.00</gx:value>
+        <gx:value>-20.00</gx:value>
+        <gx:value>-16.00</gx:value>
+        <gx:value>-21.00</gx:value>
+        <gx:value>-15.00</gx:value>
+        <gx:value>-31.00</gx:value>
+        <gx:value>-48.00</gx:value>
+        <gx:value>-24.00</gx:value>
+        <gx:value>-18.00</gx:value>
+        <gx:value>-35.00</gx:value>
+        <gx:value>-17.00</gx:value>
+        <gx:value>14.00</gx:value>
+        <gx:value>-10.00</gx:value>
+       </gx:SimpleArrayData>
+       <gx:SimpleArrayData name="vert_speed_fps">
+        <gx:value>-64.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-68.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-67.000</gx:value>
+        <gx:value>-67.000</gx:value>
+        <gx:value>-61.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-61.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-67.000</gx:value>
+        <gx:value>-61.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-58.000</gx:value>
+        <gx:value>-61.000</gx:value>
+        <gx:value>-59.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-58.000</gx:value>
+        <gx:value>-60.000</gx:value>
+        <gx:value>-61.000</gx:value>
+        <gx:value>-59.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-66.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-67.000</gx:value>
+        <gx:value>-61.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-63.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-67.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-64.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-60.000</gx:value>
+        <gx:value>-65.000</gx:value>
+        <gx:value>-61.000</gx:value>
+        <gx:value>-62.000</gx:value>
+        <gx:value>-60.000</gx:value>
+        <gx:value>-57.000</gx:value>
+        <gx:value>-56.000</gx:value>
+        <gx:value>-51.000</gx:value>
+        <gx:value>-54.000</gx:value>
+        <gx:value>-43.000</gx:value>
+        <gx:value>-27.000</gx:value>
+        <gx:value>-27.000</gx:value>
+        <gx:value>-26.000</gx:value>
+        <gx:value>-26.000</gx:value>
+        <gx:value>-28.000</gx:value>
+        <gx:value>-29.000</gx:value>
+        <gx:value>-31.000</gx:value>
+        <gx:value>-34.000</gx:value>
+        <gx:value>-30.000</gx:value>
+        <gx:value>-24.000</gx:value>
+        <gx:value>-19.000</gx:value>
+        <gx:value>-19.000</gx:value>
+        <gx:value>-24.000</gx:value>
+        <gx:value>-24.000</gx:value>
+        <gx:value>-27.000</gx:value>
+        <gx:value>-27.000</gx:value>
+        <gx:value>-27.000</gx:value>
+        <gx:value>-27.000</gx:value>
+        <gx:value>-30.000</gx:value>
+       </gx:SimpleArrayData>
+      </SchemaData>
+     </ExtendedData>
+    </gx:Track>
+   </gx:MultiTrack>
+  </Placemark>
+  <Placemark>
+   <name>Sim (HRRR analysis)</name>
+   <description>Apogee 10,476 ft: measured apogee (GPS)
+Drogue 60 fps, main 630 ft at 27 fps
+Wind: HRRR analysis 11:00/13:00 at 12:12
+Sim landing: 3,701 ft 001° N from rail
+Δ 214 ft apart: 3 ft farther, 3° ccw</description>
+   <styleUrl>#sim</styleUrl>
+   <ExtendedData>
+    <Data name="splashcast:kind">
+     <value>sim</value>
+    </Data>
+   </ExtendedData>
+   <gx:Track>
+    <altitudeMode>absolute</altitudeMode>
+    <when>1900-01-01T12:12:39.363-06:00</when>
+    <when>1900-01-01T12:12:40.443-06:00</when>
+    <when>1900-01-01T12:12:41.873-06:00</when>
+    <when>1900-01-01T12:12:43.293-06:00</when>
+    <when>1900-01-01T12:12:44.723-06:00</when>
+    <when>1900-01-01T12:12:46.153-06:00</when>
+    <when>1900-01-01T12:12:47.583-06:00</when>
+    <when>1900-01-01T12:12:49.013-06:00</when>
+    <when>1900-01-01T12:12:50.453-06:00</when>
+    <when>1900-01-01T12:12:51.893-06:00</when>
+    <when>1900-01-01T12:12:53.333-06:00</when>
+    <when>1900-01-01T12:12:54.773-06:00</when>
+    <when>1900-01-01T12:12:56.223-06:00</when>
+    <when>1900-01-01T12:12:57.663-06:00</when>
+    <when>1900-01-01T12:12:59.113-06:00</when>
+    <when>1900-01-01T12:13:00.573-06:00</when>
+    <when>1900-01-01T12:13:02.023-06:00</when>
+    <when>1900-01-01T12:13:03.483-06:00</when>
+    <when>1900-01-01T12:13:04.933-06:00</when>
+    <when>1900-01-01T12:13:06.403-06:00</when>
+    <when>1900-01-01T12:13:07.863-06:00</when>
+    <when>1900-01-01T12:13:09.323-06:00</when>
+    <when>1900-01-01T12:13:10.793-06:00</when>
+    <when>1900-01-01T12:13:12.263-06:00</when>
+    <when>1900-01-01T12:13:13.733-06:00</when>
+    <when>1900-01-01T12:13:15.213-06:00</when>
+    <when>1900-01-01T12:13:16.693-06:00</when>
+    <when>1900-01-01T12:13:18.173-06:00</when>
+    <when>1900-01-01T12:13:19.653-06:00</when>
+    <when>1900-01-01T12:13:21.133-06:00</when>
+    <when>1900-01-01T12:13:22.623-06:00</when>
+    <when>1900-01-01T12:13:24.103-06:00</when>
+    <when>1900-01-01T12:13:25.603-06:00</when>
+    <when>1900-01-01T12:13:27.093-06:00</when>
+    <when>1900-01-01T12:13:28.583-06:00</when>
+    <when>1900-01-01T12:13:30.083-06:00</when>
+    <when>1900-01-01T12:13:31.583-06:00</when>
+    <when>1900-01-01T12:13:33.083-06:00</when>
+    <when>1900-01-01T12:13:34.593-06:00</when>
+    <when>1900-01-01T12:13:36.103-06:00</when>
+    <when>1900-01-01T12:13:37.603-06:00</when>
+    <when>1900-01-01T12:13:39.123-06:00</when>
+    <when>1900-01-01T12:13:40.633-06:00</when>
+    <when>1900-01-01T12:13:42.153-06:00</when>
+    <when>1900-01-01T12:13:43.663-06:00</when>
+    <when>1900-01-01T12:13:45.193-06:00</when>
+    <when>1900-01-01T12:13:46.713-06:00</when>
+    <when>1900-01-01T12:13:48.233-06:00</when>
+    <when>1900-01-01T12:13:49.763-06:00</when>
+    <when>1900-01-01T12:13:51.293-06:00</when>
+    <when>1900-01-01T12:13:52.823-06:00</when>
+    <when>1900-01-01T12:13:54.363-06:00</when>
+    <when>1900-01-01T12:13:55.903-06:00</when>
+    <when>1900-01-01T12:13:57.443-06:00</when>
+    <when>1900-01-01T12:13:58.983-06:00</when>
+    <when>1900-01-01T12:14:00.523-06:00</when>
+    <when>1900-01-01T12:14:02.073-06:00</when>
+    <when>1900-01-01T12:14:03.623-06:00</when>
+    <when>1900-01-01T12:14:05.173-06:00</when>
+    <when>1900-01-01T12:14:06.723-06:00</when>
+    <when>1900-01-01T12:14:08.283-06:00</when>
+    <when>1900-01-01T12:14:09.843-06:00</when>
+    <when>1900-01-01T12:14:11.403-06:00</when>
+    <when>1900-01-01T12:14:12.963-06:00</when>
+    <when>1900-01-01T12:14:14.523-06:00</when>
+    <when>1900-01-01T12:14:16.093-06:00</when>
+    <when>1900-01-01T12:14:17.663-06:00</when>
+    <when>1900-01-01T12:14:19.233-06:00</when>
+    <when>1900-01-01T12:14:20.813-06:00</when>
+    <when>1900-01-01T12:14:22.393-06:00</when>
+    <when>1900-01-01T12:14:23.973-06:00</when>
+    <when>1900-01-01T12:14:25.553-06:00</when>
+    <when>1900-01-01T12:14:27.133-06:00</when>
+    <when>1900-01-01T12:14:28.723-06:00</when>
+    <when>1900-01-01T12:14:30.313-06:00</when>
+    <when>1900-01-01T12:14:31.903-06:00</when>
+    <when>1900-01-01T12:14:33.493-06:00</when>
+    <when>1900-01-01T12:14:35.093-06:00</when>
+    <when>1900-01-01T12:14:36.693-06:00</when>
+    <when>1900-01-01T12:14:38.293-06:00</when>
+    <when>1900-01-01T12:14:39.893-06:00</when>
+    <when>1900-01-01T12:14:41.503-06:00</when>
+    <when>1900-01-01T12:14:43.113-06:00</when>
+    <when>1900-01-01T12:14:44.723-06:00</when>
+    <when>1900-01-01T12:14:46.333-06:00</when>
+    <when>1900-01-01T12:14:47.953-06:00</when>
+    <when>1900-01-01T12:14:49.563-06:00</when>
+    <when>1900-01-01T12:14:51.183-06:00</when>
+    <when>1900-01-01T12:14:52.813-06:00</when>
+    <when>1900-01-01T12:14:54.433-06:00</when>
+    <when>1900-01-01T12:14:56.063-06:00</when>
+    <when>1900-01-01T12:14:57.693-06:00</when>
+    <when>1900-01-01T12:14:59.323-06:00</when>
+    <when>1900-01-01T12:15:00.953-06:00</when>
+    <when>1900-01-01T12:15:02.593-06:00</when>
+    <when>1900-01-01T12:15:04.233-06:00</when>
+    <when>1900-01-01T12:15:05.873-06:00</when>
+    <when>1900-01-01T12:15:07.523-06:00</when>
+    <when>1900-01-01T12:15:09.163-06:00</when>
+    <when>1900-01-01T12:15:10.323-06:00</when>
+    <when>1900-01-01T12:15:11.413-06:00</when>
+    <when>1900-01-01T12:15:15.073-06:00</when>
+    <when>1900-01-01T12:15:18.743-06:00</when>
+    <when>1900-01-01T12:15:22.423-06:00</when>
+    <when>1900-01-01T12:15:26.103-06:00</when>
+    <when>1900-01-01T12:15:29.793-06:00</when>
+    <when>1900-01-01T12:15:33.483-06:00</when>
+    <gx:coord>-96.62319000 30.86200000 3275.19</gx:coord>
+    <gx:coord>-96.62321391 30.86205218 3251.91</gx:coord>
+    <gx:coord>-96.62323470 30.86211098 3221.43</gx:coord>
+    <gx:coord>-96.62324830 30.86216451 3190.95</gx:coord>
+    <gx:coord>-96.62325754 30.86221601 3160.47</gx:coord>
+    <gx:coord>-96.62326387 30.86226718 3129.99</gx:coord>
+    <gx:coord>-96.62326806 30.86231891 3099.51</gx:coord>
+    <gx:coord>-96.62327050 30.86237167 3069.03</gx:coord>
+    <gx:coord>-96.62327141 30.86242571 3038.55</gx:coord>
+    <gx:coord>-96.62327088 30.86248115 3008.07</gx:coord>
+    <gx:coord>-96.62326896 30.86253806 2977.59</gx:coord>
+    <gx:coord>-96.62326569 30.86259649 2947.11</gx:coord>
+    <gx:coord>-96.62326108 30.86265645 2916.63</gx:coord>
+    <gx:coord>-96.62325512 30.86271795 2886.15</gx:coord>
+    <gx:coord>-96.62324781 30.86278102 2855.67</gx:coord>
+    <gx:coord>-96.62323916 30.86284565 2825.19</gx:coord>
+    <gx:coord>-96.62322917 30.86291185 2794.71</gx:coord>
+    <gx:coord>-96.62321782 30.86297962 2764.23</gx:coord>
+    <gx:coord>-96.62320511 30.86304898 2733.75</gx:coord>
+    <gx:coord>-96.62319104 30.86311992 2703.27</gx:coord>
+    <gx:coord>-96.62317561 30.86319244 2672.79</gx:coord>
+    <gx:coord>-96.62315882 30.86326657 2642.31</gx:coord>
+    <gx:coord>-96.62314064 30.86334229 2611.83</gx:coord>
+    <gx:coord>-96.62312110 30.86341962 2581.35</gx:coord>
+    <gx:coord>-96.62310017 30.86349855 2550.87</gx:coord>
+    <gx:coord>-96.62307786 30.86357910 2520.39</gx:coord>
+    <gx:coord>-96.62305415 30.86366127 2489.91</gx:coord>
+    <gx:coord>-96.62302906 30.86374506 2459.43</gx:coord>
+    <gx:coord>-96.62300283 30.86383020 2428.95</gx:coord>
+    <gx:coord>-96.62297606 30.86391606 2398.47</gx:coord>
+    <gx:coord>-96.62294908 30.86400231 2367.99</gx:coord>
+    <gx:coord>-96.62292207 30.86408875 2337.51</gx:coord>
+    <gx:coord>-96.62289510 30.86417529 2307.03</gx:coord>
+    <gx:coord>-96.62286823 30.86426191 2276.55</gx:coord>
+    <gx:coord>-96.62284146 30.86434857 2246.07</gx:coord>
+    <gx:coord>-96.62281481 30.86443526 2215.59</gx:coord>
+    <gx:coord>-96.62278829 30.86452198 2185.11</gx:coord>
+    <gx:coord>-96.62276190 30.86460872 2154.63</gx:coord>
+    <gx:coord>-96.62273564 30.86469549 2124.15</gx:coord>
+    <gx:coord>-96.62270951 30.86478229 2093.67</gx:coord>
+    <gx:coord>-96.62268352 30.86486910 2063.19</gx:coord>
+    <gx:coord>-96.62265766 30.86495594 2032.71</gx:coord>
+    <gx:coord>-96.62263193 30.86504280 2002.23</gx:coord>
+    <gx:coord>-96.62260633 30.86512968 1971.75</gx:coord>
+    <gx:coord>-96.62258087 30.86521658 1941.27</gx:coord>
+    <gx:coord>-96.62255560 30.86530359 1910.79</gx:coord>
+    <gx:coord>-96.62253065 30.86539088 1880.31</gx:coord>
+    <gx:coord>-96.62250607 30.86547855 1849.83</gx:coord>
+    <gx:coord>-96.62248191 30.86556666 1819.35</gx:coord>
+    <gx:coord>-96.62245817 30.86565521 1788.87</gx:coord>
+    <gx:coord>-96.62243487 30.86574423 1758.39</gx:coord>
+    <gx:coord>-96.62241201 30.86583371 1727.91</gx:coord>
+    <gx:coord>-96.62238960 30.86592367 1697.43</gx:coord>
+    <gx:coord>-96.62236763 30.86601410 1666.95</gx:coord>
+    <gx:coord>-96.62234611 30.86610501 1636.47</gx:coord>
+    <gx:coord>-96.62232503 30.86619639 1605.99</gx:coord>
+    <gx:coord>-96.62230441 30.86628826 1575.51</gx:coord>
+    <gx:coord>-96.62228424 30.86638060 1545.03</gx:coord>
+    <gx:coord>-96.62226453 30.86647343 1514.55</gx:coord>
+    <gx:coord>-96.62224527 30.86656674 1484.07</gx:coord>
+    <gx:coord>-96.62222646 30.86666053 1453.59</gx:coord>
+    <gx:coord>-96.62220812 30.86675481 1423.11</gx:coord>
+    <gx:coord>-96.62219023 30.86684957 1392.63</gx:coord>
+    <gx:coord>-96.62217281 30.86694482 1362.15</gx:coord>
+    <gx:coord>-96.62215585 30.86704055 1331.67</gx:coord>
+    <gx:coord>-96.62213935 30.86713678 1301.19</gx:coord>
+    <gx:coord>-96.62212332 30.86723350 1270.71</gx:coord>
+    <gx:coord>-96.62210775 30.86733071 1240.23</gx:coord>
+    <gx:coord>-96.62209266 30.86742841 1209.75</gx:coord>
+    <gx:coord>-96.62207808 30.86752660 1179.27</gx:coord>
+    <gx:coord>-96.62206411 30.86762527 1148.79</gx:coord>
+    <gx:coord>-96.62205079 30.86772442 1118.31</gx:coord>
+    <gx:coord>-96.62203814 30.86782405 1087.83</gx:coord>
+    <gx:coord>-96.62202617 30.86792416 1057.35</gx:coord>
+    <gx:coord>-96.62201488 30.86802475 1026.87</gx:coord>
+    <gx:coord>-96.62200429 30.86812582 996.39</gx:coord>
+    <gx:coord>-96.62199439 30.86822737 965.91</gx:coord>
+    <gx:coord>-96.62198518 30.86832941 935.43</gx:coord>
+    <gx:coord>-96.62197667 30.86843193 904.95</gx:coord>
+    <gx:coord>-96.62196887 30.86853493 874.47</gx:coord>
+    <gx:coord>-96.62196176 30.86863842 843.99</gx:coord>
+    <gx:coord>-96.62195536 30.86874240 813.51</gx:coord>
+    <gx:coord>-96.62194967 30.86884686 783.03</gx:coord>
+    <gx:coord>-96.62194468 30.86895180 752.55</gx:coord>
+    <gx:coord>-96.62194044 30.86905664 722.07</gx:coord>
+    <gx:coord>-96.62193703 30.86916032 691.59</gx:coord>
+    <gx:coord>-96.62193447 30.86926231 661.11</gx:coord>
+    <gx:coord>-96.62193278 30.86936240 630.63</gx:coord>
+    <gx:coord>-96.62193198 30.86946047 600.15</gx:coord>
+    <gx:coord>-96.62193206 30.86955648 569.67</gx:coord>
+    <gx:coord>-96.62193304 30.86965041 539.19</gx:coord>
+    <gx:coord>-96.62193491 30.86974223 508.71</gx:coord>
+    <gx:coord>-96.62193767 30.86983194 478.23</gx:coord>
+    <gx:coord>-96.62194134 30.86991953 447.75</gx:coord>
+    <gx:coord>-96.62194591 30.87000500 417.27</gx:coord>
+    <gx:coord>-96.62195139 30.87008833 386.79</gx:coord>
+    <gx:coord>-96.62195777 30.87016952 356.31</gx:coord>
+    <gx:coord>-96.62196507 30.87024856 325.83</gx:coord>
+    <gx:coord>-96.62197328 30.87032546 295.35</gx:coord>
+    <gx:coord>-96.62197960 30.87037816 273.92</gx:coord>
+    <gx:coord>-96.62198608 30.87042627 264.87</gx:coord>
+    <gx:coord>-96.62201026 30.87058285 234.39</gx:coord>
+    <gx:coord>-96.62203655 30.87073447 203.91</gx:coord>
+    <gx:coord>-96.62206489 30.87088124 173.43</gx:coord>
+    <gx:coord>-96.62209529 30.87102317 142.95</gx:coord>
+    <gx:coord>-96.62212775 30.87116023 112.47</gx:coord>
+    <gx:coord>-96.62216227 30.87129242 81.99</gx:coord>
+   </gx:Track>
+  </Placemark>
+  <Folder>
+   <name>Events</name>
+   <Placemark>
+    <name>Launch</name>
+    <styleUrl>#event</styleUrl>
+    <description>GPS</description>
+    <TimeStamp>
+     <when>2026-07-11T12:12:18.483-05:00</when>
+    </TimeStamp>
+    <ExtendedData>
+     <Data name="type">
+      <value>launch</value>
+     </Data>
+     <Data name="source">
+      <value>gps</value>
+     </Data>
+     <Data name="alt_agl_ft">
+      <value>0.0</value>
+     </Data>
+    </ExtendedData>
+    <Point>
+     <altitudeMode>absolute</altitudeMode>
+     <coordinates>-96.62232000,30.86108000,81.99</coordinates>
+    </Point>
+   </Placemark>
+   <Placemark>
+    <name>Apogee 10,476 ft</name>
+    <styleUrl>#event</styleUrl>
+    <description>GPS; 404 ft 319° NW from rail</description>
+    <TimeStamp>
+     <when>2026-07-11T12:12:39.363-05:00</when>
+    </TimeStamp>
+    <ExtendedData>
+     <Data name="type">
+      <value>apogee</value>
+     </Data>
+     <Data name="source">
+      <value>gps</value>
+     </Data>
+     <Data name="alt_agl_ft">
+      <value>10476.4</value>
+     </Data>
+    </ExtendedData>
+    <Point>
+     <altitudeMode>absolute</altitudeMode>
+     <coordinates>-96.62319000,30.86199998,3275.20</coordinates>
+    </Point>
+   </Placemark>
+   <Placemark>
+    <name>Main 630 ft</name>
+    <styleUrl>#event</styleUrl>
+    <description>rate change; position from fix 0.0 s away</description>
+    <TimeStamp>
+     <when>2026-07-11T12:15:11.196-05:00</when>
+    </TimeStamp>
+    <ExtendedData>
+     <Data name="type">
+      <value>main</value>
+     </Data>
+     <Data name="source">
+      <value>gps</value>
+     </Data>
+     <Data name="alt_agl_ft">
+      <value>629.7</value>
+     </Data>
+    </ExtendedData>
+    <Point>
+     <altitudeMode>absolute</altitudeMode>
+     <coordinates>-96.62260000,30.87043000,273.92</coordinates>
+    </Point>
+   </Placemark>
+   <Placemark>
+    <name>Landing</name>
+    <styleUrl>#event</styleUrl>
+    <description>last fix projected to the ground; 3,704 ft 358° N from rail</description>
+    <TimeStamp>
+     <when>2026-07-11T12:15:30.186-05:00</when>
+    </TimeStamp>
+    <ExtendedData>
+     <Data name="type">
+      <value>landing</value>
+     </Data>
+     <Data name="source">
+      <value>gps</value>
+     </Data>
+     <Data name="alt_agl_ft">
+      <value>0.0</value>
+     </Data>
+    </ExtendedData>
+    <Point>
+     <altitudeMode>absolute</altitudeMode>
+     <coordinates>-96.62284500,30.87129400,81.99</coordinates>
+    </Point>
+   </Placemark>
+  </Folder>
+ </Document>
+</kml>

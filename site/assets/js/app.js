@@ -6495,7 +6495,12 @@ function applyUrlRealFlight() {
   activateRealFlight(i, evt, realFlightAvoidPoints(REAL_FLIGHTS[i]));
   if (URL_PARAMS.get('analysis') === '1' && typeof faOpen === 'function') {
     const band = URL_PARAMS.has('band') ? Number(URL_PARAMS.get('band')) : null;
-    faOpen(i, { variant: URL_PARAMS.get('track'), bandTop: Number.isFinite(band) ? band : null, showDeltas: URL_PARAMS.get('deltas') !== '0' });
+    // Only flights with a descent GPS track have an analysis file (no-GPS and
+    // Fluctus flights don't): check first, as the box's own button does.
+    faCheckAvailable(REAL_FLIGHTS[i]).then(ok => {
+      if (ok) faOpen(i, { variant: URL_PARAMS.get('track'), bandTop: Number.isFinite(band) ? band : null, showDeltas: URL_PARAMS.get('deltas') !== '0' });
+      else console.warn(`?analysis=1: no analysis published for flight ${key}`);
+    });
   }
 }
 
