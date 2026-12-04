@@ -4598,6 +4598,7 @@ document.addEventListener('click', () => {
   // also holds the capture-date rows' own independent .pinned state
   // (state.pinnedCapture), which this click-away has nothing to do with.
   document.querySelectorAll('#time-legend .real-flight-row.pinned').forEach(r => r.classList.remove('pinned'));
+  syncUrl();
 });
 
 // --- render ---
@@ -6396,6 +6397,24 @@ function buildPermalinkParams(includeDate) {
   // Direct-entry altitude (see syncAltCustomUI()) -- a real ft value, always
   // worth sharing when set (there's no "default" for it to differ from).
   if (state.customAlt !== null) p.set('customalt', state.customAlt);
+  // A pinned real flight, and its flight analysis if open (2026-12-04), so a
+  // link can be emailed with a flight and its deltas already loaded. The
+  // flight is keyed by its launch time (HHMM, unique per site/day in
+  // practice), not its file label, which can carry a flyer's initials. A
+  // flight belongs to one date, so it always brings the date with it.
+  if (pinnedRealFlightIndex !== null && REAL_FLIGHTS[pinnedRealFlightIndex]) {
+    if (dateSelect.value) p.set('date', dateSelect.value);
+    p.set('flight', realFlightUrlKey(REAL_FLIGHTS[pinnedRealFlightIndex]));
+    if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS) {
+      p.set('analysis', '1');
+      const fa = FLIGHT_ANALYSIS;
+      if (fa.variant !== (fa.data.default_variant || 'raw')) p.set('track', fa.variant);
+      if (fa.pinBand !== null) {
+        const b = fa.data.variants[fa.variant].bands[fa.pinBand];
+        if (b) p.set('band', b.top);
+      }
+    }
+  }
   // Editable rate (see buildRateEditor()) -- emitted only when it differs
   // from the 'fast' default, same convention as altmin/altmax above. Prefers
   // the short `rate=slow` form when rateFps exactly matches a named preset
@@ -6409,6 +6428,36 @@ function buildPermalinkParams(includeDate) {
     p.set('rates', `${r.drogue}/${r.main}`);
   }
   return p;
+}
+
+// "10:41:40.5" -> "1041".
+function realFlightUrlKey(flight) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(flight?.launch?.time_local || '');
+  return m ? m[1].padStart(2, '0') + m[2] : '';
+}
+
+// Applies ?flight= (and ?analysis=1&track=&band=) once, on the first dataset
+// load: pins that flight exactly as a click on it would (pad to its rail,
+// time to its launch), then opens its analysis with the Track and pinned
+// band from the link. A missing flight or analysis file just leaves the
+// page as it would be without the parameter.
+let urlFlightApplied = false;
+function applyUrlRealFlight() {
+  if (urlFlightApplied) return;
+  urlFlightApplied = true;
+  const key = URL_PARAMS.get('flight');
+  if (!key) return;
+  const i = REAL_FLIGHTS.findIndex(f => realFlightUrlKey(f) === key);
+  if (i < 0) { console.warn(`?flight=${key}: no real flight with that launch time on this date`); return; }
+  if (pinnedRealFlightIndex === i) return;
+  // No click to place the box at: use the middle of the map.
+  const r = (document.getElementById('map-wrap') || document.body).getBoundingClientRect();
+  const evt = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 3 };
+  activateRealFlight(i, evt, realFlightAvoidPoints(REAL_FLIGHTS[i]));
+  if (URL_PARAMS.get('analysis') === '1' && typeof faOpen === 'function') {
+    const band = URL_PARAMS.has('band') ? Number(URL_PARAMS.get('band')) : null;
+    faOpen(i, { variant: URL_PARAMS.get('track'), bandTop: Number.isFinite(band) ? band : null });
+  }
 }
 
 function syncUrl() {
@@ -6990,6 +7039,7 @@ async function loadDataset(entry) {
   padOffsetBeforeRealFlightSnap = null; // stale otherwise -- it'd belong to whatever target was just left
   initFromData();
   subtitleEl.innerHTML = describeEntry(entry);
+  applyUrlRealFlight();
 }
 
 dateSelect.addEventListener('change', () => {

@@ -4,6 +4,12 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Shareable links for a real flight and its analysis: `flight`, `analysis`, `track`, `band` URL params**
+- Pinning a real flight adds `flight=HHMM` (its launch time, e.g. `1041`) and always the `date` with it, since a flight belongs to one date. It's keyed by launch time, not the file label, so the URL never carries the label's flyer initials. Opening the analysis adds `analysis=1`, a non-default Track adds `track=ma2|ma|lowpass`, and a pinned band adds `band=<top ft>`. The address bar updates live: on pin, open, Track switch, band pin/unpin, close and click-away unpin. Copy link picks it up too.
+- On load the link is applied once, after the first dataset load. The flight is pinned the same way a click would (pad to its rail, time to launch rounded to 15 min), then the analysis opens with that Track and band pinned: accent row scrolled into view, chart crosshairs, 3D ring. An unknown `flight` logs a warning and leaves the page as normal. A missing analysis file leaves just the flight pinned.
+- Checked in headless Chromium: built `...&flight=1041&analysis=1&track=ma2&band=3000` by clicking, then opened it in a fresh page. Flight pinned, analysis open on 2-pass, band 3,000 pinned (1 table row, 4 crosshairs), 3D view, t 10:45. Close drops the four params; `flight=0900` gives one warning, no pin, no errors.
+- Limitation: analysis files are still local-only (gitignored), so on the deployed site a shared link restores the flight but can't open the analysis until those files are published. That's the pending publishing decision in the plan.
+
 **Flight analysis: airgram removed from the band table (follow-up to the two entries below)**
 - At table size (76 px, light winds ~5 mph) the arrows were too small to read, and Speed Δ / Direction Δ now carry that comparison as numbers. The table is 11 columns with no SVG in it, and rows dropped back to one text line.
 - The airgram stays in the map and chart hover tooltips (110 px), with a caption: rings every 10 mph, feathers 5 / 10 / 50 mph. The table hint points there.

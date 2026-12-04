@@ -52,6 +52,7 @@ function faSetVariant(key) {
   FLIGHT_ANALYSIS.hoverBand = null;
   faRenderPanels();
   if (typeof renderDescent3D === 'function') renderDescent3D();
+  if (typeof syncUrl === 'function') syncUrl();
 }
 function faPFmt(p) { return p < 1e-6 ? '< 10\u207b\u2076' : p < 0.001 ? p.toExponential(0) : p.toFixed(3); }
 
@@ -113,7 +114,9 @@ function faDecorateRealFlightBox() {
   });
 }
 
-async function faOpen(idx) {
+// opts (from a shared link, see applyUrlRealFlight() in app.js): variant =
+// Track key to select, bandTop = top ft of the band to pin.
+async function faOpen(idx, opts = {}) {
   const flight = REAL_FLIGHTS[idx];
   const path = faAnalysisPath(flight);
   let data;
@@ -124,13 +127,16 @@ async function faOpen(idx) {
     return;
   }
   if (!data.variants) { console.error('flight analysis file predates smoothing variants: re-run analyze_real_flight.py --analysis'); return; }
-  FLIGHT_ANALYSIS = { flightIdx: idx, data, hoverBand: null, pinBand: null, variant: data.default_variant || 'raw' };
+  const variant = opts.variant && data.variants[opts.variant] ? opts.variant : (data.default_variant || 'raw');
+  const pinIdx = opts.bandTop == null ? -1 : data.variants[variant].bands.findIndex(b => b.top === opts.bandTop);
+  FLIGHT_ANALYSIS = { flightIdx: idx, data, hoverBand: null, pinBand: pinIdx >= 0 ? pinIdx : null, variant };
   realFlightBox.style.display = 'none';
   document.body.classList.add('fa-active');
   const btn3d = document.querySelector('#map-view-toggle [data-mode="3d"]');
   if (btn3d && mapViewMode !== '3d') btn3d.click();
   faRenderPanels();
-  render();
+  render(); // also writes the analysis into the URL (syncUrl)
+  if (FLIGHT_ANALYSIS.pinBand !== null) faScrollTableToPin();
   document.getElementById('flight-analysis').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
@@ -418,6 +424,7 @@ function faPinBand(i, { toggle = true } = {}) {
   faRefreshHighlight();
   faScrollTableToPin();
   if (typeof renderDescent3D === 'function') renderDescent3D();
+  if (typeof syncUrl === 'function') syncUrl();
 }
 function faRefreshHighlight() {
   if (!FLIGHT_ANALYSIS) return;

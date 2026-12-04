@@ -120,6 +120,9 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       arrow to pin its band across charts and table. Band table reworked as drift speed/bearing,
       real vs sim airgram (radius = mph, feathers on opposite sides), Accum. Δ % of distance
       travelled; E/N components moved to tooltip, fix rows and CSV.
+- [x] Shareable links (2026-12-04): `flight=HHMM&analysis=1&track=&band=` restore a flight with its
+      analysis open. On the deployed site they need the analysis files published (see the
+      publishing decision) to open the analysis.
 - [ ] Pick a default track variant once compared (user to choose; raw for now).
 - [ ] GPX vs KML test on Pawhuska (user, 2026-12-04): on hold.
 - [ ] Hutto Fluctus analysis: its raw fixes aren't in the samples the loader returns.
