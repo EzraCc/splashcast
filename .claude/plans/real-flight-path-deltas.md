@@ -105,8 +105,14 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       classes by what they really contain.
 - [ ] **Local-only visual** (user, 2026-12-03): GPS track + fix-by-fix deltas go to a gitignored
       local file. The 3D History view draws them only when that file is present.
-- [ ] NMEA loader (Pawhuska `.TXT`): GGA fixes → `FlightSample`, with the baro altimeters from the
-      xlsx for apogee/events. Re-run Pawhuska's stale summary (it says "no GPS" and uses hand rates).
+- [x] NMEA loader (2026-12-03): `load_nmea()` + CLI `nmea`, boost-blackout handling, fallback
+      main-deploy detector. Pawhuska runs end to end (output to scratch only).
+- [ ] Publish Pawhuska's re-run summary (replaces the stale "no GPS" one). Needs user OK; goes to
+      site/data, so after merge to main, not on this branch.
+- [ ] Optional: baro apogee/events from the Eggtimer xlsx (Proton/Quasar), since GPS misses apogee
+      under boost on this flight.
+- [ ] Wind hours: analyze() blends fixed 11:00/13:00 profiles, clamped, so a 10:41 launch uses 11:00. Pick
+      the bracketing hours from the launch time instead (affects every flight's re-sim).
 - [ ] Summary output: a per-band delta table in the summary JSON. Publish derived per-band
       deltas only. The raw track stays private, as today.
 - [ ] Visualise: in 3D History, draw the real GPS descent (solid) against the modelled path
