@@ -133,6 +133,50 @@ def test_descent_drift_and_rates_survive():
     assert md is not None and 8800 < samples[md].agl_ft < 9200, samples[md].agl_ft if md else None
 
 
+def test_apogee_velocity_needs_fixes_on_both_sides():
+    """GPS that only comes back after apogee gives no apogee velocity."""
+    from datetime import datetime as dtm
+    t0 = dtm(2026, 9, 27, 10, 42, 0)
+    after = [arf.FlightSample(t=t0 + timedelta(seconds=k), agl_ft=1000 - 20 * k, lat=LAT0, lon=LON0 + k * 1e-4) for k in range(5)]
+    assert arf.gps_horizontal_velocity(after, 0, require_both_sides=True)[:2] == (0.0, 0.0)
+    vx, vy, n = arf.gps_horizontal_velocity(after, 0)  # one-sided is still allowed when asked
+    assert vx > 0 and n >= 2
+    both = [arf.FlightSample(t=t0 + timedelta(seconds=k), agl_ft=1000, lat=LAT0, lon=LON0 + k * 1e-4) for k in range(-2, 3)]
+    vx, vy, n = arf.gps_horizontal_velocity(both, 2, require_both_sides=True)
+    assert abs(vx - 1e-4 * 111320 * math.cos(math.radians(LAT0)) / 0.3048) < 0.5 and abs(vy) < 0.5
+
+
+def test_eggtimer_xlsx_mixed_rate_decimates_by_time():
+    """20 Hz to nose-over then 2 Hz (as the real board logs): ~1 sample/s
+    throughout, apogee from the full-rate data, anchored to the launch time."""
+    import openpyxl
+    from datetime import datetime as dtm
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Proton Data"
+    ws.append([None, "=MAX(B3:B9)"])
+    ws.append(["T", "Alt", "Veloc"])
+    T = -1.0
+    while T < 26.0:
+        ws.append([round(T, 2), max(0.0, 11000 - 16 * (T - 24.85) ** 2) if T >= 0 else 0.0, 0])
+        T += 0.05
+    while T <= 600.0:
+        ws.append([round(T, 2), max(0.0, 11000 - 18 * (T - 26)), 0])
+        T += 0.5
+    fd, path = tempfile.mkstemp(suffix=".xlsx")
+    os.close(fd)
+    try:
+        wb.save(path)
+        launch = dtm(2026, 9, 27, 10, 41, 40)
+        samples, info = arf.load_eggtimer_xlsx(path, launch)
+    finally:
+        os.unlink(path)
+    assert 590 <= len(samples) <= 602, len(samples)
+    assert samples[0].t == launch
+    assert abs(info["apogee_T_s"] - 24.85) < 0.06 and info["apogee_ft"] > 10999
+    assert abs(info["alt_at"](launch + timedelta(seconds=100)) - (11000 - 18 * 74)) < 1
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
