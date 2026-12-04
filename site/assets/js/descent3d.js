@@ -1317,8 +1317,9 @@ function path3dDrawScene(paths, altFt, ascentMean) {
   // per direction, the two should track each other. Applied to the raw ft
   // value BEFORE normalization (both here and in maxXY below), not as a
   // post-hoc screen-space nudge, so it's a real shift of the world, not a
-  // cosmetic one -- the origin marker and ground-plane image both move
-  // with it, same as the 2D map's own pad crosshair does.
+  // cosmetic one -- the origin marker moves with it, same as the 2D map's
+  // own pad crosshair does. The ground image does NOT (2026-12-04): it is
+  // the map, so it stays put the way the 2D satellite does (toScreenAbs()).
   //
   // railShiftFt(altFt) (app.js) is the same rail-heading/angle shift the
   // 2D map applies via ftToPxShifted() -- computed ONCE here, from the
@@ -1359,7 +1360,10 @@ function path3dDrawScene(paths, altFt, ascentMean) {
     // ascent sim result also is.
     if (model === 'real_flight') {
       const flight = activeRealFlight();
-      return flight ? { x: flight.apogee.offset_from_pad_ft.x, y: flight.apogee.offset_from_pad_ft.y } : railShift;
+      // Published offsets are from the configured pad; the scene's inputs
+      // are from the current pad (toScreen() adds padOffsetFt), so take the
+      // pad move back out -- see toScreenAbs().
+      return flight ? { x: flight.apogee.offset_from_pad_ft.x - padOffsetFt.x, y: flight.apogee.offset_from_pad_ft.y - padOffsetFt.y } : railShift;
     }
     if (!ASCENT_RESULTS) return railShift; // dial-based, shared, unchanged from before this feature existed
     const ascentPath = ascentPathForModel(model, state.timeMinutes);
@@ -1370,7 +1374,7 @@ function path3dDrawScene(paths, altFt, ascentMean) {
   // Flight analysis (flight-analysis.js): the real GPS track is drawn too,
   // in the unshifted pad-relative frame, so it counts toward the bounds.
   const faTrack = (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && state.mode === 'byHistory') ? FLIGHT_ANALYSIS.data.track : null;
-  if (faTrack) faTrack.forEach(p => { maxXY = Math.max(maxXY, Math.abs(p[2] + padOffsetFt.x), Math.abs(p[3] + padOffsetFt.y)); });
+  if (faTrack) faTrack.forEach(p => { maxXY = Math.max(maxXY, Math.abs(p[2]), Math.abs(p[3])); }); // configured-pad ft: see toScreenAbs()
   paths.forEach(p => {
     const shift = shiftForModel(p.model);
     p.path.forEach(pt => {
@@ -1432,6 +1436,16 @@ function path3dDrawScene(paths, altFt, ascentMean) {
     const r = path3dRotate((xFt + padOffsetFt.x) / scaleFt, (yFt + padOffsetFt.y) / scaleFt, zFt / scaleFt);
     return [cx + r.sx * radius, cy - r.sy * radius, r.depth];
   }
+  // For points published as offsets from the CONFIGURED pad (the ground
+  // image corners, a real flight's rail/landing/anchor, the analysis GPS
+  // track): toScreen() takes offsets from the CURRENT pad (it adds
+  // padOffsetFt), so these subtract it first. Before 2026-12-04 they went
+  // through toScreen() too and were drawn shifted by the pad move -- and a
+  // picked real flight always moves the pad to its rail, so its rail and
+  // landing rings sat ~400 ft off at Houston South, looking like strays.
+  function toScreenAbs(xFt, yFt, zFt) {
+    return toScreen(xFt - padOffsetFt.x, yFt - padOffsetFt.y, zFt);
+  }
   // Same as toScreen(), plus a constant rail-angle/ascent shift -- used
   // only for the actual flight path/apogee marker (path3dDrawPath below),
   // never for the ground plane/axes/origin, which stay anchored to the
@@ -1452,8 +1466,8 @@ function path3dDrawScene(paths, altFt, ascentMean) {
   // in front (sharper close-up near the pad), same compositing order the
   // 2D map itself uses.
   if (path3dShowGround) {
-    path3dDrawGroundLayer('wide', toScreen);
-    path3dDrawGroundLayer('detail', toScreen);
+    path3dDrawGroundLayer('wide', toScreenAbs);
+    path3dDrawGroundLayer('detail', toScreenAbs);
   }
 
   path3dDrawAxes(toScreen, maxX, maxY, maxZ, rect.width, rect.height);
@@ -1528,13 +1542,13 @@ function path3dDrawScene(paths, altFt, ascentMean) {
     // are separate from the path's own styling.
     if (p.model === 'real_flight') {
       const flight = activeRealFlight();
-      if (flight) path3dDrawRealFlightMarkers(toScreen, shiftedToScreenPath, flight);
+      if (flight) path3dDrawRealFlightMarkers(toScreenAbs, shiftedToScreenPath, flight);
       const end = p.path[p.path.length - 1];
       if (end) { const [sx, sy] = shiftedToScreenPath(end.x_ft, end.y_ft, end.alt_ft); path3dLandingHits.push({ kind: 'sim', sx, sy }); }
     }
   });
 
-  if (faTrack) path3dDrawFlightAnalysis(toScreen, maxXY, rect.width, rect.height);
+  if (faTrack) path3dDrawFlightAnalysis(toScreenAbs, maxXY, rect.width, rect.height);
 
   // Drawn LAST -- on top of the ground plane, axes, and every model's own
   // path/apogee marker, so it's never occluded by any of them regardless

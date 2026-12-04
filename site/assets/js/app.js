@@ -120,6 +120,7 @@ let padOffsetBeforeRealFlightSnap = null;
 let projectionStarEl = null;
 let predictedLandingStarEl = null;
 let launchRailEl = null;
+let realLandingEl = null; // the active real flight's landing (updateActiveRealFlightOverlay())
 let apogeeMarkerEl = null;
 // SVG-space [x, y] pairs for the overlay elements above (rail, predicted
 // landing, apogee) -- kept alongside them so each landing marker's
@@ -5862,11 +5863,18 @@ function shapeSwatchSVG(shape, color) {
 // drawRealFlightMarker() did inline before this was split out to also serve
 // hover/pin switches between different flights on the same map.
 function updateActiveRealFlightOverlay() {
-  [launchRailEl, predictedLandingStarEl, apogeeMarkerEl].forEach(el => el && el.remove());
-  launchRailEl = predictedLandingStarEl = apogeeMarkerEl = null;
+  [launchRailEl, predictedLandingStarEl, apogeeMarkerEl, realLandingEl].forEach(el => el && el.remove());
+  launchRailEl = predictedLandingStarEl = apogeeMarkerEl = realLandingEl = null;
   activeOverlaySvgPoints = [];
   const flight = activeRealFlight();
   if (!flight) return;
+
+  // The real landing, for the picked/hovered flight only and not
+  // interactive: flights are picked from the Real flights list.
+  const landOffset = flight.landing.offset_from_pad_ft;
+  const [landPx, landPy] = ftToPxAbsolute(landOffset.x, landOffset.y);
+  realLandingEl = drawMarker(svg, 'target', landPx, landPy, 11, REAL_FLIGHT_COLOR, REAL_FLIGHT_COLOR);
+  realLandingEl.style.pointerEvents = 'none';
 
   // Real launch-rail GPS position -- separate from the pad's *configured*
   // lat/lon (a surveyed/estimated point, not necessarily exactly where this
@@ -6004,34 +6012,13 @@ function activateRealFlight(i, evt, avoidPoints) {
   else hideRealFlightBox();
 }
 
+// No clickable landing markers any more (2026-12-04, user): flights are
+// picked from the Real flights list only. The markers sat on the map for
+// every time of day, which read as if the flights happened then, and two
+// flights' rings near each other looked like strays. The picked (or
+// hovered) flight's own real landing is drawn by
+// updateActiveRealFlightOverlay(), with its rail, apogee and sim star.
 function drawRealFlightMarker() {
-  REAL_FLIGHTS.forEach((flight, i) => {
-    const { x, y } = flight.landing.offset_from_pad_ft;
-    const [px, py] = ftToPxAbsolute(x, y);
-    const marker = drawMarker(svg, 'target', px, py, 11, REAL_FLIGHT_COLOR, REAL_FLIGHT_COLOR);
-    marker.style.cursor = 'pointer';
-
-    const avoidPoints = realFlightAvoidPoints(flight);
-
-    marker.addEventListener('pointerdown', evt => evt.stopPropagation()); // don't let #map-wrap's pan handler eat this click
-    marker.addEventListener('mousemove', evt => {
-      hoveredRealFlightIndex = i;
-      updateActiveRealFlightOverlay();
-      setRealFlightComparing(true);
-      showRealFlightBox(evt, avoidPoints());
-    });
-    marker.addEventListener('mouseleave', () => {
-      hoveredRealFlightIndex = null;
-      updateActiveRealFlightOverlay();
-      setRealFlightComparing(pinnedRealFlightIndex !== null);
-      hideRealFlightBox();
-    });
-    marker.addEventListener('click', evt => {
-      evt.stopPropagation(); // don't let the document-level click-away listener immediately re-close this
-      activateRealFlight(i, evt, avoidPoints);
-    });
-  });
-
   updateActiveRealFlightOverlay();
 
   // Keeps the info box current if it's left open (pinned, or still hovered)
