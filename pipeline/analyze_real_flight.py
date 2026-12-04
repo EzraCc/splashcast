@@ -188,14 +188,19 @@ def latlon_to_ft(lat: float, lon: float, pad_lat: float, pad_lon: float) -> tupl
     return x_ft, y_ft
 
 
-def gps_horizontal_velocity(samples: list[FlightSample], i: int, window_s: float = 2.0) -> tuple[float, float, int]:
+def gps_horizontal_velocity(samples: list[FlightSample], i: int, window_s: float = 2.0,
+                            require_both_sides: bool = False) -> tuple[float, float, int]:
     """(vx east, vy north) ft/s at samples[i], as the least-squares slope of
     GPS position against time over the fixes within +/- window_s. Taken from
     positions, never a board's own velocity fields (see the retired
     BlueRaven's saturated gyro), and a slope over several fixes rather than
     a single difference, so one noisy fix can't dominate. Returns (0, 0, n)
     if fewer than 2 fixes fall in the window. Fixes far from i in time (e.g.
-    across a boost blackout) are outside the window and ignored."""
+    across a boost blackout) are outside the window and ignored.
+    require_both_sides: also (0, 0) unless there are fixes both before and
+    after i. Used at apogee: GPS often loses lock under boost and only comes
+    back on the way down, and the first fix after a blackout isn't apogee, so
+    its velocity isn't apogee velocity."""
     t0 = samples[i].t
     pts = []
     for s in samples:
@@ -203,7 +208,7 @@ def gps_horizontal_velocity(samples: list[FlightSample], i: int, window_s: float
         if abs(dt) <= window_s + 1e-9:
             x, y = latlon_to_ft(s.lat, s.lon, samples[i].lat, samples[i].lon)
             pts.append((dt, x, y))
-    if len(pts) < 2:
+    if len(pts) < 2 or (require_both_sides and not (any(p[0] < 0 for p in pts) and any(p[0] > 0 for p in pts))):
         return 0.0, 0.0, len(pts)
     mt = sum(p[0] for p in pts) / len(pts)
     var = sum((p[0] - mt) ** 2 for p in pts)
@@ -440,7 +445,8 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
     # The descent starts with the real horizontal velocity GPS measured at
     # apogee (a vector, east/north), which drag bleeds off toward the wind
     # over the stopping distance -- not from rest.
-    apogee_vx, apogee_vy, apogee_vel_n = gps_horizontal_velocity(samples, apogee_idx)
+    apogee_vx, apogee_vy, apogee_vel_n = gps_horizontal_velocity(samples, apogee_idx, require_both_sides=True)
+    apogee_vel_ok = bool(apogee_vx or apogee_vy)
     sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft,
                                start_vel_ftps=(apogee_vx, apogee_vy), lat_deg=config.SITES[site_id]["lat"])
     descent_only_delta = _delta(sim_x, sim_y, real_x_ft, real_y_ft, real_dist_ft)
@@ -476,8 +482,9 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
             "altitude_agl_ft": round(apogee.agl_ft, 1),
             "horizontal_velocity_ftps": {
                 "east": round(apogee_vx, 1), "north": round(apogee_vy, 1), "speed": round(math.hypot(apogee_vx, apogee_vy), 1),
-                "heading_deg": round(math.degrees(math.atan2(apogee_vx, apogee_vy)) % 360, 1) if (apogee_vx or apogee_vy) else None,
-                "source": f"GPS position slope over +/-2 s ({apogee_vel_n} fixes); the re-simulation starts with it",
+                "heading_deg": round(math.degrees(math.atan2(apogee_vx, apogee_vy)) % 360, 1) if apogee_vel_ok else None,
+                "source": (f"GPS position slope over +/-2 s ({apogee_vel_n} fixes); the re-simulation starts with it" if apogee_vel_ok
+                           else "no GPS fixes on both sides of apogee (likely lost lock under boost): unknown, re-simulation starts from rest"),
             },
             "offset_from_pad_ft": {"x": round(apogee_x_ft, 1), "y": round(apogee_y_ft, 1), "dist": round(apogee_dist_ft, 1)},
             "boost_angle_from_vertical_deg": round(boost_angle_deg, 2),
@@ -1486,6 +1493,90 @@ def load_nmea(path: str, flight_start_after: str | None = None, flight_end_befor
     return samples, 0.0, info
 
 
+def load_eggtimer_xlsx(path: str, launch_time_local: datetime, board: str = "proton") -> tuple[list[FlightSample], dict]:
+    """Barometric altitude from an Eggtimer altimeter workbook (the
+    Eggtimer data-download spreadsheet: a '<Board> Data' sheet with T
+    (seconds from launch) and Alt (ft AGL) -- 20 Hz through nose-over, 2 Hz
+    after on the board seen so far -- plus a '<Board> Summary'
+    sheet). board: "proton" or "quasar". The 'Alt' column is the raw baro
+    altitude the board's own summary apogee is read from.
+
+    T is anchored to wall-clock time with launch_time_local (e.g. GPS liftoff
+    from load_nmea()). Decimated to ~1 Hz like the other baro loaders, since
+    find_main_deploy_index()'s windowing is tuned for roughly 1 Hz.
+    lat/lon are 0.0 placeholders: positions come from a GPS source.
+
+    Returns (samples, info) with the board's apogee (ft, T, wall-clock time)
+    and a full-rate altitude lookup for interpolation (`alt_at`, not
+    serialised)."""
+    import openpyxl
+
+    sheet = {"proton": "Proton Data", "quasar": "Quasar Data"}[board]
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    rows = list(wb[sheet].iter_rows(values_only=True))
+    hdr = next(r for r in rows[:5] if r and "T" in r and "Alt" in r)
+    ti, ai = hdr.index("T"), hdr.index("Alt")
+    data = [(float(r[ti]), float(r[ai])) for r in rows[rows.index(hdr) + 1:]
+            if r and isinstance(r[ti], (int, float)) and isinstance(r[ai], (int, float))]
+    data.sort()
+    ap_T, ap_ft = max(data, key=lambda d: d[1])
+    # Decimate by time, not row count: the board logs 20 Hz until nose-over,
+    # then drops to 2 Hz (Pawhuska Proton: 0.05 s to T+25.85, 0.5 s after).
+    samples, next_T = [], 0.0
+    for T, a in data:
+        if T >= next_T - 1e-9:
+            samples.append(FlightSample(t=launch_time_local + timedelta(seconds=T), agl_ft=a, lat=0.0, lon=0.0))
+            next_T = math.floor(T) + 1.0
+
+    import bisect
+    ts = [d[0] for d in data]
+
+    def alt_at(t_local: datetime) -> float:
+        T = (t_local - launch_time_local).total_seconds()
+        k = bisect.bisect_left(ts, T)
+        if k <= 0:
+            return data[0][1]
+        if k >= len(data):
+            return data[-1][1]
+        (t0, a0), (t1, a1) = data[k - 1], data[k]
+        return a0 + (a1 - a0) * (T - t0) / (t1 - t0) if t1 > t0 else a0
+
+    info = {"format": f"eggtimer_xlsx/{board}", "apogee_ft": ap_ft, "apogee_T_s": ap_T,
+            "apogee_local": (launch_time_local + timedelta(seconds=ap_T)).strftime("%H:%M:%S.%f")[:-4],
+            "launch_anchor_local": launch_time_local.strftime("%H:%M:%S"), "n_samples_1hz": len(samples), "alt_at": alt_at}
+    return samples, info
+
+
+def baro_gps_alignment_check(gps: list[FlightSample], alt_at, t_from: datetime, span_s: float = 90.0,
+                             max_shift_s: float = 3.0) -> dict:
+    """Report-only check on the baro clock anchor: the shift (s) that best
+    matches baro and GPS *descent rates* over span_s after t_from. Rates,
+    not altitudes, because GPS-minus-baro altitude isn't a constant offset.
+    It scales with height (Pawhuska: +425 ft at 8,900 ft, +44 ft at 200 ft,
+    ~4%), and an altitude fit trades that scale error for a fake clock
+    shift. Not applied: GPS liftoff is already good to about 1 s, and at 1 Hz
+    the rate match is flat within a couple of seconds."""
+    pts = [x for x in gps if t_from <= x.t <= t_from + timedelta(seconds=span_s)]
+    scores = []
+    k = -max_shift_s
+    while k <= max_shift_s + 1e-9:
+        d = []
+        for p_, q in zip(pts, pts[1:]):
+            dt = (q.t - p_.t).total_seconds()
+            g = (p_.agl_ft - q.agl_ft) / dt
+            b = (alt_at(p_.t + timedelta(seconds=k)) - alt_at(q.t + timedelta(seconds=k))) / dt
+            d.append(g - b)
+        m = sum(d) / len(d)
+        scores.append((round(k, 1), sum((v - m) ** 2 for v in d) / len(d)))
+        k += 0.5
+    best = min(scores, key=lambda x: x[1])
+    zero = next(v for kk, v in scores if kk == 0.0)
+    diffs = [x.agl_ft - alt_at(x.t) for x in gps if x.t >= t_from]
+    return {"best_rate_match_shift_s": best[0], "rate_diff_var_best": round(best[1], 1), "rate_diff_var_at_0s": round(zero, 1),
+            "applied_shift_s": 0.0,
+            "gps_minus_baro_ft": {"first": round(diffs[0], 1), "last": round(diffs[-1], 1), "median": round(sorted(diffs)[len(diffs) // 2], 1)}}
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -1538,6 +1629,8 @@ if __name__ == "__main__":
     p_nmea.add_argument("--date", required=True, type=date.fromisoformat)
     p_nmea.add_argument("--flight-start-after", default=None, help="HH:MM[:SS] local -- only if the log holds more than one flight or the auto window is wrong")
     p_nmea.add_argument("--flight-end-before", default=None, help="HH:MM[:SS] local")
+    p_nmea.add_argument("--baro-xlsx", default=None, help="Eggtimer workbook with baro altitude for the same flight. Used for apogee/altitudes when GPS misses apogee (lost lock under boost)")
+    p_nmea.add_argument("--baro-board", choices=["proton", "quasar"], default="proton", help="which Eggtimer sheet in --baro-xlsx is primary (the other, if present, is reported as a cross-check)")
     p_nmea.add_argument("--label", default=None, help="distinguishes multiple same-day flights in the output filename, e.g. a motor designation like J270")
     p_nmea.add_argument("--out", default=None)
 
@@ -1575,6 +1668,49 @@ if __name__ == "__main__":
         write_summary(out_path, summary)
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft, "
+              f"landing {summary['landing']['offset_from_pad_ft']['dist']}ft from pad, "
+              f"boost-adjusted error {headline['ft']}ft ({headline['pct_of_descent_drift']}% of actual descent drift)")
+    elif args.tracker == "nmea" and args.baro_xlsx:
+        gps, _, info = load_nmea(args.nmea_path, args.flight_start_after, args.flight_end_before)
+        if gps[0].t.date() != args.date:
+            raise SystemExit(f"--date {args.date} doesn't match the log's own date {gps[0].t.date()} (local)")
+        lift = next(x for x in gps if x.t.strftime("%H:%M:%S") >= info["liftoff_local"])
+        baro, binfo = load_eggtimer_xlsx(args.baro_xlsx, lift.t, args.baro_board)
+        gps_ap = gps[find_apogee_index(gps)]
+        align = baro_gps_alignment_check(gps, binfo["alt_at"], gps_ap.t)
+        baro_ap_t = lift.t + timedelta(seconds=binfo["apogee_T_s"])
+        before = [x for x in gps if baro_ap_t - timedelta(seconds=3) <= x.t < baro_ap_t]
+        after = [x for x in gps if baro_ap_t < x.t <= baro_ap_t + timedelta(seconds=3)]
+        if before and after:
+            raise SystemExit("GPS has fixes on both sides of the baro apogee -- the GPS-only path (no --baro-xlsx) applies; "
+                             "baro-for-altitude on a clean GPS flight isn't wired up yet")
+        # GPS missed apogee: baro gives apogee/altitudes, the first good GPS
+        # fix after the blackout anchors position (analyze_partial_gps()).
+        anchor = gps_ap
+        anchor_agl = binfo["alt_at"](anchor.t)
+        landing = gps[-1]
+        summary = analyze_partial_gps(args.site, args.date, baro, lift.lat, lift.lon, landing.lat, landing.lon,
+                                       anchor.t, anchor_agl, anchor.lat, anchor.lon,
+                                       landing_note="Last GPS fix once the tracker sat still on the ground (load_nmea()).")
+        other = "quasar" if args.baro_board == "proton" else "proton"
+        try:
+            _, oinfo = load_eggtimer_xlsx(args.baro_xlsx, lift.t, other)
+            cross = {"board": other, "apogee_ft": oinfo["apogee_ft"], "apogee_T_s": oinfo["apogee_T_s"]}
+        except KeyError:
+            cross = None
+        summary["source_data"] = {
+            "gps": info,
+            "baro": {k: v for k, v in binfo.items() if k != "alt_at"},
+            "baro_cross_check": cross,
+            "baro_clock": {"anchor": "GPS liftoff = baro T 0", **align},
+            "anchor": {"time_local": anchor.t.strftime("%H:%M:%S"), "baro_agl_ft": round(anchor_agl, 1), "gps_agl_ft": round(anchor.agl_ft, 1)},
+            "method": "GPS lost lock under boost and missed apogee: apogee altitude/time and all altitudes from baro; "
+                      "apogee position back-solved from the first good GPS fix (analyze_partial_gps); no apogee velocity, re-sim starts from rest",
+        }
+        write_summary(out_path, summary)
+        headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
+        print(f"apogee {summary['apogee']['altitude_agl_ft']}ft (baro {args.baro_board}), anchor {anchor.t.strftime('%H:%M:%S')} "
+              f"at {anchor_agl:.0f}ft baro / {anchor.agl_ft:.0f}ft GPS, best rate-match clock shift {align['best_rate_match_shift_s']}s (not applied), "
               f"landing {summary['landing']['offset_from_pad_ft']['dist']}ft from pad, "
               f"boost-adjusted error {headline['ft']}ft ({headline['pct_of_descent_drift']}% of actual descent drift)")
     elif args.tracker == "nmea":

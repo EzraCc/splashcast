@@ -108,8 +108,12 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
 - [x] NMEA loader (2026-12-03): `load_nmea()` + CLI `nmea`, boost-blackout handling, fallback
       main-deploy detector. Pawhuska runs end to end (output to scratch only).
 - [x] Publish Pawhuska's re-run summary (2026-12-04, user OK): from the GPS log, on main after merge.
-- [ ] Optional: baro apogee/events from the Eggtimer xlsx (Proton/Quasar), since GPS misses apogee
-      under boost on this flight.
+- [x] Baro apogee from the Eggtimer xlsx when GPS misses apogee (2026-12-04): `load_eggtimer_xlsx()`,
+      `nmea --baro-xlsx` → `analyze_partial_gps()`. Apogee velocity only with GPS fixes on both
+      sides of apogee.
+- [ ] Baro altitudes for GPS flights that *didn't* miss apogee (not wired: the CLI refuses rather than
+      guessing). Also relevant to deltas: GPS altitude runs ~4% high vs baro on Pawhuska, which shifts
+      which band a fix falls in. Decide whether bands use baro altitude when available.
 - [ ] Wind hours: analyze() blends fixed 11:00/13:00 profiles, clamped, so a 10:41 launch uses 11:00. Pick
       the bracketing hours from the launch time instead (affects every flight's re-sim).
 - [ ] Summary output: a per-band delta table in the summary JSON. Publish derived per-band
@@ -124,6 +128,8 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       list, so every current loader (AIM XTRA, BlueRaven, Fluctus, Deluxe) benefits.
 
 ## Decisions
+- 2026-12-04 (user): when GPS has no clean signal around apogee (common: lost lock under boost),
+  baro apogee is valid and used, and there's no apogee velocity (the re-sim starts from rest).
 - 2026-12-03 (user): GPS tracks and fix-by-fix deltas stay **local only**, never published.
 - 2026-12-03 (user): measure and explain deltas on real flights **before** building any
   probabilistic zone. There isn't enough clean real-flight data yet to calibrate predictions.
