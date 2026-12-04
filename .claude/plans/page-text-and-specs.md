@@ -34,6 +34,7 @@ companion page lays out the whole JSON as a readable reference (the UX for the f
 - [x] Real-flight box: sim labelled descent-only, landings measured from apogee (`sim` in summaries)
 - [x] Landing comparison leads with the split; stray 3D markers after unpin fixed
 - [x] 2D landing markers removed (pick from the list); 3D configured-pad points no longer shifted by the pad move
+- [x] Box and analysis reframed: prediction, then flight ("flight went … shorter/farther"); Ascent note
 - [ ] Merge to main and push (awaiting user OK)
 
 ## Decisions

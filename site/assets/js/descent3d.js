@@ -967,12 +967,12 @@ function path3dLandingTooltipHTML() {
   if (!rf) return '';
   const lc = realFlightLandingCompare(rf);
   // Measured from where the sim starts (apogee unless the ascent was simulated).
-  const rows = [`<div class="tt-row"><b>Landing</b>${lc.from === 'apogee' ? ' (sim is descent only)' : ''}</div>`,
-    `<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">Real</b> ${landingPolarText(lc.real, lc.from)}</div>`];
-  if (lc.sim) {
-    rows.push(`<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">Sim</b> ${landingPolarText(lc.sim, lc.from)}</div>`,
-      `<div class="tt-row">&Delta; ${landingSplitText(lc, true)}; ${Math.round(lc.pos).toLocaleString()} ft apart</div>`);
-  }
+  // Sim first, then the flight (the order of use), then how the flight
+  // differed from the prediction.
+  const rows = [`<div class="tt-row"><b>Landing</b>${lc.from === 'apogee' ? ' (sim is descent only)' : ''}</div>`];
+  if (lc.sim) rows.push(`<div class="tt-row"><b style="color:${PREDICTED_LANDING_COLOR}">Sim</b> ${landingPolarText(lc.sim, lc.from)}</div>`);
+  rows.push(`<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">Flight</b> ${landingPolarText(lc.real, lc.from)}</div>`);
+  if (lc.sim) rows.push(`<div class="tt-row">Flight went ${landingSplitText(lc, true)}; ${Math.round(lc.pos).toLocaleString()} ft apart</div>`);
   return rows.join('');
 }
 

@@ -139,9 +139,10 @@
           ["Landing", "A real GPS position: the tracker's own fix, or a hand-recorded pin at recovery."],
           ["Predicted landing (star)", "The flight's own apogee plus its own measured descent rates and the HRRR analysis wind for its launch time, simulated to the ground. It starts at apogee, not the rail, so on GPS-tracked flights it's an independent check against the real landing."],
           ["% of descent drift", "The landing delta as a share of how far the wind carried the rocket from apogee to landing. Not pad to landing: boost drift (rail angle, weathercocking) dominates that, and the sim never touches it, since apogee's position is measured."],
-          ["Landing delta", "Split into distance from the pad (farther/closer) and bearing (cw/ccw), since two landings the same distance from the pad can differ only in direction."]
+          ["Landing delta", "Told as the flight against the prediction: farther or shorter than the sim said (and that as a % of the predicted distance), and how many degrees cw or ccw of the sim's bearing it landed. Both are measured from where the sim starts: apogee, unless the ascent was simulated. Points apart follows: alone it reads as a big miss when the difference is mostly direction."],
+          ["Ascent drift", "A sim run before a flight starts at an apogee over the rail. The real apogee's offset from the rail moves the landing by the same amount; the box gives it, and what the same sim started over the rail would have missed by."]
         ]},
-        "Hovering or clicking a flight snaps the pad crosshair to its launch rail, so model zones line up with where it actually flew. Moving the pad yourself closes the comparison."
+        "Picking a flight from the Real flights list snaps the pad crosshair to its launch rail, so model zones line up with where it actually flew. Moving the pad yourself closes the comparison."
       ]
     },
     {
@@ -162,13 +163,13 @@
       "title": "Flight analysis: bands",
       "summary": "Real GPS drift vs the sim, band by band. Each band's Δ is error that started in that band.",
       "body": [
-        "The descent is cut into 250 ft bands. In each band the sim restarts from the real GPS position and velocity at every fix and runs for the real time to the next fix, against the HRRR analysis wind blended to the launch time.",
+        "The descent is cut into 250 ft bands. In each band the sim restarts from the flight's GPS position and velocity at every fix and runs for the real time to the next fix, against the HRRR analysis wind blended to the launch time.",
         "So a band's Δ is error that entered there, not error carried down from above. That's why the band Δs don't add up to the landing Δ, which also carries forward position and velocity errors, plus the stretch from apogee to the first good GPS fix.",
         {"terms": [
-          ["Δ ft", "Size of real minus sim displacement across the band. Combines speed and direction error; its colour is that distance per band time, in mph."],
-          ["Speed Δ", "Real minus sim drift speed, mph (+ = real faster)."],
-          ["Direction Δ", "How far the real drift is turned from the sim, degrees; cw = real clockwise of sim (veered). \"light\" = real or sim under 6 kt (6.9 mph), where direction is variable, as in METAR."],
-          ["Accum. Δ", "Running total of band Δs from the top, in ft and as a share of the distance travelled so far (sum of each band's real drift length)."],
+          ["Δ ft", "Size of the flight minus sim displacement across the band. Combines speed and direction error; its colour is that distance per band time, in mph."],
+          ["Speed Δ", "Flight minus sim drift speed, mph (+ = the flight drifted faster)."],
+          ["Direction Δ", "How far the flight's drift is turned from the sim's, degrees; cw = flight clockwise of the sim (veered). \"light\" = flight or sim under 6 kt (6.9 mph), where direction is variable, as in METAR."],
+          ["Accum. Δ", "Running total of band Δs from the top, in ft and as a share of the distance travelled so far (sum of each band's flight drift length)."],
           ["GPS gap", "A gap over 2.5 s: the band spans it and is drawn dashed."]
         ]},
         "Speed and direction are kept apart on purpose: winds of the same speed at 0° and 45° differ in direction, not speed, and a vector difference would report a speed error that isn't there.",
