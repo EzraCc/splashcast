@@ -165,7 +165,9 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
   Bands inside a GPS gap still get an arrow, dashed/faded, with the gap-average rate.
 - 2026-12-04 (user): when GPS has no clean signal around apogee (common: lost lock under boost),
   baro apogee is valid and used, and there's no apogee velocity (the re-sim starts from rest).
-- 2026-12-03 (user): GPS tracks and fix-by-fix deltas stay **local only**, never published.
+- ~~2026-12-03 (user): GPS tracks and fix-by-fix deltas stay **local only**, never published.~~ — superseded
+  2026-12-04 (user): flights are converted to standard KML, trimmed rail → landing with site GPS
+  stripped, and published (senders approved). Raw logs stay local. See [flight-kml-standard.md](flight-kml-standard.md).
 - 2026-12-03 (user): measure and explain deltas on real flights **before** building any
   probabilistic zone. There isn't enough clean real-flight data yet to calibrate predictions.
 - 2026-12-03 (user): a band is the span between consecutive tracker fixes. The model is flexible
