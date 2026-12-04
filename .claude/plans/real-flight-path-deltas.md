@@ -1,0 +1,153 @@
+Status: in-progress
+Priority: high
+Type: new-feature
+Last updated: 2026-12-03
+
+# Real-flight path deltas: where along the descent does the model go wrong?
+
+## Context
+Requested 2026-12-03. Before building any probability machinery
+([probabilistic-landing-zones.md](probabilistic-landing-zones.md), deferred), compare real GPS
+tracks to the modelled descent and show **where** the deltas build up. Then reason about why:
+shear placement, level spacing, descent-rate mismatch, apogee velocity, or plain forecast error.
+
+What exists today (checked 2026-12-03):
+- `analyze_real_flight.py` scores only the **landing point** (plus apogee, rates and boost angle)
+  against the re-simulated and published predictions. Summary JSON goes to
+  `site/data/<site>/real_flights/`.
+- 7 published real-flight summaries across 5 sites (apache_pass, hearne, hutto ×2, pawhuska,
+  tripoli_houston_south ×2). Raw logs for those dates are local-only in `pipeline/data/actuals/`
+  (gitignored).
+- The 3D History view draws a real flight's descent as a *simulated* dashed path, with only the
+  real points (apogee, landing) solid. The GPS track itself is never compared along the way.
+
+The landing delta is the sum of errors along the whole descent. The goal is to split it by
+altitude band, so a miss can be attributed rather than just measured.
+
+### User's approach (2026-12-03)
+1. Forecast winds are means; real wind varies around them, with a spread that may or may not be published.
+2. Each band should carry a ±1σ envelope (about 68%) around the mean, for speed and direction, not
+   just one value.
+3. A real flight gives lat/lon/alt through the descent.
+4. Calculate real main and drogue rates automatically (drogue from a 2-3k ft window and down, main
+   similarly, density-scaled to ground equivalent as today) and drive the sim with them. The sim's
+   vertical timeline has to match the real one.
+5. The sim steps every 50 ft. For each step, compare the sim's lat/lon change to the real lat/lon change
+   **for that step alone** (isolated, not accumulated). Map the isolated delta along the whole descent path
+   and list it in a table. Later, colour each band by how far outside its ±σ envelope the real
+   motion was. That isolates altitudes where shear layers etc. were.
+
+### Data reality check (2026-12-03, local logs)
+- The AIM XTRA logs (houston_south J270/J435) have GPS fixes at **1 Hz**, even though rows are 20 Hz. At
+  1 Hz a drogue at 80-100 fps covers 80-100 ft between fixes, so a 50 ft drogue band often holds
+  **no fix at all**. Under a 20 fps main, a 50 ft band is about 2.5 fixes.
+- GPS horizontal noise (about ±10 ft per fix) is comparable to a 50 ft band's own drift: 20 mph
+  under a 20 fps main is about 73 ft per band. So isolated 50 ft deltas will be noisy. The cumulative
+  path is clean.
+- The BlueRaven LR logs (apache_pass, hutto) carry a **constant** lat/lon through descent, so there's no GPS
+  in them. Those flights depend on a separate tracker file (events/Fluctus/KML) for a track.
+
+### GPS triage (2026-12-03, local raw logs)
+Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGHT_LOG.md`.
+| Flight | GPS through descent | Use for deltas? |
+|---|---|---|
+| pawhuska 09-27 AI (NMEA .TXT) | 1 Hz, 735 fixes, 10.5k ft GPS apogee, ~7.7k ft drift, 17-22 sats, HDOP ~0.5, fix-to-fix velocity jitter ~2 ft/s median (no spin signature) | **Yes, best case**. The published summary says "no GPS" and used hand-reported rates, so it predates or ignores this log. Needs an NMEA loader. GPS: 63-75 fps for ~15 s, main open ~1,100-1,200 ft below apogee (confirmed by the user), then a steady ~15 fps. GPS apogee 10.5k vs reported 11.2k. |
+| hearne 07-11 (Deluxe) | ~1 Hz, 166 3D fixes, 10.4k ft, 3.4k ft drift, one 3 s gap | **Yes** |
+| houston_south 07-25 J270/J435 (AIM XTRA) | 1 Hz, 70-74 fixes, ~2.5k ft, ~830 ft drift | Yes, but low and calm: deltas ≈ GPS noise |
+| hutto 08-01 (Fluctus .fbb, zp) | 44 fixes, 0.28/s; gaps 36 s (8.6k→6.5k, the dashed apogee segment), 9 s, and two late gaps of 24 s (2.3k→0.8k) and 21 s (0.8k→0.3k) | Yes, as the long-interval case: the gaps become long spans with large accumulated deltas, drawn dashed |
+| hutto 08-01 second Fluctus file (.csv) | Same flight as the .fbb above: identical clock, rows and baro | **Duplicate**: use the .fbb |
+| apache_pass 07-04, hutto 08-01 H128W (BlueRaven LR) | No GPS (constant lat/lon); positions inferred | No |
+
+## Tasks
+- [ ] Per-band comparison in `analyze_real_flight.py`: resample the GPS descent to the
+      sim's altitude grid (or each model's real levels), and record the real horizontal position
+      and velocity per band against the modelled path, for the HRRR-analysis "actual" and each
+      forecast model, all driven by the same real apogee, real rates and real launch time.
+- [x] ~~**Span-agnostic drift core** (2026-12-03): standalone `splash_zones.drift_segment()`~~:
+      superseded the same day (user): folded into `simulate()` itself, so all descents share one
+      function.
+- [x] **One descent function, any span** (2026-12-03): `simulate()` and app.js
+      `simulateDrift()`/`simulateDriftPath()` accept phases `(rate, top, bottom[, duration_s])`,
+      start at any altitude with `start_vel_ftps`, default 50 ft step, and optionally return exit
+      velocity. Real-flight comparison passes one phase per fix interval with its measured
+      duration. `ft_to_dlatlon()` gives lat/lon.
+- [ ] **Vertical timeline from the real flight.** For isolated bands, drive each band with the
+      *measured* time spent in it, interpolated from GPS/baro altitude vs time. Rate mismatch then
+      can't masquerade as wind error. The full-descent re-sim still uses the auto-calculated,
+      density-scaled rates (`implied_ground_rate()`); report rate error per band separately.
+- [ ] **Re-anchored deltas.** Restart the sim from the real GPS position/velocity at the top of each
+      band, and measure only that band's error. This separates error that *enters* in a band from
+      error inherited from above. That's what points at a specific shear layer or altitude.
+- [ ] **Implied wind per band.** Where the vehicle is wind-locked (St ≪ 1, i.e. under main and
+      most of the drogue at normal altitudes), track velocity ≈ wind. Back out the real wind
+      per band and compare it with each model's wind at that altitude: speed error, direction error,
+      and whether a direction change in the real track falls *inside* a model's level gap.
+- [ ] Feed the real apogee horizontal velocity (from GPS) into the re-simulation via
+      `apogee_vel_ftps` (follow-up from descent-physics-upgrade, which currently passes zero for
+      real flights).
+- [ ] Descent-rate check per band: measured vs. the rate the sim used (`check_density_scaling()`
+      already does part of this). Rate error also shows up as position error, so separate it out.
+- [ ] Data-quality flags per flight and per band: GPS fix gaps, satellite count, sample rate,
+      barometric vs GPS altitude disagreement. Exclude or down-weight bad bands instead of
+      letting one dropout look like a shear layer. Use GPS positions, never a board's INS-derived
+      velocity, unless it's verified against the board's sensor limits (see the retired BlueRaven
+      unit in memory).
+- [ ] **Per-band wind σ (phase 2).** Deterministic models publish no spread. Two sources:
+      (a) **empirical**, from our own History: forecast vs HRRR f00 wind error per model × altitude
+      band × lead time, already captured every 6h for every site. It's calibrated to our sites and
+      needs no new feed. (b) Ensemble members (GEFS, ECMWF ENS, ICON-EPS, GEM ens) via Open-Meteo's
+      ensemble API, if pressure-level winds are on the free tier (unverified). Start with (a).
+- [ ] Compute σ in **u/v components**, not speed/direction. Direction σ blows up as wind speed goes to zero,
+      and the sim already interpolates in u/v. Convert to speed/direction only for display.
+- [ ] **Score each isolated band**: predicted band drift σ ≈ σ_wind × Δt_band. z = |isolated
+      delta| / σ_band. Colour bands by z (inside 1σ / 1-2σ / >2σ). In 2D, the 1σ region is an
+      ellipse. A 1σ ellipse holds about 39% of outcomes, not 68%; 68% needs about 1.5σ. Label the colour
+      classes by what they really contain.
+- [ ] **Local-only visual** (user, 2026-12-03): GPS track + fix-by-fix deltas go to a gitignored
+      local file. The 3D History view draws them only when that file is present.
+- [x] NMEA loader (2026-12-03): `load_nmea()` + CLI `nmea`, boost-blackout handling, fallback
+      main-deploy detector. Pawhuska runs end to end (output to scratch only).
+- [ ] Publish Pawhuska's re-run summary (replaces the stale "no GPS" one). Needs user OK; goes to
+      site/data, so after merge to main, not on this branch.
+- [ ] Optional: baro apogee/events from the Eggtimer xlsx (Proton/Quasar), since GPS misses apogee
+      under boost on this flight.
+- [ ] Wind hours: analyze() blends fixed 11:00/13:00 profiles, clamped, so a 10:41 launch uses 11:00. Pick
+      the bracketing hours from the launch time instead (affects every flight's re-sim).
+- [ ] Summary output: a per-band delta table in the summary JSON. Publish derived per-band
+      deltas only. The raw track stays private, as today.
+- [ ] Visualise: in 3D History, draw the real GPS descent (solid) against the modelled path
+      (dashed), with the per-band delta shown where they diverge. In 2D, a small "delta by altitude"
+      chart in the real-flight popup or list.
+- [ ] Re-run all 7 existing flights through it and write up the findings: which bands carry
+      the error, whether it lines up with model level gaps or temperature inversions, and how much is
+      rate mismatch. That write-up decides what to work on next.
+- [ ] Keep it source-format-agnostic: the per-band core works on the existing `FlightSample`
+      list, so every current loader (AIM XTRA, BlueRaven, Fluctus, Deluxe) benefits.
+
+## Decisions
+- 2026-12-03 (user): GPS tracks and fix-by-fix deltas stay **local only**, never published.
+- 2026-12-03 (user): measure and explain deltas on real flights **before** building any
+  probabilistic zone. There isn't enough clean real-flight data yet to calibrate predictions.
+- 2026-12-03 (user): a band is the span between consecutive tracker fixes. The model is flexible
+  (start alt, end alt, rate or duration in; expected delta out), not tied to the 50 ft sim grid.
+- ~~A separate `drift_segment()` function~~: superseded 2026-12-03 (user): there should be no separate
+  function. The main descent function (`simulate()`, mirrored in JS) does it, with a 50 ft default.
+- 2026-12-03 (user): isolated per-band deltas (sim vs real displacement for each band alone),
+  not only accumulated deltas. Shown as a map along the path and as a table, later coloured by σ.
+- 2026-12-03: per-band σ is used to **score real-flight deltas**. It does not un-defer
+  probabilistic zones. The empirical σ table is a building block that plan can reuse later.
+- Each model is compared on its own. Profiles are never blended to find shear (that would muddy
+  attribution). The HRRR f00 analysis is compared as a separate "actual" member.
+
+## Detours
+- (none yet)
+
+## Open questions
+- ~~Band size: fixed grid or model levels?~~ Answered 2026-12-03 (user): isolated deltas are
+  computed per tracker fix interval, whatever its altitude span and rate, via `simulate()` (one phase per fix interval). The
+  50 ft step is only the forecast sim's internal resolution. Still open: whether to also show an
+  aggregated view (250-500 ft or model level gaps) to see past per-fix GPS noise.
+- ~~Which of the 7 flights have clean enough GPS?~~ Triaged and resolved 2026-12-03 (table above). The
+  extra hutto CSV is a duplicate export. Pawhuska's main opened just below apogee.
+- Should the BALLS-specific backtest ([high-altitude-backtest.md](high-altitude-backtest.md))
+  reuse this per-band core? It should. That plan's implied-wind task becomes a special case of this one.
