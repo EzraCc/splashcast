@@ -48,6 +48,13 @@ def _write(f):
 def test_file_name():
     assert fk.file_name(T0, "98mm Alien Interceptor") == "1041_98mm-alien-interceptor.kml"
     assert fk.file_name(T0, "Drag race #2!", with_seconds=True) == "104140_drag-race-2.kml"
+    assert fk.file_name(T0, "98mm Alien Interceptor", motor="M1297W") == "1041_98mm-alien-interceptor_m1297w.kml"
+    assert fk.file_name(T0, None, motor="K1103X") == "1041_k1103x.kml"
+    try:
+        fk.file_name(T0, None)
+        raise AssertionError("no rocket and no motor must fail")
+    except ValueError:
+        pass
 
 
 def test_round_trip():
@@ -163,7 +170,7 @@ def test_local_flights_kml_rebuilds_the_raw_summary():
             sm, base = arf.load_deluxe_tracker_csv(p, "12:10", ("12:11:00", "12:12:16"))
             ex = {}
             s = arf.analyze("hearne", day, sm, base, extras=ex)
-            return "hearne", day, s, fkc.kml_from_gps_full("hearne", day, sm, base, s, "Test", ex, "Deluxe tracker (GPS)", "tracker AGL")
+            return "hearne", day, s, fkc.kml_from_gps_full("hearne", day, sm, base, s, ("Test", None), ex, "Deluxe tracker (GPS)", "tracker AGL")
         cases.append(hearne)
     for mot in ("J270", "J435"):
         p = _local(f"{mot}_AIM_XTRA*.csv")
@@ -173,7 +180,7 @@ def test_local_flights_kml_rebuilds_the_raw_summary():
                 sm, base = arf.load_aim_xtra_csv(p)
                 ex = {}
                 s = arf.analyze("tripoli_houston_south", day, sm, base, extras=ex)
-                return "tripoli_houston_south", day, s, fkc.kml_from_gps_full("tripoli_houston_south", day, sm, base, s, "Test", ex, "AIM XTRA", "AIM XTRA AGL")
+                return "tripoli_houston_south", day, s, fkc.kml_from_gps_full("tripoli_houston_south", day, sm, base, s, ("Test", None), ex, "AIM XTRA", "AIM XTRA AGL")
             cases.append(aim)
     p = _local("*.fbb")
     if p:
@@ -181,7 +188,7 @@ def test_local_flights_kml_rebuilds_the_raw_summary():
             day, fx, ex = date(2026, 8, 1), {}, {}
             sm, base, rla, rlo, lla, llo, *anc = arf.load_fluctus_fbb(p, "11:26:00", day, extras=fx)
             s = arf.analyze_partial_gps("hutto", day, sm, rla, rlo, lla, llo, *anc, landing_note=fkc.FLUCTUS_LANDING_NOTE, extras=ex)
-            return "hutto", day, s, fkc.kml_from_fluctus("hutto", day, sm, base, (rla, rlo), (lla, llo), tuple(anc), s, "Test", ex, fx)
+            return "hutto", day, s, fkc.kml_from_fluctus("hutto", day, sm, base, (rla, rlo), (lla, llo), tuple(anc), s, ("Test", None), ex, fx)
         cases.append(fluctus)
     p = _local("*_LR_07-04-2026*.csv")
     if p:
@@ -190,7 +197,7 @@ def test_local_flights_kml_rebuilds_the_raw_summary():
             rail, land = (30.677451, -97.142654), (30.682651, -97.146858)
             sm = arf.load_blueraven_lr_csv(p)
             s = arf.analyze_no_gps("apache_pass", day, sm, *rail, *land, extras=ex)
-            return "apache_pass", day, s, fkc.kml_from_no_gps("apache_pass", day, sm, rail, land, s, "Test", ex, "BlueRaven (baro)")
+            return "apache_pass", day, s, fkc.kml_from_no_gps("apache_pass", day, sm, rail, land, s, ("Test", None), ex, "BlueRaven (baro)")
         cases.append(no_gps)
     if not cases:
         print("  (skipped: no raw logs present)")
@@ -219,7 +226,7 @@ def test_pawhuska_kml_matches_raw_logs():
     t_end, h_end, x_end, y_end = extras["sim_path"][-1]
     pl = raw["predicted_landing_offset_from_pad_ft"]
     assert h_end == 0.0 and abs(x_end - pl["x"]) < 0.06 and abs(y_end - pl["y"]) < 0.06, (x_end, y_end, pl)
-    k = arf.kml_from_gps_baro("pawhuska", day, gps, info, binfo, "proton", None, raw, "Test rocket", extras)
+    k = arf.kml_from_gps_baro("pawhuska", day, gps, info, binfo, "proton", None, raw, ("Test rocket", "M1297W"), extras)
     path = arf.write_flight_kml_file(k, os.path.join(tempfile.mkdtemp(), "t.kml"))
     g2, i2, b2, bi2 = arf.gps_baro_from_kml(fk.read_flight_kml(path))
     assert g2[0].t == lift.t - timedelta(seconds=arf.KML_RAIL_S) and g2[-1].t == gps[-1].t

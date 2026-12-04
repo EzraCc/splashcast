@@ -35,18 +35,28 @@ def _arf():
     return arf
 
 
-def rocket_name(args) -> str:
-    """--name, or asked for: rocket names are user-defined (drag races fly the
-    same kit side by side)."""
-    name = getattr(args, "name", None)
-    if not name:
-        try:
-            name = input("Rocket name for the KML file name (e.g. 98mm Alien Interceptor): ").strip()
-        except EOFError:
-            name = ""
-    if not name:
-        raise SystemExit("--to-kml needs a rocket name (--name)")
-    return name
+def rocket_name(args) -> tuple[str | None, str | None]:
+    """(rocket, motor) from --name / --motor, asked for when missing; either may
+    be left blank, not both. User-defined per flight: drag races fly the same
+    kit side by side, and the motor tells them apart as often as the name."""
+    def ask(flag, prompt):
+        v = getattr(args, flag, None)
+        if v is None:
+            try:
+                v = input(prompt).strip()
+            except EOFError:
+                v = ""
+        return v or None
+    rocket = ask("name", "Rocket name (e.g. 98mm Alien Interceptor; Enter to skip): ")
+    motor = ask("motor", "Motor (e.g. K1103X; Enter to skip): ")
+    if not (rocket or motor):
+        raise SystemExit("--to-kml needs a rocket name (--name) or a motor (--motor)")
+    return rocket, motor
+
+
+def _title(name, t):
+    rocket, motor = name
+    return " \u00b7 ".join([n for n in (rocket, motor) if n] + [t.strftime("%H:%M")])
 
 
 # --- shared text --------------------------------------------------------------
@@ -118,7 +128,7 @@ def _meta(site_id, target_date, name, launch_t, landing_t, method, recorders, ex
     site = config.SITES[site_id]
     m = {"format": fkml.FORMAT, "site_id": site_id, "date": target_date.isoformat(),
          "launch_local": launch_t.strftime("%H:%M:%S"), "landing_local": landing_t.strftime("%H:%M:%S"),
-         "timezone": config.SITE_TZ, "rocket_name": name, "site_elev_ft": round(site["elev_m"] * fkml.FT_PER_M, 1),
+         "timezone": config.SITE_TZ, "rocket_name": name[0], "motor": name[1], "site_elev_ft": round(site["elev_m"] * fkml.FT_PER_M, 1),
          "recorders": recorders, "summary_method": method,
          "trimmed": f"rail ({KML_RAIL_S:.0f} s) to landing", "converter": "analyze_real_flight.py --to-kml"}
     m.update(extra)
@@ -194,7 +204,7 @@ def kml_from_gps_full(site_id, target_date, samples, baseline, summary, name, ex
                          f"last fix projected to the ground; {_polar_txt(rail, land['offset_from_pad_ft'])} from rail"))
     lines, _ = _text(summary, f"GPS, {agl_source}", "GPS", extras, f"{agl_source} + site elevation")
     meta = _meta(site_id, target_date, name, launch_t, land_t, "gps_full", [recorder],
-                 {"title": f"{name} · {launch_t.strftime('%H:%M')}", "description": "\n".join(lines),
+                 {"title": _title(name, launch_t), "description": "\n".join(lines),
                   "agl_source": agl_source, "agl_baseline_ft": round(baseline, 3)})
     return fkml.FlightKML(meta=meta, fixes=fixes, events=ev, sim_paths=_sim_paths(site, summary, extras))
 
@@ -240,7 +250,7 @@ def kml_from_fluctus(site_id, target_date, samples, baseline, rail, landing, anc
                          f"Fluctus Touchdown tag, nearest fix; {_polar_txt(rail_off, summary['landing']['offset_from_pad_ft'])} from rail"))
     lines, _ = _text(summary, "baro, position estimated", "GPS", extras, "baro AGL + site elevation")
     meta = _meta(site_id, target_date, name, launch_t, land_t, "fluctus_partial", ["Fluctus (baro + GPS)"],
-                 {"title": f"{name} · {launch_t.strftime('%H:%M')}", "description": "\n".join(lines),
+                 {"title": _title(name, launch_t), "description": "\n".join(lines),
                   "gps_fixes_dropped": f"{dropped} between liftoff and the sim anchor (no 3D lock)",
                   "agl_baseline_ft": round(baseline, 3), "fluctus_launch_local": launch_t.strftime("%H:%M:%S.%f"),
                   "rail": list(rail), "landing": list(landing),
@@ -285,7 +295,7 @@ def kml_from_no_gps(site_id, target_date, samples, rail, landing, summary, name,
                              "baro rate change; no position (shown at apogee)"))
     lines, _ = _text(summary, "baro, position estimated", "hand pin", extras, "no GPS track; sim only")
     meta = _meta(site_id, target_date, name, launch_t, land_t, "no_gps", [recorder],
-                 {"title": f"{name} · {launch_t.strftime('%H:%M')}", "description": "\n".join(lines),
+                 {"title": _title(name, launch_t), "description": "\n".join(lines),
                   "rail": list(rail), "landing": list(landing), "series_t0_local": t0.strftime("%H:%M:%S.%f")})
     return fkml.FlightKML(meta=meta, fixes=[], events=ev, baro_series=_baro_series(samples, t0), sim_paths=_sim_paths(site, summary, extras))
 
@@ -338,7 +348,7 @@ def kml_from_gps_baro(site_id, target_date, gps, info, binfo, board, cross, summ
     apo_src = f"{board.capitalize()} baro" + (f"; {cross['board'].capitalize()} {cross['apogee_ft']:,.0f}" if cross else "") + ", position estimated"
     lines, _ = _text(summary, apo_src, "GPS", extras, "baro AGL + site elevation; GPS where no baro")
     meta = _meta(site_id, target_date, name, lift.t, landing.t, "gps_baro_partial", ["GPS (NMEA 0183)", f"Eggtimer {board.capitalize()}"],
-                 {"title": f"{name} · {lift.t.strftime('%H:%M')}", "description": "\n".join(lines),
+                 {"title": _title(name, lift.t), "description": "\n".join(lines),
                   "pad_gps_alt_msl_ft": pad_msl, "baro_board": board, "baro_cross_check": cross, "gps_info": info})
     return fkml.FlightKML(meta=meta, fixes=fixes, events=ev, baro_series=binfo["series"], sim_paths=_sim_paths(site, summary, extras))
 
@@ -386,9 +396,9 @@ def write_file(fk, explicit_path=None) -> str:
     else:
         d = config.SITE_DIR / "data" / m["site_id"] / "real_flights" / "tracks" / m["date"]
         d.mkdir(parents=True, exist_ok=True)
-        path = d / fkml.file_name(launch, m["rocket_name"])
+        path = d / fkml.file_name(launch, m["rocket_name"], motor=m.get("motor"))
         if path.exists() and fkml.read_flight_kml(str(path)).meta.get("launch_local") != m["launch_local"]:
-            path = d / fkml.file_name(launch, m["rocket_name"], with_seconds=True)
+            path = d / fkml.file_name(launch, m["rocket_name"], with_seconds=True, motor=m.get("motor"))
     fkml.write_flight_kml(str(path), fk)
     # landing_local is whole seconds; the last fix may sit up to 1 s past it
     problems = fkml.check_privacy(str(path), launch, landing + timedelta(seconds=1), rail_s=KML_RAIL_S + 1)
