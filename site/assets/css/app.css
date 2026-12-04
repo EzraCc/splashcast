@@ -1615,6 +1615,17 @@
     max-width: 260px;
   }
   .real-flight-box .rf-title { font-weight: 700; color: var(--real-flight-color, #e91e8c); margin-bottom: 2px; }
+  /* #real-flight-box only (the temp/cloud/ascent boxes share the class but
+     still position against the viewport): absolute, so a pinned box scrolls
+     with the page instead of floating over other panels. Capped to the
+     window height with its own scroll for the tall GPS-flight notes. */
+  #real-flight-box { position: absolute; max-height: calc(100vh - 16px); overflow-y: auto; }
+  .real-flight-box .rf-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .rf-close {
+    flex: none; border: none; background: none; cursor: pointer; padding: 0 2px;
+    font-size: 1.3em; line-height: 1; color: var(--text-secondary); margin: -2px -4px 0 0;
+  }
+  .rf-close:hover { color: var(--text-primary); }
   .real-flight-box .rf-note { margin-top: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid var(--border, #dedcd6); font-size: 0.85em; color: var(--text-muted); line-height: 1.4; }
   /* Same amber --hot-* tokens .rate-warning already uses -- this app's one
      established warning color, not a new one invented for this feature.

@@ -4492,7 +4492,7 @@ function realFlightBoxHTML() {
         : `<div class="rf-note">No usable GPS fix at apogee on this flight -- apogee position (and the launch-angle direction) is calculated from wind models for this time of day, not measured. The predicted-landing star is that same estimate re-simulated, so it matches the real landing by construction -- a self-consistency check, not an independent prediction.</div>`)
     : '';
   return `
-    <div class="rf-title">Real flight</div>
+    <div class="rf-title">Real flight${pinnedRealFlightIndex !== null ? '<button type="button" class="rf-close" aria-label="Close" title="Close">&times;</button>' : ''}</div>
     launch ${rf.launch.time_local.split('.')[0]}<br>
     apogee ${rf.apogee.altitude_agl_ft.toLocaleString()} ft (${apogeeFt.toFixed(0)} ft from pad, ${apogeeAngleDeg.toFixed(1)}&deg; off vertical)<br>
     drogue rate ~${rf.descent_rates_ground_equivalent_fps.drogue.mean.toFixed(0)} fps<br>
@@ -4540,9 +4540,18 @@ function positionBoxAvoiding(evt, avoidScreenPoints) {
 function showRealFlightBox(evt, avoidScreenPoints) {
   realFlightBox.innerHTML = realFlightBoxHTML();
   const [x, y] = positionBoxAvoiding(evt, avoidScreenPoints || []);
-  realFlightBox.style.left = x + 'px';
-  realFlightBox.style.top = y + 'px';
+  // Absolute in page coordinates, not fixed to the window (2026-12-04): a
+  // pinned box used to stay put on screen while the page scrolled under
+  // it, hovering over unrelated panels. Placed at the clicked spot, so it
+  // scrolls away with the map/legend it describes. Viewport coordinates
+  // from positionBoxAvoiding() are converted against the box's containing
+  // block, then nudged up if the box would run off the bottom of the window.
   realFlightBox.style.display = 'block';
+  const host = (realFlightBox.offsetParent || document.body).getBoundingClientRect();
+  const h = realFlightBox.offsetHeight;
+  const vy = Math.max(8, Math.min(y, window.innerHeight - h - 8));
+  realFlightBox.style.left = (x - host.left) + 'px';
+  realFlightBox.style.top = (vy - host.top) + 'px';
   // "Flight analysis" button, only when this flight has a local analysis
   // file (flight-analysis.js) -- added asynchronously once a HEAD request
   // confirms it, so the box never waits on it.
@@ -5918,7 +5927,10 @@ function drawRealFlightMarker() {
   // Keeps the info box current if it's left open (pinned, or still hovered)
   // while the pad marker gets dragged by hand -- otherwise it'd only ever
   // reflect whatever it read at the moment the box was last (re)opened.
-  if (realFlightBox.style.display === 'block') realFlightBox.innerHTML = realFlightBoxHTML();
+  if (realFlightBox.style.display === 'block') {
+    realFlightBox.innerHTML = realFlightBoxHTML();
+    if (typeof faDecorateRealFlightBox === 'function') faDecorateRealFlightBox(); // rebuilt HTML drops the button
+  }
 }
 
 function renderHistory() {

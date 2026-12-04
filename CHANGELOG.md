@@ -4,6 +4,11 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Real-flight box: scrolls with the page and has a close (×) button**
+- It was `position: fixed`, so a pinned box stayed put while the page scrolled under it, covering other panels. Now absolute at the clicked spot, nudged up to fit the window, capped at window height with its own scroll (the partial-GPS note made it 600 px tall). Only `#real-flight-box` changed; the temp, cloud and ascent boxes share the class and still position against the viewport.
+- × in the title row when pinned; it closes and unpins through the existing click-away path. The Flight analysis button is re-added when the box re-renders.
+- Checked in headless Chromium: box moved 400 px with a 400 px scroll; × left it hidden with no pinned flight; no console errors.
+
 **Flight analysis (local only, branch `flight-analysis`): fix-by-fix descent misses per 250 ft band, opened from a real flight's box**
 - `pipeline/flight_analysis.py`, run with `analyze_real_flight.py {nmea,deluxe,aim_xtra} ... --analysis`. For every pair of consecutive GPS fixes it restarts `simulate()` from the real position and velocity and runs it for the measured time to the next fix. Misses are real minus sim, so a band shows error that entered there, not error carried down from above. The spans are split into 250 ft bands in proportion to altitude. A fix interval over 2.5 s flags its bands as a GPS gap (miss averaged across it).
 - Compared against the HRRR analysis ("actual") only, blended between the bracketing hours of the descent start (user: real flights are analysed after the fact; forecasts aren't compared here, for now).
