@@ -266,8 +266,8 @@ def write_flight_kml(path: str, flight: FlightKML) -> str:
 
 def event_title(e: Event) -> str:
     label = {"gps_lost": "GPS lost", "gps_regained": "GPS regained"}.get(e.type, e.type.capitalize())
-    alt = f" {e.alt_agl_ft:,.0f} ft" if e.type not in ("launch", "landing") else ""
-    est = " (estimated position)" if e.source == "estimated" else ""
+    alt = f" {e.alt_agl_ft:,.0f} ft" if e.type not in ("launch", "landing") and e.alt_agl_ft >= 1 else ""
+    est = " (est.)" if e.source == "estimated" else ""
     return f"{label}{alt}{est}"
 
 

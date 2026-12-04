@@ -4,6 +4,11 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Standard flight KML: text cut to data lines; landing, sim landing and split delta included (follow-up)**
+- User request: the KML text was too verbose. Readers got the file from splashcast and know the mapping. Descriptions are now short data lines (Pawhuska): launch/landing times; apogee 11,120 ft (Proton baro; Quasar 11,136), position estimated; drogue 52 fps, main 9,079 ft at 12 fps; landing (GPS) 6,240 ft 070° ENE from rail; sim landing 5,897 ft 088° E; Δ 1,909 ft apart: 344 ft farther, 18° ccw; and track altitude basis.
+- The sim's starting point is stated in one line, since the sim doesn't start at the rail: "Sim starts at the estimated apogee, back-solved from the first descent GPS fix (10:42:21, 10,204 ft). Ascent not simulated (GPS lost on boost)." The apogee event says the same ("position back-solved from the 10:42:21 fix"), and the GPS-regained event is marked "first descent fix (sim anchor)".
+- Event comments are a few words each (e.g. "41 s gap (boost, 3 sats)", "baro rate change; position from fix 0.3 s away"). "(estimated position)" in titles is now "(est.)", and a 0 ft altitude is left out of titles. The sim path's description lists its start, rates, wind and landing. Distances are from the rail, to match the real-flight box.
+
 **Standard flight KML: the flight's sim path as a second track (follow-up)**
 - The KML now carries "Sim (HRRR analysis)": the same descent sim the landing delta and the 3D dashed line use (estimated apogee, the flight's measured drogue/main rates and main altitude, HRRR analysis wind blended to apogee time). It's a gold `gx:Track` with times, at absolute altitude, so Google Earth shows it beside the GPS track and its time slider plays both together.
 - `descent_sim_path()` traces it: one point every 100 ft plus phase boundaries, each a full `sz.simulate()` from apogee to that altitude, with time from the density-scaled rates. The last point equals the predicted landing (test: within 0.06 ft of the summary's rounded figure). Pawhuska: 114 points, 10:42:04.9 → 10:54:41.9 (real landing 10:54:48).

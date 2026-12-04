@@ -949,7 +949,7 @@ def analyze_partial_gps(site_id: str, target_date: date, samples: list[FlightSam
         extras["sim_path"] = descent_sim_path(blended_profile, apogee.agl_ft, phases, site_elev_ft,
                                               config.SITES[site_id]["lat"], (est_x, est_y))
         extras["sim_apogee_t"] = apogee.t
-        extras["sim_wind"] = f"HRRR analysis {wind_hour_a:02d}:00/{wind_hour_b:02d}:00 blended to {apogee.t.strftime('%H:%M:%S')}"
+        extras["sim_wind"] = f"HRRR analysis {wind_hour_a:02d}:00/{wind_hour_b:02d}:00 at {apogee.t.strftime('%H:%M')}"
 
     # Denominator for the accuracy delta below: how far the wind actually
     # carried the rocket from (estimated) apogee to the real landing --
@@ -1666,6 +1666,7 @@ def summarize_gps_baro(site_id: str, target_date: date, gps: list[FlightSample],
 
 
 KML_RAIL_S = 10.0  # seconds of rail fixes kept before liftoff (launch position)
+COMPASS_16 = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
 
 
 def kml_rocket_name(args) -> str:
@@ -1706,36 +1707,69 @@ def kml_from_gps_baro(site_id, target_date, gps, info, binfo, board, cross, summ
         dlat, dlon = sz.ft_to_dlatlon(off["x"], off["y"], site["lat"])
         return site["lat"] + dlat, site["lon"] + dlon
 
-    ev = [fkml.Event(lift.t, "launch", lift.lat, lift.lon, 0.0, "gps", "Liftoff, from the GPS log; baro time 0 is aligned to it.")]
-    segs = fkml.segments(fixes)
+    # Terse data lines (user, 2026-12-04): whoever has the file got it from
+    # splashcast and knows the mapping. Distances are from the rail.
+    rail = summary["launch"]["offset_from_pad_ft"]
+
+    def from_rail(off):
+        x, y = off["x"] - rail["x"], off["y"] - rail["y"]
+        brg = (math.degrees(math.atan2(x, y)) + 360) % 360
+        return math.hypot(x, y), brg
+
+    def polar_txt(off):
+        d, brg = from_rail(off)
+        return f"{d:,.0f} ft {brg:03.0f}\u00b0 {COMPASS_16[round(brg / 22.5) % 16]}"
+
     ap_t = lift.t + timedelta(seconds=binfo["apogee_T_s"])
+    anchor = summary["source_data"]["anchor"]
+    ev = [fkml.Event(lift.t, "launch", lift.lat, lift.lon, 0.0, "gps", "GPS")]
+    segs = fkml.segments(fixes)
     for s_prev, s_next in zip(segs, segs[1:]):
         a_, b_ = s_prev[-1], s_next[0]
         gap = (b_.t - a_.t).total_seconds()
-        why = (f"under boost (down to {info.get('boost_min_sats')} satellites)" if a_.t < ap_t else "during descent")
-        ev.append(fkml.Event(a_.t, "gps_lost", a_.lat, a_.lon, agl(a_), "gps", f"Last fix before a {gap:.0f} s gap {why}."))
-        ev.append(fkml.Event(b_.t, "gps_regained", b_.lat, b_.lon, agl(b_), "gps", f"First fix after the {gap:.0f} s gap."))
+        why = f"boost, {info.get('boost_min_sats')} sats" if a_.t < ap_t else "descent"
+        ev.append(fkml.Event(a_.t, "gps_lost", a_.lat, a_.lon, agl(a_), "gps", f"{gap:.0f} s gap ({why})"))
+        ev.append(fkml.Event(b_.t, "gps_regained", b_.lat, b_.lon, agl(b_), "gps",
+                             "first descent fix (sim anchor)" if a_.t < ap_t else f"after {gap:.0f} s"))
     ap = summary["apogee"]
     ap_lat, ap_lon = latlon(ap["offset_from_pad_ft"])
     ev.append(fkml.Event(ap_t, "apogee", ap_lat, ap_lon, binfo["apogee_ft"], "estimated",
-                         f"Apogee {binfo['apogee_ft']:,.0f} ft AGL from the {board.capitalize()} barometer. No GPS fix at apogee: the position is "
-                         f"back-solved from the first good GPS fix and the HRRR wind (estimated)."
-                         + (f" {cross['board'].capitalize()} cross-check: {cross['apogee_ft']:,.0f} ft." if cross else "")))
+                         f"{board.capitalize()} baro"
+                         + (f"; {cross['board'].capitalize()} {cross['apogee_ft']:,.0f} ft" if cross else "")
+                         + f". Position back-solved from the {anchor['time_local']} fix; {polar_txt(ap['offset_from_pad_ft'])} from rail"))
     md = summary.get("main_deploy") or {}
     if md.get("time_local"):
         t_md = datetime.combine(target_date, datetime.strptime(md["time_local"], "%H:%M:%S.%f").time())
         near = min(kept, key=lambda x: abs((x.t - t_md).total_seconds()))
         ev.append(fkml.Event(t_md, "main", near.lat, near.lon, md["altitude_agl_ft"], "baro",
-                             f"Main open at {md['altitude_agl_ft']:,.0f} ft AGL, from the baro descent-rate change; "
-                             f"position from the nearest GPS fix ({abs((near.t - t_md).total_seconds()):.1f} s away)."))
-    ev.append(fkml.Event(landing.t, "landing", landing.lat, landing.lon, 0.0, "gps", "Last GPS fix once the tracker sat still on the ground."))
+                             f"baro rate change; position from fix {abs((near.t - t_md).total_seconds()):.1f} s away"))
+    land_off = summary["landing"]["offset_from_pad_ft"]
+    ev.append(fkml.Event(landing.t, "landing", landing.lat, landing.lon, 0.0, "gps", f"GPS; {polar_txt(land_off)} from rail"))
+
+    rates = summary["descent_rates_ground_equivalent_fps"]
+    pred = summary.get("predicted_landing_offset_from_pad_ft")
+    d_real, b_real = from_rail(land_off)
+    lines = [f"Launch {lift.t.strftime('%H:%M:%S')} \u00b7 landing {landing.t.strftime('%H:%M:%S')}",
+             f"Apogee {binfo['apogee_ft']:,.0f} ft ({board.capitalize()} baro"
+             + (f"; {cross['board'].capitalize()} {cross['apogee_ft']:,.0f}" if cross else "") + "), position estimated",
+             f"Drogue {rates['drogue']['mean']:.0f} fps \u00b7 main {md.get('altitude_agl_ft', 0):,.0f} ft, {rates['main']['mean']:.0f} fps",
+             f"Landing (GPS): {polar_txt(land_off)} from rail"]
+    sim_lines = []
+    if pred:
+        d_sim, b_sim = from_rail(pred)
+        dd = d_real - d_sim
+        dbrg = ((b_real - b_sim + 540) % 360) - 180
+        delta = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]["ft"]
+        sim_lines = [f"Sim landing: {polar_txt(pred)} from rail",
+                     f"\u0394 {delta:,.0f} ft apart: {abs(dd):,.0f} ft {'farther' if dd >= 0 else 'closer'}, {abs(dbrg):.0f}\u00b0 {'cw' if dbrg > 0 else 'ccw'}",
+                     f"Sim starts at the estimated apogee, back-solved from the first descent GPS fix "
+                     f"({anchor['time_local']}, {anchor['baro_agl_ft']:,.0f} ft). Ascent not simulated (GPS lost on boost)."]
+    lines += sim_lines
+    lines.append("Track altitude: baro AGL + site elevation; GPS where no baro")
 
     meta = {
-        "title": f"{rocket_name} · {lift.t.strftime('%H:%M')}",
-        "description": (f"Real flight at {site['name']}, {target_date.isoformat()}, launch {lift.t.strftime('%H:%M:%S')} local. "
-                        f"GPS track trimmed to launch rail -> landing. The GPS lost lock under boost, so apogee and altitudes come "
-                        f"from the barometer. Track altitude is site elevation + baro AGL where the baro covers it, GPS AGL otherwise. "
-                        f"Standard format {fkml.FORMAT}."),
+        "title": f"{rocket_name} \u00b7 {lift.t.strftime('%H:%M')}",
+        "description": "\n".join(lines),
         "format": fkml.FORMAT,
         "site_id": site_id,
         "date": target_date.isoformat(),
@@ -1745,14 +1779,14 @@ def kml_from_gps_baro(site_id, target_date, gps, info, binfo, board, cross, summ
         "rocket_name": rocket_name,
         "site_elev_ft": round(site["elev_m"] * fkml.FT_PER_M, 1),
         "pad_gps_alt_msl_ft": pad_msl,
-        "altitude_source": f"baro ({board}) where covered, else GPS AGL",
-        "recorders": ["GPS (NMEA 0183)", f"barometer (Eggtimer {board.capitalize()})"],
+        "altitude_source": f"baro ({board}), else GPS",
+        "recorders": ["GPS (NMEA 0183)", f"Eggtimer {board.capitalize()}"],
         "summary_method": "gps_baro_partial",
         "baro_board": board,
         "baro_cross_check": cross,
         "gps_info": info,
-        "trimmed": f"GPS fixes more than {KML_RAIL_S:.0f} s before liftoff and after landing removed; only track fixes and flight events carried over",
-        "converter": "analyze_real_flight.py --to-kml (flight_kml.py)",
+        "trimmed": f"rail ({KML_RAIL_S:.0f} s) to landing",
+        "converter": "analyze_real_flight.py --to-kml",
     }
     sims = []
     if extras and extras.get("sim_path"):
@@ -1760,9 +1794,9 @@ def kml_from_gps_baro(site_id, target_date, gps, info, binfo, board, cross, summ
         pts = [(t_ap + timedelta(seconds=ts), *latlon({"x": x, "y": y}), h) for ts, h, x, y in extras["sim_path"]]
         sims.append(fkml.SimPath(
             name="Sim (HRRR analysis)",
-            description=(f"Descent sim for this flight: from the estimated apogee ({binfo['apogee_ft']:,.0f} ft) with its own measured drogue/main "
-                         f"rates and main altitude, through the {extras['sim_wind']} wind. Derived, not measured; ends at the predicted "
-                         f"landing. Rebuilt on every conversion, never read back as data."),
+            description="\n".join([f"From estimated apogee {binfo['apogee_ft']:,.0f} ft; drogue {rates['drogue']['mean']:.0f} fps, "
+                                    f"main {md.get('altitude_agl_ft', 0):,.0f} ft at {rates['main']['mean']:.0f} fps",
+                                    f"Wind: {extras['sim_wind']}", *sim_lines[:2]]),
             points=pts))
     return fkml.FlightKML(meta=meta, fixes=fixes, events=ev, baro_series=binfo["series"], sim_paths=sims)
 
