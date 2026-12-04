@@ -47,6 +47,7 @@ GX_NS = "http://www.google.com/kml/ext/2.2"
 FT_PER_M = 3.28084
 GAP_S = 2.5  # fix interval above which the track splits (flight_analysis.py's gap rule)
 REAL_FLIGHT_KML_COLOR = "ff8c1ee9"  # #e91e8c (site's real-flight pink), KML aabbggrr
+SIM_KML_COLOR = "ff0087a8"          # #a88700 (site's sim gold)
 
 EVENT_TYPES = ("launch", "burnout", "apogee", "drogue", "main", "gps_lost", "gps_regained", "landing", "note")
 EVENT_SOURCES = ("gps", "baro", "firmware", "estimated", "hand")
@@ -95,11 +96,21 @@ class Event:
 
 
 @dataclass
+class SimPath:
+    """A modelled path drawn next to the GPS track (e.g. the flight's descent
+    sim). Derived, not measured: written for viewing, never read back as data."""
+    name: str
+    description: str
+    points: list[tuple[datetime, float, float, float]]  # (local time, lat, lon, AGL ft)
+
+
+@dataclass
 class FlightKML:
     meta: dict
     fixes: list[Fix]
     events: list[Event]
     baro_series: list[tuple[float, float]] | None = None  # (seconds after launch, AGL ft), full logged rate
+    sim_paths: list[SimPath] = field(default_factory=list)
     extra: dict = field(default_factory=dict)
 
 
@@ -170,6 +181,13 @@ def write_flight_kml(path: str, flight: FlightKML) -> str:
         _sub(ics, _k("color"), color)
         _sub(ics, _k("scale"), scale)
 
+    st = _sub(doc, _k("Style"), id="sim")
+    ls = _sub(st, _k("LineStyle"))
+    _sub(ls, _k("color"), SIM_KML_COLOR)
+    _sub(ls, _k("width"), "2")
+    ics = _sub(st, _k("IconStyle"))
+    _sub(ics, _k("scale"), "0")
+
     sch = _sub(doc, _k("Schema"), id="fix", name="fix")
     types = {"sats": "int"}
     for f in FIX_FIELDS:
@@ -206,6 +224,21 @@ def write_flight_kml(path: str, flight: FlightKML) -> str:
             arr = _sub(sd, _g("SimpleArrayData"), name=name)
             for f in seg:
                 _sub(arr, _g("value"), _num(getattr(f, name), nd))
+
+    for sp in flight.sim_paths:
+        pm = _sub(doc, _k("Placemark"))
+        _sub(pm, _k("name"), sp.name)
+        _sub(pm, _k("description"), sp.description)
+        _sub(pm, _k("styleUrl"), "#sim")
+        ed = _sub(pm, _k("ExtendedData"))
+        d = _sub(ed, _k("Data"), name="splashcast:kind")
+        _sub(d, _k("value"), "sim")
+        tr = _sub(pm, _g("Track"))
+        _sub(tr, _k("altitudeMode"), "absolute")
+        for t, _lat, _lon, _h in sp.points:
+            _sub(tr, _k("when"), _iso(t, tz))
+        for _t, lat, lon, h in sp.points:
+            _sub(tr, _g("coord"), f"{lon:.8f} {lat:.8f} {(elev_ft + max(0.0, h)) / FT_PER_M:.2f}")
 
     folder = _sub(doc, _k("Folder"))
     _sub(folder, _k("name"), "Events")
@@ -263,7 +296,8 @@ def read_flight_kml(path: str) -> FlightKML:
         return datetime.fromisoformat(s).astimezone(tz).replace(tzinfo=None)
 
     fixes = []
-    for tr in doc.iter(_g("Track")):
+    gps_pm = next(pm for pm in doc.findall(_k("Placemark")) if pm.findtext(_k("styleUrl")) == "#gps")
+    for tr in gps_pm.iter(_g("Track")):
         whens = [local(w.text) for w in tr.findall(_k("when"))]
         coords = [list(map(float, c.text.split())) for c in tr.findall(_g("coord"))]
         arrays = {}

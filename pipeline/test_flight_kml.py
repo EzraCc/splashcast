@@ -34,7 +34,10 @@ def _flight(gap_at=None):
     events = [fk.Event(T0, "launch", fixes[5].lat, fixes[5].lon, 0.0, "gps", "Liftoff."),
               fk.Event(T0 + timedelta(seconds=30), "apogee", 36.68, -96.40, 3000.0, "estimated", "Apogee (estimated position)."),
               fk.Event(T0 + timedelta(seconds=120), "landing", fixes[-1].lat, fixes[-1].lon, 0.0, "gps", "On the ground.")]
-    return fk.FlightKML(meta=dict(META), fixes=fixes, events=events, baro_series=[(0.0, 0.0), (0.05, 1.2), (30.0, 3000.0), (120.0, 0.0)])
+    sim = fk.SimPath(name="Sim (test)", description="Derived.",
+                     points=[(T0 + timedelta(seconds=30 + k), 36.68 + k * 1e-5, -96.40, 3000.0 - k * 33.0) for k in range(91)])
+    return fk.FlightKML(meta=dict(META), fixes=fixes, events=events, baro_series=[(0.0, 0.0), (0.05, 1.2), (30.0, 3000.0), (120.0, 0.0)],
+                        sim_paths=[sim])
 
 
 def _write(f):
@@ -62,9 +65,19 @@ def test_round_trip():
         assert back.meta[k] == v, (k, back.meta[k], v)
 
 
+def test_sim_path_is_drawn_but_not_read_as_fixes():
+    path = _write(_flight())
+    root = ET.parse(path).getroot()
+    sims = [pm for pm in root.iter(f"{{{fk.KML_NS}}}Placemark") if pm.findtext(f"{{{fk.KML_NS}}}styleUrl") == "#sim"]
+    assert len(sims) == 1
+    tr = sims[0].find(f"{{{fk.GX_NS}}}Track")
+    assert tr[0].text == "absolute" and len(tr.findall(f"{{{fk.GX_NS}}}coord")) == 91
+    assert len(fk.read_flight_kml(path).fixes) == len(_flight().fixes)
+
+
 def test_gap_splits_the_track():
     path = _write(_flight(gap_at=40))
-    tracks = list(ET.parse(path).getroot().iter(f"{{{fk.GX_NS}}}Track"))
+    tracks = list(ET.parse(path).getroot().iter(f"{{{fk.GX_NS}}}MultiTrack"))[0].findall(f"{{{fk.GX_NS}}}Track")
     assert len(tracks) == 2
     for tr in tracks:  # altitude mode on every track (Google Earth reads it there, not on the MultiTrack)
         assert tr[0].tag == f"{{{fk.KML_NS}}}altitudeMode" and tr[0].text == "absolute"
@@ -113,8 +126,12 @@ def test_pawhuska_kml_matches_raw_logs():
     gps, _, info = arf.load_nmea(txt)
     lift = next(x for x in gps if x.t.strftime("%H:%M:%S") >= info["liftoff_local"])
     baro, binfo = arf.load_eggtimer_xlsx(xlsx, lift.t, "proton")
-    raw = arf.summarize_gps_baro("pawhuska", day, gps, info, baro, binfo, "proton", None)
-    k = arf.kml_from_gps_baro("pawhuska", day, gps, info, binfo, "proton", None, raw, "Test rocket")
+    extras = {}
+    raw = arf.summarize_gps_baro("pawhuska", day, gps, info, baro, binfo, "proton", None, extras)
+    t_end, h_end, x_end, y_end = extras["sim_path"][-1]
+    pl = raw["predicted_landing_offset_from_pad_ft"]
+    assert h_end == 0.0 and abs(x_end - pl["x"]) < 0.06 and abs(y_end - pl["y"]) < 0.06, (x_end, y_end, pl)
+    k = arf.kml_from_gps_baro("pawhuska", day, gps, info, binfo, "proton", None, raw, "Test rocket", extras)
     path = arf.write_flight_kml_file(k, os.path.join(tempfile.mkdtemp(), "t.kml"))
     g2, i2, b2, bi2 = arf.gps_baro_from_kml(fk.read_flight_kml(path))
     assert g2[0].t == lift.t - timedelta(seconds=arf.KML_RAIL_S) and g2[-1].t == gps[-1].t

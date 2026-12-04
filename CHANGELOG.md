@@ -4,6 +4,11 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Standard flight KML: the flight's sim path as a second track (follow-up)**
+- The KML now carries "Sim (HRRR analysis)": the same descent sim the landing delta and the 3D dashed line use (estimated apogee, the flight's measured drogue/main rates and main altitude, HRRR analysis wind blended to apogee time). It's a gold `gx:Track` with times, at absolute altitude, so Google Earth shows it beside the GPS track and its time slider plays both together.
+- `descent_sim_path()` traces it: one point every 100 ft plus phase boundaries, each a full `sz.simulate()` from apogee to that altitude, with time from the density-scaled rates. The last point equals the predicted landing (test: within 0.06 ft of the summary's rounded figure). Pawhuska: 114 points, 10:42:04.9 → 10:54:41.9 (real landing 10:54:48).
+- It's marked derived (`splashcast:kind = sim`, style `#sim`) and rebuilt on each conversion. The reader takes GPS fixes only from the GPS track, so the sim is never read back as data (test). KML tests 8 passed; analysis 7, NMEA 8, physics 12 still pass.
+
 **Standard flight KML: track drew on the ground in Google Earth (follow-up to the entry below)**
 - User-reported issue: in Google Earth the GPS path lay flat on the ground while the event points had altitude. The coordinates did carry altitude (e.g. 2,765.7 m mid-descent), but `altitudeMode` was set only on the `gx:MultiTrack`. Google Earth reads it on each `gx:Track`, so it defaulted to clamping to the ground. Each track now has `<altitudeMode>absolute</altitudeMode>` as its first child, and the test checks every track.
 
