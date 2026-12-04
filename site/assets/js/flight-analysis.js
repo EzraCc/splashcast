@@ -246,7 +246,7 @@ function faRenderPanels() {
     <details class="fa-panel" data-panel="table"${isOpen('table', false)}>
       <summary>Band table</summary>
       <div class="fa-body">
-        <div class="fa-table-actions"><button type="button" class="fa-csv" id="fa-csv">Download CSV</button><span class="fa-hint">Click a band to list its GPS fixes. Drift = speed and the bearing it travelled toward; delta = real minus sim. Airgram: <span class="fa-key" style="background:${REAL_FLIGHT_COLOR}"></span>real, <span class="fa-key" style="background:${faSimColor()}"></span>sim, length to one scale (rings every 10 mph, solid ring = ${faAirgramRingMph(faAirgramMaxMph())} mph), feathers short 5 / long 10 / flag 50 mph. East/north components are in the tooltip and CSV.</span></div>
+        <div class="fa-table-actions"><button type="button" class="fa-csv" id="fa-csv">Download CSV</button><span class="fa-hint">Click a band to list its GPS fixes. Drift = speed and the bearing it travelled toward; delta = real minus sim. Speed &Delta; and direction &Delta; are the two parts of the delta; &Delta; ft is the position error they combine into. Hover a band on the map or charts for its airgram. East/north components are in the tooltip and CSV.</span></div>
         <div class="fa-table-wrap"><table class="fa-table" id="fa-table"></table></div>
       </div>
     </details>`;
@@ -278,7 +278,7 @@ function faBandDetailHTML(i) {
   const accPct = faAccPctOfDistance()[i];
   const sdd = faSpeedDirDelta(b.real, mm.sim, b.seconds);
   return `<div class="fa-tt-head"><b>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft</b> &middot; ${b.seconds.toFixed(1)} s &middot; ${b.fixes} fixes${b.gap ? ' &middot; <i>GPS gap: average across it</i>' : ''}</div>
-    <div class="fa-tt-body">${faAirgramSVG(b.real, mm.sim, b.seconds, faAirgramMaxMph(), 110)}
+    <div class="fa-tt-body">${faAirgramSVG(b.real, mm.sim, b.seconds, faAirgramMaxMph(), 110)}<div class="fa-tt-note">rings every 10 mph &middot; feathers 5 / 10 / 50 mph</div>
     <table class="fa-tt-table">
       ${pr('<span class="fa-key" style="background:' + REAL_FLIGHT_COLOR + '"></span>Real drift', faDriftText(b.real, b.seconds))}
       ${pr('<span class="fa-key" style="background:' + faSimColor() + '"></span>Sim drift', faDriftText(mm.sim, b.seconds))}
@@ -640,12 +640,10 @@ function faRenderTable() {
   const t = document.getElementById('fa-table');
   if (!t || !FLIGHT_ANALYSIS) return;
   const V = faVariant();
-  const maxMph = faAirgramMaxMph();
   const accPct = faAccPctOfDistance();
   const head = `<thead><tr><th>Band (ft)</th><th>s</th><th>Fixes</th>
     <th title="Real GPS drift across the band: speed and the bearing it travelled toward"><span class="fa-key" style="background:${REAL_FLIGHT_COLOR}"></span>Real drift</th>
     <th title="Simulated drift across the band (HRRR analysis): speed and bearing"><span class="fa-key" style="background:${faSimColor()}"></span>Sim drift</th>
-    <th title="Real (pink) and sim (gold) drift from a common centre: arrow points the way it drifted, length = mph on one scale for the whole table (rings every 10 mph, solid = ${faAirgramRingMph(maxMph)} mph); feathers short 5, long 10, flag 50 mph">Airgram</th>
     <th title="Position error: size of real minus sim displacement across the band, ft. Combines the speed and direction errors (colour: that ft per band time, mph)">&Delta; ft</th>
     <th title="Real minus sim drift speed, mph (+ = real faster)">Speed &Delta;</th>
     <th title="How far the real drift is turned from the sim, degrees; cw = real clockwise of sim (veered). 'light' = real or sim under 6 kt (6.9 mph), direction variable as in METAR">Direction &Delta;</th>
@@ -657,7 +655,6 @@ function faRenderTable() {
     return `<tr class="fa-band${b.gap ? ' fa-gaprow' : ''}${i === FLIGHT_ANALYSIS.pinBand ? ' fa-pin' : ''}" data-band="${i}">
       <td>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()}</td><td>${b.seconds.toFixed(1)}</td><td>${b.fixes}</td>
       <td>${faDriftText(b.real, b.seconds)}</td><td>${faDriftText(mm.sim, b.seconds)}</td>
-      <td class="fa-airgram-cell">${faAirgramSVG(b.real, mm.sim, b.seconds, maxMph)}</td>
       <td><span class="fa-swatch" style="background:${faErrColor(mm.err_mph)}"></span>${Math.hypot(...mm.delta).toFixed(0)}</td>
       <td>${faSpeedDeltaText(sdd.speed)}</td><td>${faDirDeltaText(sdd.dir)}</td>
       <td>${Math.hypot(...mm.acc).toFixed(0)}</td><td>${accPct[i].toFixed(1)}%</td>
@@ -691,7 +688,6 @@ function faToggleFixes(tr) {
     const fsd = faSpeedDirDelta([rx, ry], [sx, sy], dt);
     rows.push(`<tr class="fa-fixrow${gap ? ' fa-gaprow' : ''}"><td>&nbsp;&nbsp;${Math.round(topFt).toLocaleString()}&rarr;${Math.round(botFt).toLocaleString()}</td><td>${dt.toFixed(1)}</td><td>t+${t0.toFixed(0)}s</td>
       <td>${faDriftText([rx, ry], dt)}</td><td>${faDriftText([sx, sy], dt)}</td>
-      <td class="fa-airgram-cell">${faAirgramSVG([rx, ry], [sx, sy], dt, faAirgramMaxMph(), 56)}</td>
       <td>${Math.hypot(rx - sx, ry - sy).toFixed(0)}</td><td>${faSpeedDeltaText(fsd.speed)}</td><td>${faDirDeltaText(fsd.dir)}</td><td></td><td></td><td>${gap ? 'gap' : ''}</td></tr>`);
   });
   tr.insertAdjacentHTML('afterend', rows.join(''));

@@ -4,6 +4,11 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Flight analysis: airgram removed from the band table (follow-up to the two entries below)**
+- At table size (76 px, light winds ~5 mph) the arrows were too small to read, and Speed Δ / Direction Δ now carry that comparison as numbers. The table is 11 columns with no SVG in it, and rows dropped back to one text line.
+- The airgram stays in the map and chart hover tooltips (110 px), with a caption: rings every 10 mph, feathers 5 / 10 / 50 mph. The table hint points there.
+- Checked in headless Chromium: 11 header/band/fix cells, 0 SVGs in the table, tooltip on screen, pin walkthrough passes, no console errors.
+
 **Flight analysis: "Δ mph" split into Speed Δ and Direction Δ (follow-up to the airgram entry below)**
 - User-reported issue: Δ mph was the size of the vector difference (real minus sim velocity), so it mixed speed and direction. Pawhuska 3,000–2,750 ft (raw) read 11.8 mph for a band that is 5.3 mph faster and turned 30°. Equal speeds 45° apart would still show a large "Δ mph".
 - The band table now shows **Speed Δ** (real − sim mph, signed) and **Direction Δ** (degrees real is turned from sim, cw/ccw). That band reads +5.3 mph, 30° cw. Fix rows get the same pair.
