@@ -1527,6 +1527,12 @@ def load_eggtimer_xlsx(path: str, launch_time_local: datetime, board: str = "pro
         if T >= next_T - 1e-9:
             samples.append(FlightSample(t=launch_time_local + timedelta(seconds=T), agl_ft=a, lat=0.0, lon=0.0))
             next_T = math.floor(T) + 1.0
+    # Keep the true peak: thinning to 1 Hz can skip it (Pawhuska: 11,118 ft
+    # sample vs the board's 11,120 ft apogee), and apogee drives the re-sim.
+    ap_t = launch_time_local + timedelta(seconds=ap_T)
+    if all(x.t != ap_t for x in samples):
+        samples.append(FlightSample(t=ap_t, agl_ft=ap_ft, lat=0.0, lon=0.0))
+        samples.sort(key=lambda x: x.t)
 
     import bisect
     ts = [d[0] for d in data]

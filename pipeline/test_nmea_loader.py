@@ -174,6 +174,7 @@ def test_eggtimer_xlsx_mixed_rate_decimates_by_time():
     assert 590 <= len(samples) <= 602, len(samples)
     assert samples[0].t == launch
     assert abs(info["apogee_T_s"] - 24.85) < 0.06 and info["apogee_ft"] > 10999
+    assert max(x.agl_ft for x in samples) == info["apogee_ft"]  # true peak kept through thinning
     assert abs(info["alt_at"](launch + timedelta(seconds=100)) - (11000 - 18 * 74)) < 1
 
 
