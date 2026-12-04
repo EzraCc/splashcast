@@ -1659,12 +1659,14 @@ function buildTimeLegend() {
           updateActiveRealFlightOverlay();
           setRealFlightComparing(true);
           showRealFlightBox(evt, avoidPoints());
+          refreshRealFlight3D();
         });
         row.addEventListener('mouseleave', () => {
           hoveredRealFlightIndex = null;
           updateActiveRealFlightOverlay();
           setRealFlightComparing(pinnedRealFlightIndex !== null);
           hideRealFlightBox();
+          refreshRealFlight3D();
         });
         row.addEventListener('click', evt => {
           evt.stopPropagation(); // don't let the document-level click-away listener immediately re-close this
@@ -4467,6 +4469,11 @@ function realFlightLandingCompare(rf) {
     dir: real.ft < 100 || sim.ft < 100 ? null : ((real.brg - sim.brg + 540) % 360) - 180,
   };
 }
+// True when most of the gap between the landing points is the direction
+// change rather than farther/closer.
+function landingMostlyDirection(c) {
+  return c.dir !== null && Math.abs(c.dist) < c.pos / 2;
+}
 // The real landing from the pad's current position, whatever the sim's origin.
 function realFlightLandingFromPad(rf) {
   const x = rf.landing.offset_from_pad_ft.x - padOffsetFt.x, y = rf.landing.offset_from_pad_ft.y - padOffsetFt.y;
@@ -4475,8 +4482,10 @@ function realFlightLandingFromPad(rf) {
 function landingPolarText(p, from = 'pad') {
   return `${Math.round(p.ft).toLocaleString()} ft from ${from}, ${Math.round(p.brg).toString().padStart(3, '0')}&deg; ${compassDir(p.brg)}`;
 }
-function landingSplitText(c) {
-  const dist = `${c.dist >= 0 ? '+' : '&minus;'}${Math.abs(Math.round(c.dist)).toLocaleString()} ft ${c.dist >= 0 ? 'farther' : 'closer'}`;
+// withPct: farther/closer as a % of the real distance from the origin.
+function landingSplitText(c, withPct = false) {
+  const pctTxt = withPct && c.real.ft >= 100 ? ` (${Math.round(Math.abs(c.dist) / c.real.ft * 100)}%)` : '';
+  const dist = `${Math.abs(Math.round(c.dist)).toLocaleString()} ft ${c.dist >= 0 ? 'farther' : 'closer'}${pctTxt}`;
   const dir = c.dir === null ? `direction n/a (near ${c.from || 'pad'})`
     : Math.round(Math.abs(c.dir)) === 0 ? 'same direction'
     : `${Math.round(Math.abs(c.dir))}&deg; ${c.dir > 0 ? 'cw' : 'ccw'}`;
@@ -4509,10 +4518,15 @@ function realFlightBoxHTML() {
   const pct = boostAdjusted ? boostAdjusted.pct_of_descent_drift : (descentOnly && descentOnly.pct_of_actual_drift);
   const pctSuffix = boostAdjusted ? 'of actual descent drift' : 'of actual drift';
   const lc = realFlightLandingCompare(rf);
-  const deltaLine = d
-    ? `${deltaLabel}: ${d.ft.toFixed(0)} ft apart (${pct}% ${pctSuffix})<br>` +
-      (lc.sim ? `&nbsp;&nbsp;of which ${landingSplitText(lc)}<br>` : '')
-    : '';
+  // The split leads (2026-12-04, user): the straight-line gap and its %
+  // were read first and looked far off when the miss is mostly a direction
+  // change (Houston South 13:50: 436 ft apart, 49.6%, but only 71 ft closer
+  // and 27 deg cw). Farther/closer carries its own % of the real descent;
+  // the points-apart figure follows, small.
+  const deltaLine = d && lc.sim
+    ? `${boostAdjusted ? 'real vs sim' : 'real vs wind-only sim (no boost data)'}: ${landingSplitText(lc, true)}<br>` +
+      `<span class="rf-sim-scope">points ${d.ft.toFixed(0)} ft apart (${pct}% ${pctSuffix})${landingMostlyDirection(lc) ? ', mostly the direction change' : ''}</span><br>`
+    : d ? `${deltaLabel}: ${d.ft.toFixed(0)} ft apart (${pct}% ${pctSuffix})<br>` : '';
   // Landing distances (realFlightLandingCompare()) are against the pad's
   // *current* position (configured + any drag offset), not the figure baked
   // into the summary JSON. No "rail N ft from pad" readout: clicking the
@@ -4662,6 +4676,15 @@ realFlightBox.addEventListener('click', evt => {
   render();
 });
 
+// The 3D view draws the active (hovered or pinned) flight's markers and
+// sim path into its canvas, which only changes when it is redrawn. Hover
+// changes redraw it too (2026-12-04): clicking a pinned row to unpin it
+// redraws the scene while the row is still hovered, and the markers then
+// stayed after the mouse left, with nothing pinned to click or close.
+function refreshRealFlight3D() {
+  if (mapViewMode === '3d' && typeof renderDescent3D === 'function') renderDescent3D();
+}
+
 function unpinRealFlight() {
   pinnedRealFlightIndex = null;
   realFlightBox.style.display = 'none';
@@ -4676,6 +4699,7 @@ function unpinRealFlight() {
   // also holds the capture-date rows' own independent .pinned state
   // (state.pinnedCapture), which this click-away has nothing to do with.
   document.querySelectorAll('#time-legend .real-flight-row.pinned').forEach(r => r.classList.remove('pinned'));
+  refreshRealFlight3D();
   syncUrl();
 }
 

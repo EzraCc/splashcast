@@ -971,7 +971,7 @@ function path3dLandingTooltipHTML() {
     `<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">Real</b> ${landingPolarText(lc.real, lc.from)}</div>`];
   if (lc.sim) {
     rows.push(`<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">Sim</b> ${landingPolarText(lc.sim, lc.from)}</div>`,
-      `<div class="tt-row">&Delta; ${Math.round(lc.pos).toLocaleString()} ft apart: ${landingSplitText(lc)}</div>`);
+      `<div class="tt-row">&Delta; ${landingSplitText(lc, true)}; ${Math.round(lc.pos).toLocaleString()} ft apart</div>`);
   }
   return rows.join('');
 }
