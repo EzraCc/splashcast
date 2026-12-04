@@ -213,6 +213,7 @@ function faRenderPanels() {
         <div class="fa-stats">
           <div class="fa-stat"><div class="fa-stat-v">${d.track.length}</div><div class="fa-stat-l">GPS fixes, ${d.descent_start_local}&ndash;${d.landed_local}</div></div>
           <div class="fa-stat"><div class="fa-stat-v">${bands.length}</div><div class="fa-stat-l">${d.band_ft} ft bands${gapBands ? `, ${gapBands} across GPS gaps` : ''}</div></div>
+          <div class="fa-stat"><div class="fa-stat-v">${faAccPctOfDistance().slice(-1)[0].toFixed(1)}%</div><div class="fa-stat-l">accumulated &Delta; at landing, of ${Math.round(bands.reduce((t, b) => t + Math.hypot(...b.real), 0)).toLocaleString()} ft travelled</div></div>
           <div class="fa-stat"><div class="fa-stat-v">${tot.ft.toFixed(0)} ft</div><div class="fa-stat-l">net of per-band deltas (vector sum; they partly cancel)</div></div>
           ${landingMiss ? `<div class="fa-stat"><div class="fa-stat-v">${landingMiss.ft.toFixed(0)} ft</div><div class="fa-stat-l">landing delta, full re-sim</div></div>` : ''}
         </div>
@@ -245,7 +246,7 @@ function faRenderPanels() {
     <details class="fa-panel" data-panel="table"${isOpen('table', false)}>
       <summary>Band table</summary>
       <div class="fa-body">
-        <div class="fa-table-actions"><button type="button" class="fa-csv" id="fa-csv">Download CSV</button><span class="fa-hint">Click a band to list its GPS fixes. East/north in feet; delta = real minus sim.</span></div>
+        <div class="fa-table-actions"><button type="button" class="fa-csv" id="fa-csv">Download CSV</button><span class="fa-hint">Click a band to list its GPS fixes. Drift = speed and the bearing it travelled toward; delta = real minus sim. Airgram: <span class="fa-key" style="background:${REAL_FLIGHT_COLOR}"></span>real, <span class="fa-key" style="background:${faSimColor()}"></span>sim, length to one scale (rings every 10 mph, solid ring = ${faAirgramRingMph(faAirgramMaxMph())} mph), feathers short 5 / long 10 / flag 50 mph. East/north components are in the tooltip and CSV.</span></div>
         <div class="fa-table-wrap"><table class="fa-table" id="fa-table"></table></div>
       </div>
     </details>`;
@@ -274,52 +275,114 @@ function faBandDetailHTML(i) {
   const pr = (label, v) => `<tr><th>${label}</th><td>${v}</td></tr>`;
   const edge = b.coverage !== undefined && b.coverage < 0.999 && V.key !== 'raw' && V.phases.some(p => p.applied)
     ? `<div class="fa-tt-note">near a phase edge or gap: smoothing window ${Math.round(b.coverage * 100)}% of full</div>` : '';
+  const accPct = faAccPctOfDistance()[i];
   return `<div class="fa-tt-head"><b>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft</b> &middot; ${b.seconds.toFixed(1)} s &middot; ${b.fixes} fixes${b.gap ? ' &middot; <i>GPS gap: average across it</i>' : ''}</div>
+    <div class="fa-tt-body">${faAirgramSVG(b.real, mm.sim, b.seconds, faAirgramMaxMph(), 110)}
     <table class="fa-tt-table">
+      ${pr('<span class="fa-key" style="background:' + REAL_FLIGHT_COLOR + '"></span>Real drift', faDriftText(b.real, b.seconds))}
+      ${pr('<span class="fa-key" style="background:' + faSimColor() + '"></span>Sim drift', faDriftText(mm.sim, b.seconds))}
       ${pr('Real E / N', `${faFmt(b.real[0])} / ${faFmt(b.real[1])} ft`)}
       ${pr('Sim E / N', `${faFmt(mm.sim[0])} / ${faFmt(mm.sim[1])} ft`)}
       ${pr('&Delta; E / N', `<b>${faFmt(mm.delta[0])} / ${faFmt(mm.delta[1])} ft</b>`)}
-      ${pr('&Delta; ft', `<b>${Math.hypot(...mm.delta).toFixed(0)}</b>`)}
+      ${pr('&Delta; ft', `<b>${Math.hypot(...mm.delta).toFixed(0)}</b> toward ${faDir(...mm.delta)}`)}
       ${pr('&Delta; mph', `<b>${mm.err_mph.toFixed(1)}</b>`)}
-      ${pr('&Delta; toward', `<b>${faDir(...mm.delta)}</b> ${faBarbSVG(mm.delta[0], mm.delta[1], mm.err_mph, 28)}`)}
-    </table>${edge}`;
+      ${pr('Accum. &Delta;', `${Math.hypot(...mm.acc).toFixed(0)} ft &middot; ${accPct.toFixed(1)}% of distance travelled`)}
+    </table></div>${edge}`;
 }
 
-// Wind-barb style glyph for a delta (station-model convention, in mph): an
-// arrow pointing the way the delta points, with lines on its tail for the
-// size rounded to the nearest 5 mph: short line 5, long line 10, flag 50.
-// Under 2.5 mph it's a bare arrow. Table and tooltips only, not the CSV.
-function faBarbSVG(dx, dy, mph, size = 36) {
-  const c = size / 2, L = size * 0.44;
-  const th = Math.atan2(dx, dy);              // bearing, clockwise from north
-  const ux = Math.sin(th), uy = -Math.cos(th); // screen: y down
-  const px = -uy, py = ux;                     // perpendicular (left of travel)
-  const hx = c + ux * L, hy = c + uy * L;      // head
-  const tx = c - ux * L, ty = c - uy * L;      // tail
-  const ink = 'currentColor';
-  let out = `<line x1="${tx.toFixed(1)}" y1="${ty.toFixed(1)}" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="${ink}" stroke-width="1.7"/>`;
-  const ah = size * 0.22;
-  out += `<path d="M${hx.toFixed(1)},${hy.toFixed(1)} L${(hx - ux * ah + px * ah * 0.55).toFixed(1)},${(hy - uy * ah + py * ah * 0.55).toFixed(1)} L${(hx - ux * ah - px * ah * 0.55).toFixed(1)},${(hy - uy * ah - py * ah * 0.55).toFixed(1)} Z" fill="${ink}"/>`;
-  let r = Math.round(mph / 5) * 5;
-  const pennants = Math.floor(r / 50); r -= pennants * 50;
-  const longs = Math.floor(r / 10); r -= longs * 10;
-  const shorts = r >= 5 ? 1 : 0;
-  const step = size * 0.12, longL = size * 0.36, slant = 0.35;
-  let k = 0;
-  const at = j => [tx + ux * step * j, ty + uy * step * j];
-  for (let n = 0; n < pennants; n++, k += 2) {
-    const [x0, y0] = at(k), [x1, y1] = at(k + 1.6);
-    out += `<path d="M${x0.toFixed(1)},${y0.toFixed(1)} L${(x0 + px * longL).toFixed(1)},${(y0 + py * longL).toFixed(1)} L${x1.toFixed(1)},${y1.toFixed(1)} Z" fill="${ink}"/>`;
+// Drift across a span as (mph, bearing it travelled toward, degrees).
+function faDrift(v, seconds) {
+  const sec = seconds || 1e-9;
+  return [Math.hypot(v[0], v[1]) / sec * FA_MPH_PER_FTPS, (Math.atan2(v[0], v[1]) * 180 / Math.PI + 360) % 360];
+}
+function faDriftText(v, seconds) {
+  const [mph, deg] = faDrift(v, seconds);
+  return `${mph.toFixed(1)} mph &middot; ${Math.round(deg).toString().padStart(3, '0')}&deg;`;
+}
+// Largest drift speed (real or sim, any variant): the airgram radius scale,
+// shared by every row so lengths compare down the table.
+function faAirgramMaxMph() {
+  const d = FLIGHT_ANALYSIS.data;
+  if (d._airgramMax) return d._airgramMax;
+  let mx = 1;
+  Object.values(d.variants).forEach(v => v.bands.forEach(b => {
+    mx = Math.max(mx, faDrift(b.real, b.seconds)[0], faDrift(b.models.actual.sim, b.seconds)[0]);
+  }));
+  return (d._airgramMax = mx);
+}
+function faAirgramRingMph(maxMph) {
+  return [10, 20, 30, 40, 50].filter(r => r <= maxMph).pop() || 10;
+}
+
+// Airgram for one span: real drift (pink) and sim drift (gold) as arrows
+// from a common centre, each pointing the way it drifted, length to scale
+// (radius = mph, faint ring at a round speed), plus wind-barb feathers on
+// each shaft for the speed rounded to the nearest 5 mph (short 5, long 10,
+// flag 50), since flyers read those at a glance. Feathers sit just behind
+// the arrowhead, on the side facing away from the other arrow, so the two
+// never cross: at 45 and 80 deg the 45 deg arrow feathers toward 0 and the
+// 80 deg arrow toward 90. maxMph sets the radius scale (shared per table).
+function faAirgramSVG(real, sim, seconds, maxMph, size = 76) {
+  const c = size / 2, R = size * 0.46;
+  const ring = faAirgramRingMph(maxMph);
+  const [rm, rd] = faDrift(real, seconds), [sm, sd] = faDrift(sim, seconds);
+  const diff = ((sd - rd + 540) % 360) - 180;         // + : sim is clockwise of real
+  const simCol = faSimColor(), realCol = REAL_FLIGHT_COLOR;
+  function arrow(mph, deg, col, side) {               // side +1: feathers on the clockwise side
+    const L = Math.min(R, mph / maxMph * R);
+    const th = deg * Math.PI / 180, ux = Math.sin(th), uy = -Math.cos(th);
+    const px = -uy * side, py = ux * side;
+    const hx = c + ux * L, hy = c + uy * L;
+    let o = `<line x1="${c}" y1="${c}" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+    const ah = Math.min(6, Math.max(3, L * 0.35));
+    if (L > 2) o += `<path d="M${hx.toFixed(1)},${hy.toFixed(1)} L${(hx - ux * ah + -uy * ah * 0.5).toFixed(1)},${(hy - uy * ah + ux * ah * 0.5).toFixed(1)} L${(hx - ux * ah - -uy * ah * 0.5).toFixed(1)},${(hy - uy * ah - ux * ah * 0.5).toFixed(1)} Z" fill="${col}"/>`;
+    let r = Math.round(mph / 5) * 5;
+    const flags = Math.floor(r / 50); r -= flags * 50;
+    const longs = Math.floor(r / 10); r -= longs * 10;
+    const shorts = r >= 5 ? 1 : 0;
+    const n = flags * 2 + longs + shorts;
+    // Feathers step inward from just behind the arrowhead and must fit on
+    // the shaft (never past the centre); their length follows the shaft so
+    // they don't swamp a short arrow. A shaft too short to carry them goes
+    // without: its length already shows the speed.
+    const start = L - ah - 1;
+    if (!n || start < 6) return o;
+    const step = Math.min(3.5, (start - 1.5) / n);
+    if (step < 1.8) return o;
+    const longL = Math.min(size * 0.14, Math.max(4, L * 0.4)), slant = 0.45;
+    const at = j => [c + ux * (start - step * j), c + uy * (start - step * j)];
+    let k = 0;
+    for (let f = 0; f < flags; f++, k += 2) {
+      const [x0, y0] = at(k), [x1, y1] = at(k + 1.6);
+      o += `<path d="M${x0.toFixed(1)},${y0.toFixed(1)} L${(x0 + (px - ux * slant) * longL).toFixed(1)},${(y0 + (py - uy * slant) * longL).toFixed(1)} L${x1.toFixed(1)},${y1.toFixed(1)} Z" fill="${col}"/>`;
+    }
+    const feather = (j, len) => {
+      const [x0, y0] = at(j);
+      return `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${(x0 + (px - ux * slant) * len).toFixed(1)}" y2="${(y0 + (py - uy * slant) * len).toFixed(1)}" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>`;
+    };
+    for (let f = 0; f < longs; f++, k++) o += feather(k, longL);
+    if (shorts) o += feather(k, longL * 0.55);
+    return o;
   }
-  const barb = (j, len) => {
-    const [x0, y0] = at(j);
-    const ex = x0 + (px - ux * slant) * len, ey = y0 + (py - uy * slant) * len;
-    return `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${ink}" stroke-width="1.7"/>`;
-  };
-  for (let n = 0; n < longs; n++, k++) out += barb(k, longL);
-  if (shorts) out += barb(longs || pennants ? k : 1, longL * 0.6); // a lone short line sits off the tail end, per convention
-  const label = `delta ${mph.toFixed(1)} mph toward ${faDir(dx, dy)}`;
-  return `<svg class="fa-barb" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${label}"><title>${label}</title>${out}</svg>`;
+  const realSide = diff > 0 ? -1 : 1;                  // real feathers away from sim
+  const label = `real ${rm.toFixed(1)} mph toward ${Math.round(rd)} deg, sim ${sm.toFixed(1)} mph toward ${Math.round(sd)} deg`;
+  return `<svg class="fa-airgram" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${label}"><title>${label}</title>` +
+    [10, 20, 30, 40, 50].filter(r => r <= maxMph).map(r =>
+      `<circle cx="${c}" cy="${c}" r="${(r / maxMph * R).toFixed(1)}" fill="none" stroke="currentColor" stroke-width="0.7" stroke-dasharray="${r === ring ? 'none' : '2 2'}" opacity="${r === ring ? 0.3 : 0.22}"/>`).join('') +
+    arrow(sm, sd, simCol, -realSide) + arrow(rm, rd, realCol, realSide) +
+    `<circle cx="${c}" cy="${c}" r="1.6" fill="currentColor" opacity="0.6"/></svg>`;
+}
+
+// Accumulated delta as a share of the distance travelled so far (the sum of
+// each band's real drift length, top down): unlike straight-line distance
+// from the start it only grows, so the % stays stable when the track doubles
+// back. Returns one fraction per band of the selected variant.
+function faAccPctOfDistance() {
+  let travelled = 0;
+  return faVariant().bands.map(b => {
+    travelled += Math.hypot(...b.real);
+    return travelled > 0 ? Math.hypot(...b.models.actual.acc) / travelled * 100 : 0;
+  });
 }
 
 // --- pinned band: a click (3D arrow, chart, table row, largest-delta chip)
@@ -553,18 +616,26 @@ function faDrawCrosshair() {
 function faRenderTable() {
   const t = document.getElementById('fa-table');
   if (!t || !FLIGHT_ANALYSIS) return;
-  const d = FLIGHT_ANALYSIS.data;
-  const head = `<thead><tr><th>Band (ft)</th><th>s</th><th>Fixes</th><th title="Real GPS displacement across the band, ft east / north">Real E / N</th><th title="Simulated displacement across the band, ft east / north">Sim E / N</th><th title="Real minus sim, ft east / north">&Delta; E / N</th><th title="Size of the delta, ft">&Delta; ft</th><th title="Delta divided by the time in the band: wind-equivalent error, mph">&Delta; mph</th><th title="Compass direction the delta points toward">&Delta; toward</th><th title="Delta direction and size: short line = 5 mph, long line = 10 mph, flag = 50 mph (rounded to the nearest 5); a bare arrow is under 2.5 mph">&Delta; barb</th><th>Accum. &Delta; E / N</th><th>Accum. &Delta;</th><th></th></tr></thead>`;
   const V = faVariant();
+  const maxMph = faAirgramMaxMph();
+  const accPct = faAccPctOfDistance();
+  const head = `<thead><tr><th>Band (ft)</th><th>s</th><th>Fixes</th>
+    <th title="Real GPS drift across the band: speed and the bearing it travelled toward"><span class="fa-key" style="background:${REAL_FLIGHT_COLOR}"></span>Real drift</th>
+    <th title="Simulated drift across the band (HRRR analysis): speed and bearing"><span class="fa-key" style="background:${faSimColor()}"></span>Sim drift</th>
+    <th title="Real (pink) and sim (gold) drift from a common centre: arrow points the way it drifted, length = mph on one scale for the whole table (rings every 10 mph, solid = ${faAirgramRingMph(maxMph)} mph); feathers short 5, long 10, flag 50 mph">Airgram</th>
+    <th title="Size of real minus sim, ft">&Delta; ft</th>
+    <th title="Delta divided by the time in the band: wind-equivalent error, mph">&Delta; mph</th>
+    <th title="Running total of the band deltas from the top, ft">Accum. &Delta; ft</th>
+    <th title="Accumulated delta as a share of the distance travelled so far (sum of each band's real drift length)">Accum. &Delta; %</th><th></th></tr></thead>`;
   const body = V.bands.map((b, i) => {
     const mm = b.models.actual;
     return `<tr class="fa-band${b.gap ? ' fa-gaprow' : ''}${i === FLIGHT_ANALYSIS.pinBand ? ' fa-pin' : ''}" data-band="${i}">
       <td>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()}</td><td>${b.seconds.toFixed(1)}</td><td>${b.fixes}</td>
-      <td>${faFmt(b.real[0])} / ${faFmt(b.real[1])}</td><td>${faFmt(mm.sim[0])} / ${faFmt(mm.sim[1])}</td>
-      <td>${faFmt(mm.delta[0])} / ${faFmt(mm.delta[1])}</td><td>${Math.hypot(...mm.delta).toFixed(0)}</td>
-      <td><span class="fa-swatch" style="background:${faErrColor(mm.err_mph)}"></span>${mm.err_mph.toFixed(1)}</td><td>${faDir(...mm.delta)}</td>
-      <td class="fa-barb-cell">${faBarbSVG(mm.delta[0], mm.delta[1], mm.err_mph)}</td>
-      <td>${faFmt(mm.acc[0])} / ${faFmt(mm.acc[1])}</td><td>${Math.hypot(...mm.acc).toFixed(0)}</td>
+      <td>${faDriftText(b.real, b.seconds)}</td><td>${faDriftText(mm.sim, b.seconds)}</td>
+      <td class="fa-airgram-cell">${faAirgramSVG(b.real, mm.sim, b.seconds, maxMph)}</td>
+      <td>${Math.hypot(...mm.delta).toFixed(0)}</td>
+      <td><span class="fa-swatch" style="background:${faErrColor(mm.err_mph)}"></span>${mm.err_mph.toFixed(1)}</td>
+      <td>${Math.hypot(...mm.acc).toFixed(0)}</td><td>${accPct[i].toFixed(1)}%</td>
       <td>${b.gap ? '<span class="fa-flag" title="GPS gap: this band shares one long fix interval; its delta is the average across the gap">gap</span>' : ''}</td></tr>`;
   }).join('');
   t.innerHTML = head + '<tbody>' + body + '</tbody>';
@@ -593,19 +664,23 @@ function faToggleFixes(tr) {
     const [sx, sy] = sims[k];
     const t0 = d.track[i][0];
     rows.push(`<tr class="fa-fixrow${gap ? ' fa-gaprow' : ''}"><td>&nbsp;&nbsp;${Math.round(topFt).toLocaleString()}&rarr;${Math.round(botFt).toLocaleString()}</td><td>${dt.toFixed(1)}</td><td>t+${t0.toFixed(0)}s</td>
-      <td>${faFmt(rx)} / ${faFmt(ry)}</td><td>${faFmt(sx)} / ${faFmt(sy)}</td><td>${faFmt(rx - sx)} / ${faFmt(ry - sy)}</td>
-      <td>${Math.hypot(rx - sx, ry - sy).toFixed(0)}</td><td>${(Math.hypot(rx - sx, ry - sy) / dt * FA_MPH_PER_FTPS).toFixed(1)}</td><td>${faDir(rx - sx, ry - sy)}</td><td class="fa-barb-cell">${faBarbSVG(rx - sx, ry - sy, Math.hypot(rx - sx, ry - sy) / dt * FA_MPH_PER_FTPS, 28)}</td><td></td><td></td><td>${gap ? 'gap' : ''}</td></tr>`);
+      <td>${faDriftText([rx, ry], dt)}</td><td>${faDriftText([sx, sy], dt)}</td>
+      <td class="fa-airgram-cell">${faAirgramSVG([rx, ry], [sx, sy], dt, faAirgramMaxMph(), 56)}</td>
+      <td>${Math.hypot(rx - sx, ry - sy).toFixed(0)}</td><td>${(Math.hypot(rx - sx, ry - sy) / dt * FA_MPH_PER_FTPS).toFixed(1)}</td><td></td><td></td><td>${gap ? 'gap' : ''}</td></tr>`);
   });
   tr.insertAdjacentHTML('afterend', rows.join(''));
 }
 
 function faDownloadCsv() {
   const d = FLIGHT_ANALYSIS.data;
-  const lines = ['band_top_ft,band_bottom_ft,seconds,fixes,gps_gap,real_e_ft,real_n_ft,sim_e_ft,sim_n_ft,delta_e_ft,delta_n_ft,delta_ft,delta_mph,acc_delta_e_ft,acc_delta_n_ft,acc_delta_ft'];
-  faVariant().bands.forEach(b => {
+  const accPct = faAccPctOfDistance();
+  const lines = ['band_top_ft,band_bottom_ft,seconds,fixes,gps_gap,real_mph,real_toward_deg,sim_mph,sim_toward_deg,real_e_ft,real_n_ft,sim_e_ft,sim_n_ft,delta_e_ft,delta_n_ft,delta_ft,delta_mph,acc_delta_e_ft,acc_delta_n_ft,acc_delta_ft,acc_delta_pct_of_distance'];
+  faVariant().bands.forEach((b, i) => {
     const mm = b.models.actual;
-    lines.push([b.top, b.bottom, b.seconds, b.fixes, b.gap ? 1 : 0, b.real[0], b.real[1], mm.sim[0], mm.sim[1], mm.delta[0], mm.delta[1],
-      Math.hypot(...mm.delta).toFixed(1), mm.err_mph, mm.acc[0], mm.acc[1], Math.hypot(...mm.acc).toFixed(1)].join(','));
+    const [rm, rd] = faDrift(b.real, b.seconds), [sm, sd] = faDrift(mm.sim, b.seconds);
+    lines.push([b.top, b.bottom, b.seconds, b.fixes, b.gap ? 1 : 0, rm.toFixed(2), rd.toFixed(1), sm.toFixed(2), sd.toFixed(1),
+      b.real[0], b.real[1], mm.sim[0], mm.sim[1], mm.delta[0], mm.delta[1],
+      Math.hypot(...mm.delta).toFixed(1), mm.err_mph, mm.acc[0], mm.acc[1], Math.hypot(...mm.acc).toFixed(1), accPct[i].toFixed(2)].join(','));
   });
   const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv' });
   const a = document.createElement('a');
