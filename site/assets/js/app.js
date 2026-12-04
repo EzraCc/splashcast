@@ -4643,12 +4643,13 @@ function hideRealFlightBox() {
 // apogee/rates run through the same sim, a fair comparison against its real
 // landing point in a way the fast/slow presets no longer are) -- active
 // whenever the real-flight marker is hovered or pinned.
+// Each element on its own (2026-12-04): this used to return early unless
+// all four existed, and there's no "Final projection" star at a time with
+// no capture (Houston South 13:50 jumps the slider to 13:45), so picking
+// that flight left its apogee triangle, sim star and rail hidden.
 function setRealFlightComparing(active) {
-  if (!projectionStarEl || !predictedLandingStarEl || !launchRailEl || !apogeeMarkerEl) return;
-  projectionStarEl.style.display = active ? 'none' : '';
-  predictedLandingStarEl.style.display = active ? '' : 'none';
-  launchRailEl.style.display = active ? '' : 'none';
-  apogeeMarkerEl.style.display = active ? '' : 'none';
+  if (projectionStarEl) projectionStarEl.style.display = active ? 'none' : '';
+  [predictedLandingStarEl, launchRailEl, apogeeMarkerEl].forEach(el => { if (el) el.style.display = active ? '' : 'none'; });
 }
 
 // Closes the pinned box (and reverts the star swap) on any click elsewhere.
