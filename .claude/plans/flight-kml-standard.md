@@ -38,7 +38,10 @@ One `.kml` per flight, KML 2.2 + Google's `gx:` extension (Google Earth reads it
   version, and a list of what was stripped/trimmed.
 - **Styling**: one fixed style set so every flight looks the same in Google Earth: measured track
   solid, events as icons. Colours match the site (real flight pink).
-- **Naming**: `site/data/<site>/real_flights/tracks/<date>_<HHMM>.kml` (launch time, no initials).
+- **Naming** (user, 2026-12-04): `site/data/<site>/real_flights/tracks/<date>/<HHMM>_<rocket-slug>.kml`.
+  Site and date come from the path, not the file name. The rocket name is user-defined at conversion
+  (`--name`, asked for if missing), since drag races fly the same kit side by side. If two flights
+  share a minute and a name, the time gets seconds (`HHMMSS`).
 
 ## Privacy rules (converter enforces, test checks)
 - Trim to rail → landing: drop everything before launch detection minus a few seconds on the rail,
@@ -50,16 +53,16 @@ One `.kml` per flight, KML 2.2 + Google's `gx:` extension (Google Earth reads it
   point, and the senders approved it.
 
 ## Tasks
-- [ ] User OK on the format and privacy rules above
-- [ ] `pipeline/flight_kml.py`: `write_flight_kml(samples, events, meta)` and `read_flight_kml(path)`
+- [x] User OK on the format and privacy rules above (2026-12-04; altitude = baro where available)
+- [x] `pipeline/flight_kml.py`: `write_flight_kml(samples, events, meta)` and `read_flight_kml(path)`
       → `(samples, events, meta)`, stdlib XML only
-- [ ] Round-trip test: write → read gives the same samples/events (within float rounding); privacy
+- [x] Round-trip test: write → read gives the same samples/events (within float rounding); privacy
       test: no fixes outside rail→landing, no forbidden fields, no names
-- [ ] `analyze_real_flight.py kml` subcommand: summary + analysis from a standard KML, so the published
+- [x] `analyze_real_flight.py kml` subcommand (GPS + baro flights so far): summary + analysis from a standard KML, so the published
       file is the source of truth
 - [ ] Converters (`--to-kml`) from each loader, one flight at a time, checking the KML-driven summary
       and analysis match the raw-driven ones:
-  - [ ] Pawhuska (NMEA + Eggtimer baro): GPS lost liftoff → ~16 s past apogee
+  - [x] Pawhuska (NMEA + Eggtimer baro, 2026-12-04: summary exact, analysis within last rounding digit): GPS lost liftoff → ~16 s past apogee
   - [ ] Hearne (Deluxe CSV)
   - [ ] J270 / J435 (AIM XTRA CSV)
   - [ ] Hutto (Fluctus .fbb, gaps): returns every real fix
@@ -71,10 +74,13 @@ One `.kml` per flight, KML 2.2 + Google's `gx:` extension (Google Earth reads it
 ## Decisions
 - 2026-12-04 (user): KML over GPX. GPX vs KML test on Pawhuska stays on hold unless KML falls short.
 - 2026-12-04 (user): publish converted, trimmed KMLs; raw logs stay local.
+- 2026-12-04 (user): track coordinates use baro altitude (+ site elevation) where a baro log exists;
+  GPS altitude stays in the per-fix data.
 
 ## Detours
 - (none yet)
 
 ## Open questions
-- Rocket/motor names in the KML (e.g. "98mm Alien Interceptor")? Default: rocket name yes, no people.
+- ~~Rocket/motor names in the KML?~~ Answered 2026-12-04 (user): rocket name + launch time in the file
+  name, user-defined per flight; no people.
 - Include the ascent where GPS has it? Default: yes (rail → landing, as the user said).
