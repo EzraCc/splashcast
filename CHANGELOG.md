@@ -4,6 +4,11 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Published: Pawhuska 2026-09-27 (AI) real-flight summary re-run from its raw GPS log**
+- Replaces the hand-entered summary (`data_completeness` placeholder: "no GPS", hand-reported 55.8/11.7 fps rates, apogee position inferred from the landing). Now from `load_nmea()` via `analyze()`: launch 26.6 ft from the configured pad (was a 166 ft hand pin); main detected 10:42:38 at 9,388 ft (fallback detector, flagged); measured ground-equivalent rates 58.8 drogue / 12.2 main fps; apogee position GPS-measured (`gps_measured`), with the apogee velocity 22.5 ft/s toward 113° feeding the re-sim. Landing from GPS, 40 ft from the old pin.
+- Apogee altitude is now the GPS figure, 10,552 ft, below the ~11,235 ft both Eggtimer baro altimeters recorded. GPS lost lock under boost and its first good fix came ~12 s after apogee. The summary's `apogee.note` says so. Baro apogee from the xlsx is still an open task.
+- Self-simulated descent-only miss 3,126 ft (50% of real drift), boost-adjusted 2,338 ft (30%). Viewer loads it in History with no console errors (legend: "10:41:40 — 10,551.8 ft").
+
 **Real GPS flights: the re-simulation now starts with the GPS-measured horizontal velocity at apogee instead of from rest**
 - Prompted by the question of whether calls not passing a velocity meant every point "comes in without movement". They don't: `simulate()`/`simulateDrift()` carry a horizontal velocity **vector** (east, north) from slice to slice through the whole descent, so stopping distance is modelled at every altitude. Checked through a 30→10 mph reversal at 5,000 ft under a 100 fps drogue: the rocket's east velocity goes −44 → −40 → −18 → +1 → +11 → +14.5 ft/s across 5,000→3,000 ft while the wind has already flipped to +14.7. The optional argument is only the velocity at the *start* of the descent, which defaulted to zero.
 - `analyze()` (Deluxe, AIM XTRA and NMEA GPS flights) now passes the real apogee velocity, from new `gps_horizontal_velocity()`: a least-squares slope of GPS position over ±2 s, positions only, never board velocity fields. Recorded in the summary as `apogee.horizontal_velocity_ftps` (east/north/speed/heading).

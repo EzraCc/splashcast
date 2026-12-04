@@ -107,8 +107,7 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       local file. The 3D History view draws them only when that file is present.
 - [x] NMEA loader (2026-12-03): `load_nmea()` + CLI `nmea`, boost-blackout handling, fallback
       main-deploy detector. Pawhuska runs end to end (output to scratch only).
-- [ ] Publish Pawhuska's re-run summary (replaces the stale "no GPS" one). Needs user OK; goes to
-      site/data, so after merge to main, not on this branch.
+- [x] Publish Pawhuska's re-run summary (2026-12-04, user OK): from the GPS log, on main after merge.
 - [ ] Optional: baro apogee/events from the Eggtimer xlsx (Proton/Quasar), since GPS misses apogee
       under boost on this flight.
 - [ ] Wind hours: analyze() blends fixed 11:00/13:00 profiles, clamped, so a 10:41 launch uses 11:00. Pick
