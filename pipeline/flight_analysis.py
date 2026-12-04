@@ -6,8 +6,8 @@ position and horizontal velocity at the upper fix and run for the MEASURED
 time between the two fixes (splash_zones.simulate() with a phase duration).
 The delta is real displacement minus simulated displacement for that span
 alone, so error that enters at an altitude isn't confused with error carried
-down from above. That's done for the HRRR-analysis "actual" profile and for
-each forecast model's launch-day profile, each blended to the real launch time.
+down from above. Compared against the HRRR-analysis "actual" profile only (real flights are
+analysed after the fact, when it exists), blended to the real descent time.
 
 Spans are then split at fixed altitude bands (250 ft) for display. A span
 that crosses a band boundary is shared between bands in proportion to its
@@ -50,18 +50,6 @@ def _blend_by_time(profiles_by_hour: dict, t: datetime) -> tuple[list, dict]:
     pa = [tuple(r) for r in profiles_by_hour[str(lo)]]
     pb = [tuple(r) for r in profiles_by_hour[str(hi)]]
     return blend_wind_profiles(pa, pb, w), {"hours": [lo, hi], "weight_b": round(w, 3)}
-
-
-def _forecast_profiles(site_id: str, target_date: date) -> tuple[dict, str | None]:
-    """Hourly wind profiles per model from the launch-day (T-0) published
-    capture, or the latest capture before it. Returns ({hour: {model: profile}}, capture date)."""
-    live = config.SITE_DIR / "data" / site_id / "live" / str(target_date)
-    files = sorted(live.glob("splash_zones_captured_*.json"))
-    files = [f for f in files if f.stem.split("_")[-1] <= str(target_date)]
-    if not files:
-        return {}, None
-    d = json.loads(files[-1].read_text())
-    return d.get("wind_profiles") or {}, files[-1].stem.split("_")[-1]
 
 
 def _velocity(track: list[dict], i: int, window_s: float = 2.0) -> tuple[float, float]:
@@ -130,19 +118,16 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
         x, y = latlon_to_ft(s.lat, s.lon, pad_lat, pad_lon)
         track.append({"t": (s.t - t_ref).total_seconds(), "alt": alt_of(s), "x": x, "y": y, "sats": s.sats})
 
-    # Wind members: HRRR analysis "actual" + each forecast model, blended to the
-    # time at the top of the descent.
+    # Wind: the HRRR analysis "actual" only (user, 2026-12-04). Real flights are
+    # analysed after the fact, when the analysis exists, so that's the
+    # comparison; forecasts aren't compared here, for now. Blended to the time
+    # at the top of the descent. Kept as a one-entry `members` dict so a
+    # forecast comparison could be added back without reshaping the file.
     _, actual_by_hour = sz.compute_actual_points(site_id, target_date)
-    members = {}
-    if actual_by_hour:
-        members["actual"], meta_a = _blend_by_time(actual_by_hour, gps[0].t)
-    fc_by_hour, capture = _forecast_profiles(site_id, target_date)
-    if fc_by_hour:
-        models = sorted({m for h in fc_by_hour.values() for m in h})
-        for m in models:
-            hourly = {h: v[m] for h, v in fc_by_hour.items() if m in v and len(v[m]) >= 2}
-            if hourly:
-                members[m], _ = _blend_by_time(hourly, gps[0].t)
+    if not actual_by_hour:
+        raise ValueError(f"no HRRR-analysis pull for {site_id} {target_date} (pull_historical.py) -- nothing to compare against")
+    actual_profile, blend_meta = _blend_by_time(actual_by_hour, gps[0].t)
+    members = {"actual": actual_profile}
 
     # Spans between consecutive fixes, split into band pieces.
     spans = []
@@ -222,7 +207,7 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
         "local_only": "Contains the GPS track: never publish (see flight_analysis.py).",
         "band_ft": BAND_FT, "gap_s": GAP_S, "altitude_source": altitude_source,
         "descent_start_local": gps[0].t.strftime("%H:%M:%S"), "landed_local": gps[-1].t.strftime("%H:%M:%S"),
-        "forecast_capture": capture,
+        "wind": {"source": "HRRR analysis (actual)", **blend_meta},
         "members": list(members),
         "model_levels_ft": {m: [round(r[0]) for r in p] for m, p in members.items()},
         "track": [[round(p["t"], 2), round(p["alt"], 1), round(p["x"], 1), round(p["y"], 1), p["sats"]] for p in track],

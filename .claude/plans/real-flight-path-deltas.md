@@ -103,8 +103,12 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       delta| / σ_band. Colour bands by z (inside 1σ / 1-2σ / >2σ). In 2D, the 1σ region is an
       ellipse. A 1σ ellipse holds about 39% of outcomes, not 68%; 68% needs about 1.5σ. Label the colour
       classes by what they really contain.
-- [ ] **Local-only visual** (user, 2026-12-03): GPS track + fix-by-fix deltas go to a gitignored
-      local file. The 3D History view draws them only when that file is present.
+- [x] **Local analysis file** (2026-12-04): `flight_analysis.py` via `analyze_real_flight.py ... --analysis`
+      → `site/data/<site>/real_flights/analysis/<stem>_analysis.json` (gitignored). Per-fix re-anchored
+      sims, 250 ft bands (gap bands flagged), accumulated deltas, track.
+- [ ] Flight analysis UI: button in the real-flight box, analysis mode on the main page (collapsible
+      panels: summary, charts E/N velocity + error + accumulated, band table), 3D track + arrows
+      (gap bands dashed), weather hidden, time set to the flight's.
 - [x] NMEA loader (2026-12-03): `load_nmea()` + CLI `nmea`, boost-blackout handling, fallback
       main-deploy detector. Pawhuska runs end to end (output to scratch only).
 - [x] Publish Pawhuska's re-run summary (2026-12-04, user OK): from the GPS log, on main after merge.
@@ -128,6 +132,14 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       list, so every current loader (AIM XTRA, BlueRaven, Fluctus, Deluxe) benefits.
 
 ## Decisions
+- 2026-12-04 (user): the fix-by-fix delta compares against the **HRRR "actual" only**, not forecasts
+  (real flights are analysed after the fact, when the analysis exists), for now. The analysis
+  blends the actual between the bracketing hours of the real descent time (10:00/11:00 for Pawhuska).
+- 2026-12-04 (user): UI is a "Flight analysis" button on a clicked real flight. It loads the analysis
+  onto the main page in collapsible panels, hides day-long weather that no longer applies, and
+  sets time to the flight's. The analysis file is separate, loaded only on request, generated
+  locally (`--analysis`), and gitignored for now. Arrows: real compared to sim, one per 250 ft band.
+  Bands inside a GPS gap still get an arrow, dashed/faded, with the gap-average rate.
 - 2026-12-04 (user): when GPS has no clean signal around apogee (common: lost lock under boost),
   baro apogee is valid and used, and there's no apogee velocity (the re-sim starts from rest).
 - 2026-12-03 (user): GPS tracks and fix-by-fix deltas stay **local only**, never published.
