@@ -12,9 +12,9 @@
 | Pad-drag range raised to 2km | done | medium | refinement | plans-archive/pad-drag-range-2km.md | 2026-10-12 |
 | Clickable real-flights list (History) | done | medium | new-feature | plans-archive/real-flights-list.md | 2026-10-12 |
 | Black Rock (BALLS) site + ultra-high-altitude ceiling | backlog | medium | new-feature | black-rock-high-altitude-site.md | 2026-12-03 |
-| Descent physics upgrade (vector easing, shear, apogee velocity, Coriolis) | in-progress | high | refinement | descent-physics-upgrade.md | 2026-12-03 |
+| Descent physics upgrade (vector easing, shear, apogee velocity, Coriolis) | in-progress | high | refinement | descent-physics-upgrade.md | 2026-12-04 |
 | High-altitude backtest (BALLS tracks vs. reanalysis) | backlog | medium | new-feature | high-altitude-backtest.md | 2026-12-03 |
 | Multi-stage recovery as one flight | backlog | low | new-feature | multi-stage-recovery.md | 2026-12-03 |
 | Time-of-day playback + on-map time overlay | backlog | medium | new-feature | time-playback-and-overlay.md | 2026-12-03 |
-| Real-flight path deltas (GPS track vs. model, per altitude band) | in-progress | high | new-feature | real-flight-path-deltas.md | 2026-12-03 |
+| Real-flight path deltas (GPS track vs. model, per altitude band) | in-progress | high | new-feature | real-flight-path-deltas.md | 2026-12-04 |
 | Probabilistic landing zones | deferred | low | new-feature | probabilistic-landing-zones.md | 2026-12-03 |

@@ -1,7 +1,7 @@
 Status: in-progress
 Priority: high
 Type: new-feature
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
 # Real-flight path deltas: where along the descent does the model go wrong?
 
@@ -82,9 +82,9 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       most of the drogue at normal altitudes), track velocity ≈ wind. Back out the real wind
       per band and compare it with each model's wind at that altitude: speed error, direction error,
       and whether a direction change in the real track falls *inside* a model's level gap.
-- [ ] Feed the real apogee horizontal velocity (from GPS) into the re-simulation via
-      `apogee_vel_ftps` (follow-up from descent-physics-upgrade, which currently passes zero for
-      real flights).
+- [x] Feed the real apogee horizontal velocity (from GPS) into the re-simulation (2026-12-04):
+      `gps_horizontal_velocity()`, a least-squares slope of position over ±2 s, passed as
+      `start_vel_ftps` in `analyze()` and recorded as `apogee.horizontal_velocity_ftps`.
 - [ ] Descent-rate check per band: measured vs. the rate the sim used (`check_density_scaling()`
       already does part of this). Rate error also shows up as position error, so separate it out.
 - [ ] Data-quality flags per flight and per band: GPS fix gaps, satellite count, sample rate,

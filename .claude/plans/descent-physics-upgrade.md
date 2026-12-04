@@ -1,7 +1,7 @@
 Status: in-progress
 Priority: high
 Type: refinement
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
 # Descent physics upgrade: vector wind easing, shear, apogee velocity, Coriolis
 
@@ -42,12 +42,13 @@ velocity vector → Cd/CdA inputs → Coriolis → adaptive stepping → velocit
 - [x] Test case: a directional-reversal layer must drive velocity through zero and out the
       other side, not just decay toward it. Done: `test_reversal_interpolates_through_calm`,
       `test_shear_easing_magnitude`.
-- [~] Accept an **apogee velocity vector** (default zero horizontal), not just an altitude. It's
+- [x] Accept an **apogee velocity vector** (default zero horizontal), not just an altitude. It's
       the dominant term for lofted flights (vertical drop from 400k: 5.2 mi; with 1,000 m/s horizontal: 93.5 mi). The
       rocketry integration's `ASCENT_RESULTS` already carries per-model ascent paths, so derive the
       vector at apogee from the last path samples where available. Done for the sim:
-      `apogeeVelFtps` on both ports, fed from rocketry via `ascentApogeeVelocityFtps()`. Real flights
-      (`analyze_real_flight.py`) still pass zero; that's a follow-up.
+      `apogeeVelFtps` on both ports, fed from rocketry via `ascentApogeeVelocityFtps()`. Real GPS
+      flights (`analyze()`) now pass the GPS-measured vector (2026-12-04). Inferred-apogee paths
+      (no-GPS, partial-GPS, manual) and History/actuals have no source, so they start from rest.
 - [ ] Make drogue **CdA** (or β) explicit for high flights. Above the canopy phase, descent rate becomes an output
       rather than an input. Keep today's rate inputs as the UI for normal flights and derive
       β from them (β = v²ρ/(2g)).
