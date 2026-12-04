@@ -114,6 +114,94 @@ def test_privacy_catches_a_stray_point_and_text():
         assert want.lower() in joined.lower(), (want, problems)
 
 
+def test_no_gps_flight_has_events_and_sim_only():
+    f = _flight()
+    f.fixes = []
+    path = _write(f)
+    back = fk.read_flight_kml(path)
+    assert back.fixes == [] and len(back.events) == 3 and back.baro_series == f.baro_series
+    root = ET.parse(path).getroot()
+    assert not [pm for pm in root.iter(f"{{{fk.KML_NS}}}Placemark") if pm.findtext(f"{{{fk.KML_NS}}}styleUrl") == "#gps"]
+    assert fk.check_privacy(path, T0, T0 + timedelta(seconds=120), rail_s=6) == []
+
+
+def test_tracker_agl_fix_fields():
+    """Deluxe / AIM XTRA: the tracker's own pad-zeroed AGL, no GPS MSL altitude, no pad MSL in meta."""
+    f = _flight()
+    f.meta.pop("pad_gps_alt_msl_ft")
+    for x in f.fixes:
+        x.agl_ft, x.vert_speed_fps, x.gps_alt_msl_ft, x.baro_agl_ft = (x.baro_agl_ft or 0.0) + 0.125, -12.345, None, None
+    path = _write(f)
+    back = fk.read_flight_kml(path)
+    assert all(abs(a.agl_ft - b.agl_ft) < 0.001 and b.vert_speed_fps == -12.345 and b.gps_alt_msl_ft is None
+               for a, b in zip(f.fixes, back.fixes))
+    names = {a.get("name") for a in ET.parse(path).getroot().iter(f"{{{fk.GX_NS}}}SimpleArrayData")}
+    assert "agl_ft" in names and "gps_alt_msl_ft" not in names  # only fields the flight has
+
+
+def _local(pattern):
+    """A raw log by glob (raw file names stay out of the repo: some carry initials)."""
+    import glob
+    m = glob.glob(os.path.join("data", "actuals", "**", pattern), recursive=True)
+    return m[0] if len(m) == 1 else None
+
+
+def _key_fields(s):
+    return (s["apogee"], s["launch"], s["landing"], s.get("main_deploy"), s["descent_rates_ground_equivalent_fps"],
+            s.get("predicted_landing_offset_from_pad_ft"), s["delta_from_predictions"].get("self_simulated_boost_adjusted"))
+
+
+def test_local_flights_kml_rebuilds_the_raw_summary():
+    """Local only: every converter, raw log -> summary == raw log -> KML -> summary. Skips missing logs."""
+    import analyze_real_flight as arf
+    import flight_kml_convert as fkc
+    cases = []
+    p = _local("*deluxe*.csv")
+    if p:
+        def hearne(p=p):
+            day = date(2026, 7, 11)
+            sm, base = arf.load_deluxe_tracker_csv(p, "12:10", ("12:11:00", "12:12:16"))
+            ex = {}
+            s = arf.analyze("hearne", day, sm, base, extras=ex)
+            return "hearne", day, s, fkc.kml_from_gps_full("hearne", day, sm, base, s, "Test", ex, "Deluxe tracker (GPS)", "tracker AGL")
+        cases.append(hearne)
+    for mot in ("J270", "J435"):
+        p = _local(f"{mot}_AIM_XTRA*.csv")
+        if p:
+            def aim(p=p):
+                day = date(2026, 7, 25)
+                sm, base = arf.load_aim_xtra_csv(p)
+                ex = {}
+                s = arf.analyze("tripoli_houston_south", day, sm, base, extras=ex)
+                return "tripoli_houston_south", day, s, fkc.kml_from_gps_full("tripoli_houston_south", day, sm, base, s, "Test", ex, "AIM XTRA", "AIM XTRA AGL")
+            cases.append(aim)
+    p = _local("*.fbb")
+    if p:
+        def fluctus(p=p):
+            day, fx, ex = date(2026, 8, 1), {}, {}
+            sm, base, rla, rlo, lla, llo, *anc = arf.load_fluctus_fbb(p, "11:26:00", day, extras=fx)
+            s = arf.analyze_partial_gps("hutto", day, sm, rla, rlo, lla, llo, *anc, landing_note=fkc.FLUCTUS_LANDING_NOTE, extras=ex)
+            return "hutto", day, s, fkc.kml_from_fluctus("hutto", day, sm, base, (rla, rlo), (lla, llo), tuple(anc), s, "Test", ex, fx)
+        cases.append(fluctus)
+    p = _local("*_LR_07-04-2026*.csv")
+    if p:
+        def no_gps(p=p):
+            day, ex = date(2026, 7, 4), {}
+            rail, land = (30.677451, -97.142654), (30.682651, -97.146858)
+            sm = arf.load_blueraven_lr_csv(p)
+            s = arf.analyze_no_gps("apache_pass", day, sm, *rail, *land, extras=ex)
+            return "apache_pass", day, s, fkc.kml_from_no_gps("apache_pass", day, sm, rail, land, s, "Test", ex, "BlueRaven (baro)")
+        cases.append(no_gps)
+    if not cases:
+        print("  (skipped: no raw logs present)")
+    for make in cases:
+        site, day, raw, k = make()
+        path = fkc.write_file(k, os.path.join(tempfile.mkdtemp(), "t.kml"))  # privacy check runs here
+        back, _, _ = fkc.summary_from_kml(fk.read_flight_kml(path), site, day)
+        assert _key_fields(back) == _key_fields(raw), (make.__name__, site)
+        assert k.sim_paths and k.sim_paths[0].points[-1][3] == 0.0
+
+
 def test_pawhuska_kml_matches_raw_logs():
     """Local only: needs the raw logs (gitignored). Skipped elsewhere."""
     import analyze_real_flight as arf

@@ -63,22 +63,30 @@ One `.kml` per flight, KML 2.2 + Google's `gx:` extension (Google Earth reads it
 - [ ] Converters (`--to-kml`) from each loader, one flight at a time, checking the KML-driven summary
       and analysis match the raw-driven ones:
   - [x] Pawhuska (NMEA + Eggtimer baro, 2026-12-04: summary exact, analysis within last rounding digit): GPS lost liftoff → ~16 s past apogee
-  - [ ] Hearne (Deluxe CSV)
-  - [ ] J270 / J435 (AIM XTRA CSV)
-  - [ ] Hutto (Fluctus .fbb, gaps): returns every real fix
-  - [ ] Apache Pass (BlueRaven, no GPS track): events/pins only
+  - [x] Hearne (Deluxe CSV), 2026-12-04: KML summary == raw summary
+  - [x] J270 / J435 (AIM XTRA CSV), 2026-12-04: same
+  - [x] Hutto (Fluctus .fbb, gaps), 2026-12-04: same; fixes before the sim anchor dropped (no 3D lock)
+  - [x] Apache Pass + Hutto H128W (BlueRaven, no GPS track), 2026-12-04: events + sim only
 - [ ] Open each in Google Earth (user) to check it reads as expected
 - [ ] Viewer: load the GPS track from the published KML; analysis built from it, published alongside
-- [ ] Publish on main after merge (cron rule: feature branches stay out of site/data)
+- [ ] Publish on main after merge (cron rule: feature branches stay out of site/data): KMLs, summaries
+      republished from them, analyses (user, 2026-12-04: "start putting these to the main repo")
 
 ## Decisions
 - 2026-12-04 (user): KML over GPX. GPX vs KML test on Pawhuska stays on hold unless KML falls short.
 - 2026-12-04 (user): publish converted, trimmed KMLs; raw logs stay local.
+- 2026-12-04: converters live in `flight_kml_convert.py`, one per analysis path (gps_full, fluctus_partial,
+  no_gps, gps_baro_partial). Each KML carries exactly the inputs its path needs, so `kml` ingest rebuilds
+  the summary with no raw log.
+- 2026-12-04: GPS lost/regained events only for gaps >= 10 s; every gap > 2.5 s still breaks the track.
+- 2026-12-04: rocket names = motor designations where the real name isn't known (user can rename).
+- 2026-12-04: analysis files published (gitignore entry removed), since the track is public in the KML.
 - 2026-12-04 (user): track coordinates use baro altitude (+ site elevation) where a baro log exists;
   GPS altitude stays in the per-fix data.
 
 ## Detours
-- (none yet)
+- 2026-12-04: privacy check failed J435 because landing_local is whole seconds and the last fix was at
+  :11.521; the check now allows up to 1 s past it.
 
 ## Open questions
 - ~~Rocket/motor names in the KML?~~ Answered 2026-12-04 (user): rocket name + launch time in the file

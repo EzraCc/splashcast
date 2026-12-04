@@ -373,7 +373,7 @@ def write_summary(out_path: str, summary: dict) -> None:
         json.dump(summary, f, indent=2)
 
 
-def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground_agl_baseline: float, wind_hour_a: int = 11, wind_hour_b: int = 13, altitude_bucket: int | None = None) -> dict:
+def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground_agl_baseline: float, wind_hour_a: int = 11, wind_hour_b: int = 13, altitude_bucket: int | None = None, extras: dict | None = None) -> dict:
     """Full pipeline: segment the flight, derive real rates, blend the real
     wind profile to the real launch time, re-simulate, and compare against
     everything already published for this site/date. `samples` must already
@@ -452,6 +452,11 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
     descent_only_delta = _delta(sim_x, sim_y, real_x_ft, real_y_ft, real_dist_ft)
 
     total_x, total_y = apogee_x_ft + sim_x, apogee_y_ft + sim_y
+    if extras is not None:  # the same sim as a path, for the standard flight KML
+        extras.update(sim_path=descent_sim_path(blended_profile, apogee.agl_ft, phases, site_elev_ft, config.SITES[site_id]["lat"],
+                                                (apogee_x_ft, apogee_y_ft), start_vel=(apogee_vx, apogee_vy)),
+                      sim_apogee_t=apogee.t, sim_start="measured apogee (GPS)",
+                      sim_wind=f"HRRR analysis {wind_hour_a:02d}:00/{wind_hour_b:02d}:00 at {apogee.t.strftime('%H:%M')}")
     # total_x/total_y - real_x_ft/real_y_ft reduces to sim_x/sim_y -
     # (real_x_ft - apogee_x_ft)/(real_y_ft - apogee_y_ft) -- i.e. purely
     # predicted-vs-actual descent drift, apogee cancels out of it exactly --
@@ -546,7 +551,8 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
 def analyze_no_gps(site_id: str, target_date: date, samples: list[FlightSample],
                     rail_lat: float, rail_lon: float, landing_lat: float, landing_lon: float,
                     wind_hour_a: int = 11, wind_hour_b: int = 13, altitude_bucket: int | None = None,
-                    landing_note: str = "Hand-recorded GPS pin at the recovery site (this altimeter has no onboard GPS) -- not extrapolated from a track.") -> dict:
+                    landing_note: str = "Hand-recorded GPS pin at the recovery site (this altimeter has no onboard GPS) -- not extrapolated from a track.",
+                   extras: dict | None = None) -> dict:
     """Same reusable core as analyze() -- segmentation, ground-referenced
     descent-rate derivation, wind-time blending, re-simulation, scoring --
     for altimeters with no GPS at all (e.g. a BlueRaven; see
@@ -646,6 +652,10 @@ def analyze_no_gps(site_id: str, target_date: date, samples: list[FlightSample],
     # deliberately no self_simulated_* accuracy figure for this reason; the
     # T-0 model-forecast comparisons remain the only real scoring here.
     pred_x, pred_y = float(est_x + sim_x), float(est_y + sim_y)
+    if extras is not None:  # the same sim as a path, for the standard flight KML
+        extras.update(sim_path=descent_sim_path(blended_profile, apogee.agl_ft, phases, site_elev_ft, config.SITES[site_id]["lat"], (est_x, est_y)),
+                      sim_apogee_t=apogee.t, sim_start="estimated apogee, solved so the sim lands on the landing pin",
+                      sim_wind=f"HRRR analysis {wind_hour_a:02d}:00/{wind_hour_b:02d}:00 at {apogee.t.strftime('%H:%M')}")
 
     if altitude_bucket is None:
         altitude_bucket = nearest_altitude_bucket(site_id, target_date, apogee.agl_ft)
@@ -838,7 +848,7 @@ def analyze_manual(site_id: str, target_date: date, apogee_agl_ft: float, launch
 
 # --- Tracker-specific loaders (expect more of these / replacements later) ---
 
-def descent_sim_path(profile, apogee_agl_ft, phases, site_elev_ft, lat_deg, start_xy, step_ft=100.0):
+def descent_sim_path(profile, apogee_agl_ft, phases, site_elev_ft, lat_deg, start_xy, step_ft=100.0, start_vel=(0.0, 0.0)):
     """The descent sim (sz.simulate(), same phases) traced as a path: one
     point every step_ft and at each phase boundary, as (seconds after
     apogee, AGL ft, x ft east, y ft north of the pad). Each point is a full
@@ -863,7 +873,8 @@ def descent_sim_path(profile, apogee_agl_ft, phases, site_elev_ft, lat_deg, star
                 t += d / sz.descent_rate_at(z - d / 2, rate_at(z - d / 2), site_elev_ft)
                 z -= d
         clipped = [(r, top, max(bot, h)) for r, top, bot, *_ in phases if top > h]
-        x, y = sz.simulate(profile, apogee_agl_ft, clipped, site_elev_ft, lat_deg=lat_deg) if clipped else (0.0, 0.0)
+        x, y = (sz.simulate(profile, apogee_agl_ft, clipped, site_elev_ft, start_vel_ftps=start_vel, lat_deg=lat_deg)
+                if clipped else (0.0, 0.0))
         out.append((round(t, 2), h, start_xy[0] + float(x), start_xy[1] + float(y)))
     return out
 
@@ -949,6 +960,7 @@ def analyze_partial_gps(site_id: str, target_date: date, samples: list[FlightSam
         extras["sim_path"] = descent_sim_path(blended_profile, apogee.agl_ft, phases, site_elev_ft,
                                               config.SITES[site_id]["lat"], (est_x, est_y))
         extras["sim_apogee_t"] = apogee.t
+        extras["sim_start"] = f"estimated apogee, back-solved from the first descent GPS fix ({anchor_t.strftime('%H:%M:%S')}, {anchor_agl_ft:,.0f} ft)"
         extras["sim_wind"] = f"HRRR analysis {wind_hour_a:02d}:00/{wind_hour_b:02d}:00 at {apogee.t.strftime('%H:%M')}"
 
     # Denominator for the accuracy delta below: how far the wind actually
@@ -1163,7 +1175,7 @@ def load_blueraven_lr_csv(path: str) -> list[FlightSample]:
     return samples[::step]
 
 
-def load_fluctus_fbb(path: str, launch_time_local: str, target_date: date) -> tuple[list[FlightSample], float, float, float, float, float, datetime, float, float, float]:
+def load_fluctus_fbb(path: str, launch_time_local: str, target_date: date, extras: dict | None = None) -> tuple[list[FlightSample], float, float, float, float, float, datetime, float, float, float]:
     """A Fluctus Blackbox (.fbb) export, parsed directly -- NOT the companion
     CSV export some Fluctus devices also produce. Confirmed on the first real
     flight run through this that the CSV silently *backward*-fills its own
@@ -1314,6 +1326,14 @@ def load_fluctus_fbb(path: str, launch_time_local: str, target_date: date) -> tu
     step = max(1, round(1.0 / sample_interval_s))
     samples = samples[::step]
 
+    if extras is not None:  # the real GPS fixes, rail -> landing, for the standard flight KML
+        def at(r):
+            return wall_clock_anchor + timedelta(seconds=(r["t_ms"] - launch_t_ms) / 1000.0)
+        extras["gps_fixes"] = [dict(t=at(r), lat=r["lat"], lon=r["lng"], gps_alt_msl_ft=r["altmsl"] * 3.28084 if r["altmsl"] is not None else None,
+                                    baro_agl_ft=r["baro_m"] * 3.28084)
+                               for r in [rail_fix] + [r for r in distinct_after_launch if r["t_ms"] <= landing_fix["t_ms"]]]
+        extras["launch_t"] = at(records[launch_idx])
+        extras["landing_t"] = at(landing_fix)
     apogee_anchor_t = wall_clock_anchor + timedelta(seconds=(apogee_anchor_fix["t_ms"] - launch_t_ms) / 1000.0)
     apogee_anchor_agl_ft = apogee_anchor_fix["baro_m"] * 3.28084
 
@@ -1665,177 +1685,10 @@ def summarize_gps_baro(site_id: str, target_date: date, gps: list[FlightSample],
     return summary
 
 
-KML_RAIL_S = 10.0  # seconds of rail fixes kept before liftoff (launch position)
-COMPASS_16 = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
+# Standard flight KML converters live in flight_kml_convert.py (one per analysis path).
+from flight_kml_convert import KML_RAIL_S, rocket_name as kml_rocket_name, kml_from_gps_baro  # noqa: E402,F401
+from flight_kml_convert import write_file as write_flight_kml_file, gps_baro_inputs as gps_baro_from_kml  # noqa: E402,F401
 
-
-def kml_rocket_name(args) -> str:
-    """--name, or asked for: rocket names are user-defined (drag races fly the
-    same kit side by side)."""
-    name = getattr(args, "name", None)
-    if not name:
-        try:
-            name = input("Rocket name for the KML file name (e.g. 98mm Alien Interceptor): ").strip()
-        except EOFError:
-            name = ""
-    if not name:
-        raise SystemExit("--to-kml needs a rocket name (--name)")
-    return name
-
-
-def kml_from_gps_baro(site_id, target_date, gps, info, binfo, board, cross, summary, rocket_name, extras=None):
-    """Standard flight KML for a GPS + baro flight: GPS fixes trimmed to
-    KML_RAIL_S before liftoff -> landing, baro AGL per fix, the full-rate baro
-    series (it drives apogee and rates), and events."""
-    import flight_kml as fkml
-    site = config.SITES[site_id]
-    lift = next(x for x in gps if x.t.strftime("%H:%M:%S") >= info["liftoff_local"])
-    landing = gps[-1]
-    pad_msl = info["pad_gps_alt_msl_ft"]
-    alt_at = binfo["alt_at"]
-    baro_end = lift.t + timedelta(seconds=binfo["series"][-1][0])
-    kept = [x for x in gps if lift.t - timedelta(seconds=KML_RAIL_S) <= x.t <= landing.t]
-    fixes = [fkml.Fix(t=x.t, lat=x.lat, lon=x.lon, gps_alt_msl_ft=round(x.agl_ft + pad_msl, 2),
-                      baro_agl_ft=round(alt_at(x.t), 2) if lift.t <= x.t <= baro_end else None,
-                      sats=x.sats, hdop=x.hdop, horz_speed_fps=round(x.horzv_fps, 2), heading_deg=round(x.heading_deg, 1))
-             for x in kept]
-
-    def agl(f):
-        return f.baro_agl_ft if f.baro_agl_ft is not None else f.gps_alt_msl_ft - pad_msl
-
-    def latlon(off):
-        dlat, dlon = sz.ft_to_dlatlon(off["x"], off["y"], site["lat"])
-        return site["lat"] + dlat, site["lon"] + dlon
-
-    # Terse data lines (user, 2026-12-04): whoever has the file got it from
-    # splashcast and knows the mapping. Distances are from the rail.
-    rail = summary["launch"]["offset_from_pad_ft"]
-
-    def from_rail(off):
-        x, y = off["x"] - rail["x"], off["y"] - rail["y"]
-        brg = (math.degrees(math.atan2(x, y)) + 360) % 360
-        return math.hypot(x, y), brg
-
-    def polar_txt(off):
-        d, brg = from_rail(off)
-        return f"{d:,.0f} ft {brg:03.0f}\u00b0 {COMPASS_16[round(brg / 22.5) % 16]}"
-
-    ap_t = lift.t + timedelta(seconds=binfo["apogee_T_s"])
-    anchor = summary["source_data"]["anchor"]
-    ev = [fkml.Event(lift.t, "launch", lift.lat, lift.lon, 0.0, "gps", "GPS")]
-    segs = fkml.segments(fixes)
-    for s_prev, s_next in zip(segs, segs[1:]):
-        a_, b_ = s_prev[-1], s_next[0]
-        gap = (b_.t - a_.t).total_seconds()
-        why = f"boost, {info.get('boost_min_sats')} sats" if a_.t < ap_t else "descent"
-        ev.append(fkml.Event(a_.t, "gps_lost", a_.lat, a_.lon, agl(a_), "gps", f"{gap:.0f} s gap ({why})"))
-        ev.append(fkml.Event(b_.t, "gps_regained", b_.lat, b_.lon, agl(b_), "gps",
-                             "first descent fix (sim anchor)" if a_.t < ap_t else f"after {gap:.0f} s"))
-    ap = summary["apogee"]
-    ap_lat, ap_lon = latlon(ap["offset_from_pad_ft"])
-    ev.append(fkml.Event(ap_t, "apogee", ap_lat, ap_lon, binfo["apogee_ft"], "estimated",
-                         f"{board.capitalize()} baro"
-                         + (f"; {cross['board'].capitalize()} {cross['apogee_ft']:,.0f} ft" if cross else "")
-                         + f". Position back-solved from the {anchor['time_local']} fix; {polar_txt(ap['offset_from_pad_ft'])} from rail"))
-    md = summary.get("main_deploy") or {}
-    if md.get("time_local"):
-        t_md = datetime.combine(target_date, datetime.strptime(md["time_local"], "%H:%M:%S.%f").time())
-        near = min(kept, key=lambda x: abs((x.t - t_md).total_seconds()))
-        ev.append(fkml.Event(t_md, "main", near.lat, near.lon, md["altitude_agl_ft"], "baro",
-                             f"baro rate change; position from fix {abs((near.t - t_md).total_seconds()):.1f} s away"))
-    land_off = summary["landing"]["offset_from_pad_ft"]
-    ev.append(fkml.Event(landing.t, "landing", landing.lat, landing.lon, 0.0, "gps", f"GPS; {polar_txt(land_off)} from rail"))
-
-    rates = summary["descent_rates_ground_equivalent_fps"]
-    pred = summary.get("predicted_landing_offset_from_pad_ft")
-    d_real, b_real = from_rail(land_off)
-    lines = [f"Launch {lift.t.strftime('%H:%M:%S')} \u00b7 landing {landing.t.strftime('%H:%M:%S')}",
-             f"Apogee {binfo['apogee_ft']:,.0f} ft ({board.capitalize()} baro"
-             + (f"; {cross['board'].capitalize()} {cross['apogee_ft']:,.0f}" if cross else "") + "), position estimated",
-             f"Drogue {rates['drogue']['mean']:.0f} fps \u00b7 main {md.get('altitude_agl_ft', 0):,.0f} ft, {rates['main']['mean']:.0f} fps",
-             f"Landing (GPS): {polar_txt(land_off)} from rail"]
-    sim_lines = []
-    if pred:
-        d_sim, b_sim = from_rail(pred)
-        dd = d_real - d_sim
-        dbrg = ((b_real - b_sim + 540) % 360) - 180
-        delta = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]["ft"]
-        sim_lines = [f"Sim landing: {polar_txt(pred)} from rail",
-                     f"\u0394 {delta:,.0f} ft apart: {abs(dd):,.0f} ft {'farther' if dd >= 0 else 'closer'}, {abs(dbrg):.0f}\u00b0 {'cw' if dbrg > 0 else 'ccw'}",
-                     f"Sim starts at the estimated apogee, back-solved from the first descent GPS fix "
-                     f"({anchor['time_local']}, {anchor['baro_agl_ft']:,.0f} ft). Ascent not simulated (GPS lost on boost)."]
-    lines += sim_lines
-    lines.append("Track altitude: baro AGL + site elevation; GPS where no baro")
-
-    meta = {
-        "title": f"{rocket_name} \u00b7 {lift.t.strftime('%H:%M')}",
-        "description": "\n".join(lines),
-        "format": fkml.FORMAT,
-        "site_id": site_id,
-        "date": target_date.isoformat(),
-        "launch_local": lift.t.strftime("%H:%M:%S"),
-        "landing_local": landing.t.strftime("%H:%M:%S"),
-        "timezone": config.SITE_TZ,
-        "rocket_name": rocket_name,
-        "site_elev_ft": round(site["elev_m"] * fkml.FT_PER_M, 1),
-        "pad_gps_alt_msl_ft": pad_msl,
-        "altitude_source": f"baro ({board}), else GPS",
-        "recorders": ["GPS (NMEA 0183)", f"Eggtimer {board.capitalize()}"],
-        "summary_method": "gps_baro_partial",
-        "baro_board": board,
-        "baro_cross_check": cross,
-        "gps_info": info,
-        "trimmed": f"rail ({KML_RAIL_S:.0f} s) to landing",
-        "converter": "analyze_real_flight.py --to-kml",
-    }
-    sims = []
-    if extras and extras.get("sim_path"):
-        t_ap = extras["sim_apogee_t"]
-        pts = [(t_ap + timedelta(seconds=ts), *latlon({"x": x, "y": y}), h) for ts, h, x, y in extras["sim_path"]]
-        sims.append(fkml.SimPath(
-            name="Sim (HRRR analysis)",
-            description="\n".join([f"From estimated apogee {binfo['apogee_ft']:,.0f} ft; drogue {rates['drogue']['mean']:.0f} fps, "
-                                    f"main {md.get('altitude_agl_ft', 0):,.0f} ft at {rates['main']['mean']:.0f} fps",
-                                    f"Wind: {extras['sim_wind']}", *sim_lines[:2]]),
-            points=pts))
-    return fkml.FlightKML(meta=meta, fixes=fixes, events=ev, baro_series=binfo["series"], sim_paths=sims)
-
-
-def write_flight_kml_file(fk, explicit_path=None) -> str:
-    """Writes to real_flights/tracks/<date>/<HHMM>_<rocket>.kml (seconds added
-    if a different flight already has that name), then runs the privacy check;
-    a failed check stops the run."""
-    import flight_kml as fkml
-    m = fk.meta
-    day = date.fromisoformat(m["date"])
-    launch = datetime.combine(day, datetime.strptime(m["launch_local"], "%H:%M:%S").time())
-    landing = datetime.combine(day, datetime.strptime(m["landing_local"], "%H:%M:%S").time())
-    if explicit_path:
-        path = Path(explicit_path)
-    else:
-        d = config.SITE_DIR / "data" / m["site_id"] / "real_flights" / "tracks" / m["date"]
-        d.mkdir(parents=True, exist_ok=True)
-        path = d / fkml.file_name(launch, m["rocket_name"])
-        if path.exists() and fkml.read_flight_kml(str(path)).meta.get("launch_local") != m["launch_local"]:
-            path = d / fkml.file_name(launch, m["rocket_name"], with_seconds=True)
-    fkml.write_flight_kml(str(path), fk)
-    problems = fkml.check_privacy(str(path), launch, landing, rail_s=KML_RAIL_S + 1)
-    if problems:
-        raise SystemExit(f"privacy check failed for {path}: " + "; ".join(problems))
-    return str(path)
-
-
-def gps_baro_from_kml(fk) -> tuple[list[FlightSample], dict, list[FlightSample], dict]:
-    """Inverse of kml_from_gps_baro(): the inputs summarize_gps_baro() needs."""
-    m = fk.meta
-    day = date.fromisoformat(m["date"])
-    gps = [FlightSample(t=f.t, agl_ft=f.gps_alt_msl_ft - m["pad_gps_alt_msl_ft"], lat=f.lat, lon=f.lon,
-                        horzv_fps=f.horz_speed_fps or 0.0, heading_deg=f.heading_deg or 0.0, sats=f.sats, hdop=f.hdop)
-           for f in fk.fixes]
-    info = dict(m["gps_info"])
-    lift_t = datetime.combine(day, datetime.strptime(m["launch_local"], "%H:%M:%S").time())
-    baro, binfo = eggtimer_from_series(fk.baro_series, lift_t, m["baro_board"])
-    return gps, info, baro, binfo
 
 if __name__ == "__main__":
     import argparse
@@ -1854,8 +1707,12 @@ if __name__ == "__main__":
     p_deluxe.add_argument("--site", required=True, choices=list(config.SITES))
     p_deluxe.add_argument("--date", required=True, type=date.fromisoformat)
     p_deluxe.add_argument("--flight-start-after", required=True, help="HH:MM or HH:MM:SS -- skip the pre-launch idle period in the raw log")
+    p_deluxe.add_argument("--label", default=None)
     p_deluxe.add_argument("--baseline-window", nargs=2, required=True, metavar=("START", "END"), help="HH:MM:SS HH:MM:SS -- window right before liftoff to measure the tracker's own ground-level AGL reading")
     p_deluxe.add_argument("--out", default=None)
+    p_deluxe.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
+    p_deluxe.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
+    p_deluxe.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
     p_deluxe.add_argument("--analysis", action="store_true", help="also write the local-only fix-by-fix descent analysis (flight_analysis.py) next to the summary, under real_flights/analysis/ (gitignored)")
 
     p_br = sub.add_parser("blueraven", help="No-GPS altimeter (BlueRaven LR export) -- apogee/rates only, real launch/landing come from hand-recorded GPS pins")
@@ -1868,6 +1725,10 @@ if __name__ == "__main__":
     p_br.add_argument("--landing-lon", required=True, type=float)
     p_br.add_argument("--label", default=None, help="distinguishes multiple same-day flights in the output filename, e.g. a motor designation like J270")
     p_br.add_argument("--out", default=None)
+    p_br.add_argument("--recorder", default="BlueRaven", help="recorder name written to the KML (no serial numbers)")
+    p_br.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
+    p_br.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
+    p_br.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
 
     p_aim = sub.add_parser("aim_xtra", help="GPS-tracked flight (AIM XTRA simplified CSV) -- full boost+descent reconstruction, GPS through touchdown")
     p_aim.add_argument("csv_path")
@@ -1875,6 +1736,9 @@ if __name__ == "__main__":
     p_aim.add_argument("--date", required=True, type=date.fromisoformat)
     p_aim.add_argument("--label", default=None, help="distinguishes multiple same-day flights in the output filename, e.g. a motor designation like J270")
     p_aim.add_argument("--out", default=None)
+    p_aim.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
+    p_aim.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
+    p_aim.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
     p_aim.add_argument("--analysis", action="store_true", help="also write the local-only fix-by-fix descent analysis (flight_analysis.py) next to the summary, under real_flights/analysis/ (gitignored)")
 
     p_fluctus = sub.add_parser("fluctus", help="Fluctus Blackbox (.fbb) export -- barometer-only reconstruction (this altimeter's ascent-phase GPS never gets a real 3D lock); rail/landing GPS come from the file's own real fixes near its Launch/Touchdown tags, not hand pins")
@@ -1884,6 +1748,9 @@ if __name__ == "__main__":
     p_fluctus.add_argument("--launch-time-local", required=True, help="HH:MM or HH:MM:SS -- real reported liftoff time; the .fbb header's own timestamp is unreliable (confirmed wrong against this pipeline's first real flight)")
     p_fluctus.add_argument("--label", default=None, help="distinguishes multiple same-day flights in the output filename, e.g. a motor designation like J270")
     p_fluctus.add_argument("--out", default=None)
+    p_fluctus.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
+    p_fluctus.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
+    p_fluctus.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
 
     p_nmea = sub.add_parser("nmea", help="Raw NMEA 0183 GPS log (GGA+RMC, e.g. a GPS tracker's .TXT dump) -- full boost+descent reconstruction from GPS; altitude is GPS, not baro")
     p_nmea.add_argument("nmea_path")
@@ -1946,13 +1813,19 @@ if __name__ == "__main__":
                   + "".join(f"; {p['name']}: {p['oscillation_power_left_pct']}% osc. power left near T, {p['power_left_6_100_pct']}% over 6-100 s, {p['removed_rms_ft']} ft RMS removed, window {p['window_s']} s / {p['window_ft']} ft"
                             for p in v["phases"] if p["applied"]))
     args = parser.parse_args()
+    import flight_kml_convert as fkc
 
     out_path = out_path_for(args.site, args.date, args.out, getattr(args, "label", None))
 
     if args.tracker == "deluxe":
         samples, ground_baseline = load_deluxe_tracker_csv(args.csv_path, args.flight_start_after, tuple(args.baseline_window))
-        summary = analyze(args.site, args.date, samples, ground_baseline)
+        extras = {}
+        summary = analyze(args.site, args.date, samples, ground_baseline, extras=extras)
         write_summary(out_path, summary)
+        if args.to_kml:
+            fk = fkc.kml_from_gps_full(args.site, args.date, samples, ground_baseline, summary, kml_rocket_name(args), extras,
+                                       "Deluxe tracker (GPS)", "tracker AGL")
+            print(f"standard KML -> {write_flight_kml_file(fk, args.kml_out)}")
         maybe_write_analysis(args, out_path, summary, samples, lambda x: x.agl_ft - ground_baseline, "GPS (tracker AGL minus pad baseline)")
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft, "
@@ -1960,8 +1833,13 @@ if __name__ == "__main__":
               f"boost-adjusted error {headline['ft']}ft ({headline['pct_of_descent_drift']}% of actual descent drift)")
     elif args.tracker == "aim_xtra":
         samples, ground_baseline = load_aim_xtra_csv(args.csv_path)
-        summary = analyze(args.site, args.date, samples, ground_baseline)
+        extras = {}
+        summary = analyze(args.site, args.date, samples, ground_baseline, extras=extras)
         write_summary(out_path, summary)
+        if args.to_kml:
+            fk = fkc.kml_from_gps_full(args.site, args.date, samples, ground_baseline, summary, kml_rocket_name(args), extras,
+                                       "AIM XTRA (GPS + baro)", "AIM XTRA AGL")
+            print(f"standard KML -> {write_flight_kml_file(fk, args.kml_out)}")
         maybe_write_analysis(args, out_path, summary, samples, lambda x: x.agl_ft - ground_baseline, "AIM XTRA altitude AGL")
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft, "
@@ -1996,15 +1874,14 @@ if __name__ == "__main__":
     elif args.tracker == "kml":
         import flight_kml
         fk = flight_kml.read_flight_kml(args.kml_path)
-        if fk.meta.get("summary_method") != "gps_baro_partial":
-            raise SystemExit(f"KML ingest for summary_method={fk.meta.get('summary_method')!r} isn't wired up yet")
-        gps, info, baro, binfo = gps_baro_from_kml(fk)
-        summary = summarize_gps_baro(args.site, args.date, gps, info, baro, binfo, fk.meta["baro_board"], fk.meta.get("baro_cross_check"))
+        summary, samples, alt_of = fkc.summary_from_kml(fk, args.site, args.date)
         write_summary(out_path, summary)
-        maybe_write_analysis(args, out_path, summary, gps, lambda x: binfo["alt_at"](x.t), f"baro ({fk.meta['baro_board']})")
-        headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
-        print(f"from KML: apogee {summary['apogee']['altitude_agl_ft']}ft, landing {summary['landing']['offset_from_pad_ft']['dist']}ft from pad, "
-              f"boost-adjusted error {headline['ft']}ft ({headline['pct_of_descent_drift']}% of actual descent drift)")
+        if alt_of is not None:
+            maybe_write_analysis(args, out_path, summary, samples, alt_of, fk.meta.get("altitude_source") or fk.meta.get("agl_source", "baro"))
+        d = summary["delta_from_predictions"].get("self_simulated_boost_adjusted") or {}
+        print(f"from KML ({fk.meta['summary_method']}): apogee {summary['apogee']['altitude_agl_ft']}ft, "
+              f"landing {summary['landing']['offset_from_pad_ft']['dist']}ft from pad"
+              + (f", boost-adjusted error {d['ft']}ft ({d['pct_of_descent_drift']}% of actual descent drift)" if d else ""))
     elif args.tracker == "nmea":
         samples, ground_baseline, info = load_nmea(args.nmea_path, args.flight_start_after, args.flight_end_before)
         if samples[0].t.date() != args.date:
@@ -2024,8 +1901,13 @@ if __name__ == "__main__":
               f"boost-adjusted error {headline['ft']}ft ({headline['pct_of_descent_drift']}% of actual descent drift)")
     elif args.tracker == "blueraven":
         samples = load_blueraven_lr_csv(args.lr_csv_path)
-        summary = analyze_no_gps(args.site, args.date, samples, args.rail_lat, args.rail_lon, args.landing_lat, args.landing_lon)
+        extras = {}
+        summary = analyze_no_gps(args.site, args.date, samples, args.rail_lat, args.rail_lon, args.landing_lat, args.landing_lon, extras=extras)
         write_summary(out_path, summary)
+        if args.to_kml:
+            fk = fkc.kml_from_no_gps(args.site, args.date, samples, (args.rail_lat, args.rail_lon), (args.landing_lat, args.landing_lon),
+                                     summary, kml_rocket_name(args), extras, args.recorder)
+            print(f"standard KML -> {write_flight_kml_file(fk, args.kml_out)}")
         apogee = summary["apogee"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft, "
               f"landing {summary['landing']['offset_from_pad_ft']['dist']}ft from pad, "
@@ -2035,12 +1917,18 @@ if __name__ == "__main__":
               f"see delta_from_predictions -- only the T-0 model-forecast comparisons are independent scoring here)")
     elif args.tracker == "fluctus":
         (samples, ground_baseline, rail_lat, rail_lon, landing_lat, landing_lon,
-         anchor_t, anchor_agl_ft, anchor_lat, anchor_lon) = load_fluctus_fbb(args.fbb_path, args.launch_time_local, args.date)
+         anchor_t, anchor_agl_ft, anchor_lat, anchor_lon) = load_fluctus_fbb(args.fbb_path, args.launch_time_local, args.date, extras=(fx := {}))
+        extras = {}
         summary = analyze_partial_gps(args.site, args.date, samples, rail_lat, rail_lon, landing_lat, landing_lon,
                                        anchor_t, anchor_agl_ft, anchor_lat, anchor_lon,
                                        landing_note="This altimeter's own real GPS fix closest to its firmware-tagged Touchdown event "
-                                                    "(10 satellites, matching the barometer's own return to ~ground level) -- not a hand-recorded pin.")
+                                                    "(10 satellites, matching the barometer's own return to ~ground level) -- not a hand-recorded pin.",
+                                       extras=extras)
         write_summary(out_path, summary)
+        if args.to_kml:
+            fk = fkc.kml_from_fluctus(args.site, args.date, samples, ground_baseline, (rail_lat, rail_lon), (landing_lat, landing_lon),
+                                      (anchor_t, anchor_agl_ft, anchor_lat, anchor_lon), summary, kml_rocket_name(args), extras, fx)
+            print(f"standard KML -> {write_flight_kml_file(fk, args.kml_out)}")
         apogee = summary["apogee"]
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft, "

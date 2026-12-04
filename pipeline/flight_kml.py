@@ -51,7 +51,8 @@ SIM_KML_COLOR = "ff0087a8"          # #a88700 (site's sim gold)
 
 EVENT_TYPES = ("launch", "burnout", "apogee", "drogue", "main", "gps_lost", "gps_regained", "landing", "note")
 EVENT_SOURCES = ("gps", "baro", "firmware", "estimated", "hand")
-FIX_FIELDS = ("gps_alt_msl_ft", "baro_agl_ft", "sats", "hdop", "horz_speed_fps", "heading_deg")
+FIX_FIELDS = ("gps_alt_msl_ft", "baro_agl_ft", "agl_ft", "sats", "hdop", "horz_speed_fps", "heading_deg", "vert_speed_fps")
+_FIX_DECIMALS = {"gps_alt_msl_ft": 2, "baro_agl_ft": 2, "agl_ft": 3, "sats": 0, "hdop": 2, "horz_speed_fps": 3, "heading_deg": 2, "vert_speed_fps": 3}
 
 ET.register_namespace("", KML_NS)
 ET.register_namespace("gx", GX_NS)
@@ -70,12 +71,14 @@ class Fix:
     t: datetime          # local, naive (site time zone)
     lat: float
     lon: float
-    gps_alt_msl_ft: float
+    gps_alt_msl_ft: float | None = None
     baro_agl_ft: float | None = None
+    agl_ft: float | None = None   # the tracker's own AGL, pad-zeroed (Deluxe, AIM XTRA), when there's no separate baro
     sats: int | None = None
     hdop: float | None = None
     horz_speed_fps: float | None = None
     heading_deg: float | None = None
+    vert_speed_fps: float | None = None
 
 
 @dataclass
@@ -158,10 +161,15 @@ def write_flight_kml(path: str, flight: FlightKML) -> str:
     m = flight.meta
     tz = ZoneInfo(m["timezone"])
     elev_ft = float(m["site_elev_ft"])
-    pad_msl = float(m["pad_gps_alt_msl_ft"])
+    pad_msl = m.get("pad_gps_alt_msl_ft")
 
     def alt_m(f: Fix) -> float:
-        agl = f.baro_agl_ft if f.baro_agl_ft is not None else f.gps_alt_msl_ft - pad_msl
+        if f.baro_agl_ft is not None:
+            agl = f.baro_agl_ft
+        elif f.agl_ft is not None:
+            agl = f.agl_ft
+        else:
+            agl = f.gps_alt_msl_ft - float(pad_msl)
         return (elev_ft + max(0.0, agl)) / FT_PER_M
 
     kml = ET.Element(_k("kml"))
@@ -202,8 +210,21 @@ def write_flight_kml(path: str, flight: FlightKML) -> str:
         _sub(d, _k("value"), val if isinstance(val, str) else json.dumps(val, separators=(",", ":")))
     if flight.baro_series is not None:
         d = _sub(ext, _k("Data"), name="splashcast:baro_series")
-        _sub(d, _k("value"), ";".join(f"{T:.3f},{a:.1f}" for T, a in flight.baro_series))
+        _sub(d, _k("value"), ";".join(f"{T:.3f},{a:.3f}" for T, a in flight.baro_series))
 
+    if flight.fixes:  # no GPS track at all on a no-GPS flight: events + sim only
+        _write_gps_track(doc, flight, tz, alt_m)
+    _write_rest(doc, flight, tz, elev_ft)
+
+    ET.indent(kml, space=" ")
+    with open(path, "wb") as fh:
+        fh.write(b'<?xml version="1.0" encoding="UTF-8"?>\n')
+        fh.write(ET.tostring(kml, encoding="utf-8"))
+    return path
+
+
+def _write_gps_track(doc, flight, tz, alt_m):
+    used = [n for n in FIX_FIELDS if any(getattr(f, n) is not None for f in flight.fixes)]
     pm = _sub(doc, _k("Placemark"))
     _sub(pm, _k("name"), "GPS track")
     _sub(pm, _k("styleUrl"), "#gps")
@@ -220,11 +241,13 @@ def write_flight_kml(path: str, flight: FlightKML) -> str:
             _sub(tr, _g("coord"), f"{f.lon:.8f} {f.lat:.8f} {alt_m(f):.2f}")
         ed = _sub(tr, _k("ExtendedData"))
         sd = _sub(ed, _k("SchemaData"), schemaUrl="#fix")
-        for name, nd in (("gps_alt_msl_ft", 1), ("baro_agl_ft", 1), ("sats", 0), ("hdop", 2), ("horz_speed_fps", 2), ("heading_deg", 1)):
+        for name in used:
             arr = _sub(sd, _g("SimpleArrayData"), name=name)
             for f in seg:
-                _sub(arr, _g("value"), _num(getattr(f, name), nd))
+                _sub(arr, _g("value"), _num(getattr(f, name), _FIX_DECIMALS[name]))
 
+
+def _write_rest(doc, flight, tz, elev_ft):
     for sp in flight.sim_paths:
         pm = _sub(doc, _k("Placemark"))
         _sub(pm, _k("name"), sp.name)
@@ -257,11 +280,6 @@ def write_flight_kml(path: str, flight: FlightKML) -> str:
         _sub(pt, _k("altitudeMode"), "absolute")
         _sub(pt, _k("coordinates"), f"{e.lon:.8f},{e.lat:.8f},{(elev_ft + max(0.0, e.alt_agl_ft)) / FT_PER_M:.2f}")
 
-    ET.indent(kml, space=" ")
-    with open(path, "wb") as fh:
-        fh.write(b'<?xml version="1.0" encoding="UTF-8"?>\n')
-        fh.write(ET.tostring(kml, encoding="utf-8"))
-    return path
 
 
 def event_title(e: Event) -> str:
@@ -296,8 +314,8 @@ def read_flight_kml(path: str) -> FlightKML:
         return datetime.fromisoformat(s).astimezone(tz).replace(tzinfo=None)
 
     fixes = []
-    gps_pm = next(pm for pm in doc.findall(_k("Placemark")) if pm.findtext(_k("styleUrl")) == "#gps")
-    for tr in gps_pm.iter(_g("Track")):
+    gps_pm = next((pm for pm in doc.findall(_k("Placemark")) if pm.findtext(_k("styleUrl")) == "#gps"), None)
+    for tr in ([] if gps_pm is None else gps_pm.iter(_g("Track"))):
         whens = [local(w.text) for w in tr.findall(_k("when"))]
         coords = [list(map(float, c.text.split())) for c in tr.findall(_g("coord"))]
         arrays = {}
@@ -307,9 +325,7 @@ def read_flight_kml(path: str) -> FlightKML:
             def val(name, cast=float):
                 s = arrays.get(name, [""] * len(whens))[i]
                 return cast(s) if s != "" else None
-            fixes.append(Fix(t=t, lat=lat, lon=lon, gps_alt_msl_ft=val("gps_alt_msl_ft"), baro_agl_ft=val("baro_agl_ft"),
-                             sats=val("sats", int), hdop=val("hdop"), horz_speed_fps=val("horz_speed_fps"),
-                             heading_deg=val("heading_deg")))
+            fixes.append(Fix(t=t, lat=lat, lon=lon, **{n: val(n, int if n == "sats" else float) for n in FIX_FIELDS}))
     events = []
     for pm in doc.iter(_k("Placemark")):
         ts = pm.find(_k("TimeStamp"))
