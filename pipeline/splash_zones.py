@@ -212,64 +212,10 @@ def _drift_step(s: list[float], w: tuple[float, float], vt_ftps: float, dt: floa
     s[3] = w[1] + fy + (dy - fy) * k
 
 
-def _integrate_segment(s: list[float], profile: list[tuple[float, float, float]], top_ft: float, bottom_ft: float,
-                       site_elev_ft: float, ground_rate_ftps: float | None, duration_s: float | None,
-                       sin_lat: float, cos_lat: float, step_ft: float) -> None:
-    """Advance s = [x, y, vx, vy] from top_ft down to bottom_ft (AGL), in
-    slices of at most about step_ft. The fall rate comes from either:
-      - ground_rate_ftps: a ground-equivalent rate, scaled per slice by
-        descent_rate_at() (what every forecast sim uses), or
-      - duration_s: measured time to fall from top_ft to bottom_ft (e.g.
-        between two tracker fixes). Slices keep the same density-shaped
-        rate profile, rescaled so their times add up to exactly duration_s,
-        so the real vertical timeline is honoured whatever the fix spacing.
-    """
-    n = max(1, int((top_ft - bottom_ft) / step_ft))
-    dz = (top_ft - bottom_ft) / n
-    mids = [top_ft - (i + 0.5) * dz for i in range(n)]
-    if duration_s is None:
-        vts = [descent_rate_at(mid, ground_rate_ftps, site_elev_ft) for mid in mids]
-    else:
-        shape = [descent_rate_at(mid, 1.0, site_elev_ft) for mid in mids]
-        scale = sum(dz / v for v in shape) / duration_s
-        vts = [v * scale for v in shape]
-    for mid, vt in zip(mids, vts):
-        _drift_step(s, interp_uv(profile, mid), vt, dz / vt, sin_lat, cos_lat)
-
-
 def _sin_cos_lat(lat_deg: float | None) -> tuple[float, float]:
     if lat_deg is None:
         return 0.0, 0.0
     return math.sin(math.radians(lat_deg)), math.cos(math.radians(lat_deg))
-
-
-def drift_segment(profile: list[tuple[float, float, float]], top_ft: float, bottom_ft: float, site_elev_ft: float, *,
-                  ground_rate_ftps: float | None = None, duration_s: float | None = None,
-                  vel_ftps: tuple[float, float] = (0.0, 0.0), lat_deg: float | None = None,
-                  step_ft: float | None = None) -> tuple[float, float, float, float]:
-    """Expected horizontal drift falling from top_ft to bottom_ft AGL, under
-    `profile`'s wind. Any span: a 50 ft sim slice, the gap between two 1 Hz
-    tracker fixes, or a whole phase. Give exactly one of ground_rate_ftps
-    (density-scaled, as the forecast sim does) or duration_s (measured time
-    for this span). vel_ftps is the horizontal velocity (east, north) at
-    top_ft; for a re-anchored real-flight segment, the tracker's measured
-    velocity there. Internal slices stay at most step_ft (default
-    config.DESCENT_STEP_FT) so a long span still samples the wind finely.
-
-    Returns (dx_ft east, dy_ft north, vx_ftps, vy_ftps at bottom_ft). See
-    ft_to_dlatlon() for the lat/lon form.
-    """
-    if (ground_rate_ftps is None) == (duration_s is None):
-        raise ValueError("give exactly one of ground_rate_ftps or duration_s")
-    if top_ft <= bottom_ft:
-        raise ValueError(f"top_ft ({top_ft}) must be above bottom_ft ({bottom_ft})")
-    if duration_s is not None and duration_s <= 0:
-        raise ValueError(f"duration_s must be positive, got {duration_s}")
-    step_ft = config.DESCENT_STEP_FT if step_ft is None else step_ft
-    s = [0.0, 0.0, float(vel_ftps[0]), float(vel_ftps[1])]
-    sin_lat, cos_lat = _sin_cos_lat(lat_deg)
-    _integrate_segment(s, profile, top_ft, bottom_ft, site_elev_ft, ground_rate_ftps, duration_s, sin_lat, cos_lat, step_ft)
-    return s[0], s[1], s[2], s[3]
 
 
 def ft_to_dlatlon(dx_ft: float, dy_ft: float, lat_deg: float) -> tuple[float, float]:
@@ -280,38 +226,70 @@ def ft_to_dlatlon(dx_ft: float, dy_ft: float, lat_deg: float) -> tuple[float, fl
     return dlat, dlon
 
 
-def simulate(profile: list[tuple[float, float, float]], apogee_ft: float, phases: list[tuple[float, float, float]], site_elev_ft: float, step_ft: float = None,
-             apogee_vel_ftps: tuple[float, float] = (0.0, 0.0), lat_deg: float | None = None) -> tuple[float, float]:
-    """Integrate drift (x_ft east, y_ft north) across one or more descent phases.
+def simulate(profile: list[tuple[float, float, float]], start_ft: float, phases: list[tuple], site_elev_ft: float, step_ft: float = None,
+             start_vel_ftps: tuple[float, float] = (0.0, 0.0), lat_deg: float | None = None,
+             return_velocity: bool = False) -> tuple[float, ...]:
+    """Integrate drift (x_ft east, y_ft north) from start_ft down through one
+    or more descent phases. The one descent integrator: forecast zones,
+    History/actuals, real-flight re-sims and fix-by-fix real-flight
+    comparison all run through here (app.js's simulateDrift()/
+    simulateDriftPath() mirror it).
 
-    Each phase is (rate_ftps, seg_top_ft, seg_bottom_ft) -- e.g. dual-deploy
-    passes a drogue phase down to main-deploy altitude, then a main phase down
-    to the ground. Wind sampled at each step_ft slice's midpoint altitude.
+    Each phase is (rate_ftps, seg_top_ft, seg_bottom_ft[, duration_s]) --
+    e.g. dual-deploy passes a drogue phase down to main-deploy altitude, then
+    a main phase down to the ground; a real-flight comparison passes one
+    phase per tracker fix interval, whatever its altitude span. Any span
+    works: it's cut into floor(span / step_ft) equal slices (at least one), so
+    each slice is step_ft up to just under 2x step_ft (default
+    config.DESCENT_STEP_FT, 50 ft), with wind sampled at each slice's
+    midpoint. A 95 ft tracker span is one slice; pass a smaller step_ft
+    for finer wind sampling inside short spans.
 
-    rate_ftps is scaled per-step by descent_rate_at() (thinner air at
-    altitude -> faster actual fall than the same drogue's ground-level rate)
-    rather than held constant across the whole phase -- see that function's
-    docstring/the module comment above it. site_elev_ft is this site's own
-    ground elevation MSL (config.elev_ft_for_site()), needed for that scaling.
+    rate_ftps is a ground-equivalent rate, scaled per slice by
+    descent_rate_at() (thinner air at altitude -> faster fall). site_elev_ft
+    is this site's ground elevation MSL (config.elev_ft_for_site()), needed
+    for that scaling. If a phase carries duration_s (measured time for that
+    span, e.g. between two tracker fixes), the slices keep the same
+    density-shaped profile but are rescaled to take exactly that long, so the
+    real vertical timeline is honoured; rate_ftps is then ignored (may be None).
 
-    apogee_vel_ftps is the vehicle's horizontal velocity at apogee (east,
-    north), bled off toward the wind by drag on the way down; horizontal
-    velocity carries across phase boundaries. lat_deg enables Coriolis --
-    pass the site's latitude (every published/compared path does; app.js
-    always applies it). None skips it, for diagnostics only.
+    start_vel_ftps is the horizontal velocity (east, north) at start_ft --
+    apogee tip-over velocity for a full descent, or the tracker's measured
+    velocity for a re-anchored span -- bled off toward the wind by drag on
+    the way down; it carries across phase boundaries. lat_deg enables
+    Coriolis -- pass the site's latitude (every published/compared path does;
+    app.js always applies it). None skips it, for diagnostics only.
+
+    Returns (x_ft, y_ft), or (x_ft, y_ft, vx_ftps, vy_ftps) with
+    return_velocity=True, so the next span can start from where this ended.
+    ft_to_dlatlon() converts the offset to lat/lon.
     """
     step_ft = config.DESCENT_STEP_FT if step_ft is None else step_ft
-    s = [0.0, 0.0, float(apogee_vel_ftps[0]), float(apogee_vel_ftps[1])]
+    s = [0.0, 0.0, float(start_vel_ftps[0]), float(start_vel_ftps[1])]
     sin_lat, cos_lat = _sin_cos_lat(lat_deg)
-    alt = apogee_ft
-    for rate_ftps, seg_top, seg_bottom in phases:
+    alt = start_ft
+    for phase in phases:
+        rate_ftps, seg_top, seg_bottom = phase[:3]
+        duration_s = phase[3] if len(phase) > 3 else None
         top = min(alt, seg_top)
         bottom = seg_bottom
         if top <= bottom:
             continue
-        _integrate_segment(s, profile, top, bottom, site_elev_ft, rate_ftps, None, sin_lat, cos_lat, step_ft)
+        n = max(1, int((top - bottom) / step_ft))
+        dz = (top - bottom) / n
+        mids = [top - (i + 0.5) * dz for i in range(n)]
+        if duration_s is None:
+            vts = [descent_rate_at(mid, rate_ftps, site_elev_ft) for mid in mids]
+        else:
+            if duration_s <= 0:
+                raise ValueError(f"phase duration_s must be positive, got {duration_s}")
+            shape = [descent_rate_at(mid, 1.0, site_elev_ft) for mid in mids]
+            scale = sum(dz / v for v in shape) / duration_s
+            vts = [v * scale for v in shape]
+        for mid, vt in zip(mids, vts):
+            _drift_step(s, interp_uv(profile, mid), vt, dz / vt, sin_lat, cos_lat)
         alt = bottom
-    return s[0], s[1]
+    return (s[0], s[1], s[2], s[3]) if return_velocity else (s[0], s[1])
 
 
 def compute_splash_points(df: pd.DataFrame, target_date: date, site_id: str = "hutto") -> pd.DataFrame:

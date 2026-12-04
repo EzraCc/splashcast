@@ -52,12 +52,14 @@ altitude band, so a miss can be attributed rather than just measured.
       sim's altitude grid (or each model's real levels), and record the real horizontal position
       and velocity per band against the modelled path, for the HRRR-analysis "actual" and each
       forecast model, all driven by the same real apogee, real rates and real launch time.
-- [x] **Span-agnostic drift core** (2026-12-03): `splash_zones.drift_segment()` takes start
-      alt, end alt and either a ground-equivalent rate (density-scaled) or a measured duration,
-      plus entry velocity and latitude. It returns the expected (dx, dy) and exit velocity;
-      `ft_to_dlatlon()` gives lat/lon. `simulate()` uses the same core. The 50 ft step is for
-      forecast sims only. Real-flight comparison runs span by span at the tracker's own fix spacing
-      (user, 2026-12-03).
+- [x] ~~**Span-agnostic drift core** (2026-12-03): standalone `splash_zones.drift_segment()`~~:
+      superseded the same day (user): folded into `simulate()` itself, so all descents share one
+      function.
+- [x] **One descent function, any span** (2026-12-03): `simulate()` and app.js
+      `simulateDrift()`/`simulateDriftPath()` accept phases `(rate, top, bottom[, duration_s])`,
+      start at any altitude with `start_vel_ftps`, default 50 ft step, and optionally return exit
+      velocity. Real-flight comparison passes one phase per fix interval with its measured
+      duration. `ft_to_dlatlon()` gives lat/lon.
 - [ ] **Vertical timeline from the real flight.** For isolated bands, drive each band with the
       *measured* time spent in it, interpolated from GPS/baro altitude vs time. Rate mismatch then
       can't masquerade as wind error. The full-descent re-sim still uses the auto-calculated,
@@ -106,6 +108,8 @@ altitude band, so a miss can be attributed rather than just measured.
   probabilistic zone. There isn't enough clean real-flight data yet to calibrate predictions.
 - 2026-12-03 (user): a band is the span between consecutive tracker fixes. The model is flexible
   (start alt, end alt, rate or duration in; expected delta out), not tied to the 50 ft sim grid.
+- ~~A separate `drift_segment()` function~~: superseded 2026-12-03 (user): there should be no separate
+  function. The main descent function (`simulate()`, mirrored in JS) does it, with a 50 ft default.
 - 2026-12-03 (user): isolated per-band deltas (sim vs real displacement for each band alone),
   not only accumulated deltas. Shown as a map along the path and as a table, later coloured by σ.
 - 2026-12-03: per-band σ is used to **score real-flight deltas**. It does not un-defer
@@ -118,7 +122,7 @@ altitude band, so a miss can be attributed rather than just measured.
 
 ## Open questions
 - ~~Band size: fixed grid or model levels?~~ Answered 2026-12-03 (user): isolated deltas are
-  computed per tracker fix interval, whatever its altitude span and rate, via `drift_segment()`. The
+  computed per tracker fix interval, whatever its altitude span and rate, via `simulate()` (one phase per fix interval). The
   50 ft step is only the forecast sim's internal resolution. Still open: whether to also show an
   aggregated view (250-500 ft or model level gaps) to see past per-fix GPS noise.
 - Which of the 7 flights have clean enough GPS through the descent to use? Triage needed.

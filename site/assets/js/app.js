@@ -4966,33 +4966,55 @@ function coriolisFor(latDeg) {
 // pair; never shared.
 const ZERO_APOGEE_VELOCITY = Object.freeze([0, 0]);
 
-// Integrate drift (xFt east, yFt north) across one or more descent phases --
-// mirrors simulate(). `phases` is [[rateFtps, segTopFt, segBottomFt], ...],
-// e.g. dual-deploy passes a drogue phase down to main-deploy altitude, then
-// a main phase down to the ground. rateFtps is scaled per-step by
-// descentRateAt() (thinner air at altitude -> faster actual fall than the
-// same drogue's ground-level rate), not held constant across the phase.
-// Horizontal velocity carries across phase boundaries (a main opening
-// doesn't reset it -- the bigger canopy just couples it to the wind faster).
-function simulateDrift(profile, apogeeFt, phases, siteElevFt, stepFt, apogeeVelFtps = ZERO_APOGEE_VELOCITY, latDeg = SITE_GEOMETRY.site_lat) {
-  const s = { x: 0, y: 0, vx: apogeeVelFtps[0], vy: apogeeVelFtps[1] };
+const DEFAULT_DESCENT_STEP_FT = 50; // = config.DESCENT_STEP_FT
+
+// Fall-rate source for one phase, shared by simulateDrift() and
+// simulateDriftPath(). Normally the phase's ground-equivalent rateFtps,
+// scaled per slice by descentRateAt() (thinner air at altitude -> faster
+// fall). If the phase carries a 4th value, durationS (measured seconds for
+// that span, e.g. between two tracker fixes), slices keep the same
+// density-shaped profile but are rescaled to take exactly that long; rateFtps
+// is then ignored. `dzs`/`mids` are the phase's slice thicknesses/midpoints.
+function phaseRates(rateFtps, durationS, mids, dzs, siteElevFt, groundRhoRatio) {
+  if (durationS == null) return mids.map(mid => descentRateAt(mid, rateFtps, siteElevFt, groundRhoRatio));
+  if (!(durationS > 0)) throw new RangeError(`phase durationS must be positive, got ${durationS}`);
+  const shape = mids.map(mid => descentRateAt(mid, 1, siteElevFt, groundRhoRatio));
+  let t = 0;
+  for (let i = 0; i < shape.length; i++) t += dzs[i] / shape[i];
+  const scale = t / durationS;
+  return shape.map(v => v * scale);
+}
+
+// Integrate drift (xFt east, yFt north) from startFt down through one or more
+// descent phases -- mirrors simulate() (splash_zones.py), the one descent
+// integrator. `phases` is [[rateFtps, segTopFt, segBottomFt, durationS?], ...],
+// e.g. dual-deploy passes a drogue phase down to main-deploy altitude, then a
+// main phase down to the ground; a real-flight comparison passes one phase per
+// tracker fix interval with its measured durationS. Any span works: it's cut
+// into floor(span / stepFt) equal slices (at least one; default stepFt 50),
+// with wind sampled at each slice's midpoint.
+// Horizontal velocity starts at startVelFtps (apogee tip-over, or a tracker's
+// measured velocity for a re-anchored span) and carries across phase
+// boundaries (a main opening doesn't reset it -- the bigger canopy just
+// couples it to the wind faster). Returns [x, y], or [x, y, vx, vy] with
+// returnVelocity so the next span can start where this one ended.
+function simulateDrift(profile, startFt, phases, siteElevFt, stepFt = DEFAULT_DESCENT_STEP_FT, startVelFtps = ZERO_APOGEE_VELOCITY, latDeg = SITE_GEOMETRY.site_lat, returnVelocity = false) {
+  const s = { x: 0, y: 0, vx: startVelFtps[0], vy: startVelFtps[1] };
   const cor = coriolisFor(latDeg);
-  let alt = apogeeFt;
+  let alt = startFt;
   const groundRhoRatio = airDensityRatio(siteElevFt / FT_PER_M);
-  for (const [rateFtps, segTop, segBottom] of phases) {
+  for (const [rateFtps, segTop, segBottom, durationS] of phases) {
     const top = Math.min(alt, segTop);
     const bottom = segBottom;
     if (top <= bottom) continue;
     const n = Math.max(1, Math.floor((top - bottom) / stepFt)); // top>bottom always here, so Math.floor==Math.trunc
     const dz = (top - bottom) / n;
-    for (let i = 0; i < n; i++) {
-      const mid = top - (i + 0.5) * dz;
-      const vt = descentRateAt(mid, rateFtps, siteElevFt, groundRhoRatio);
-      driftStep(s, interpWindUV(profile, mid), vt, dz / vt, cor);
-    }
+    const mids = Array.from({ length: n }, (_, i) => top - (i + 0.5) * dz);
+    const vts = phaseRates(rateFtps, durationS, mids, mids.map(() => dz), siteElevFt, groundRhoRatio);
+    for (let i = 0; i < n; i++) driftStep(s, interpWindUV(profile, mids[i]), vts[i], dz / vts[i], cor);
     alt = bottom;
   }
-  return [s.x, s.y];
+  return returnVelocity ? [s.x, s.y, s.vx, s.vy] : [s.x, s.y];
 }
 
 // Same physics as simulateDrift() above -- the same phase loop and the same
@@ -5016,14 +5038,14 @@ function simulateDrift(profile, apogeeFt, phases, siteElevFt, stepFt, apogeeVelF
 // bit-identical to simulateDrift()'s -- it agrees to well under 1ft for
 // real inputs, consistent with subdividing an already-fine 50ft grid
 // rather than a different physics model.
-function simulateDriftPath(profile, apogeeFt, phases, siteElevFt, stepFt, apogeeVelFtps = ZERO_APOGEE_VELOCITY, latDeg = SITE_GEOMETRY.site_lat) {
+function simulateDriftPath(profile, startFt, phases, siteElevFt, stepFt = DEFAULT_DESCENT_STEP_FT, startVelFtps = ZERO_APOGEE_VELOCITY, latDeg = SITE_GEOMETRY.site_lat) {
   const groundRhoRatio = airDensityRatio(siteElevFt / FT_PER_M);
   const profileAlts = profile.map(p => p[0]);
-  const s = { x: 0, y: 0, vx: apogeeVelFtps[0], vy: apogeeVelFtps[1] };
+  const s = { x: 0, y: 0, vx: startVelFtps[0], vy: startVelFtps[1] };
   const cor = coriolisFor(latDeg);
-  let alt = apogeeFt;
-  const path = [{ alt_ft: apogeeFt, x_ft: 0, y_ft: 0, isRealLevel: false }];
-  for (const [rateFtps, segTop, segBottom] of phases) {
+  let alt = startFt;
+  const path = [{ alt_ft: startFt, x_ft: 0, y_ft: 0, isRealLevel: false }];
+  for (const [rateFtps, segTop, segBottom, durationS] of phases) {
     const top = Math.min(alt, segTop);
     const bottom = segBottom;
     if (top <= bottom) continue;
@@ -5039,17 +5061,19 @@ function simulateDriftPath(profile, apogeeFt, phases, siteElevFt, stepFt, apogee
     const breaks = [...new Set([...gridBreaks, ...realBreaks].map(v => Math.round(v * 100) / 100))]
       .sort((a, b) => b - a); // descending -- falling from top to bottom
 
+    const steps = []; // [z, dzStep, mid]
     let prev = top;
     for (const z of breaks) {
       if (prev - z < 0.01) { prev = z; continue; } // dedupe a near-duplicate breakpoint, not a real extra step
-      const dzStep = prev - z;
-      const mid = (prev + z) / 2;
-      const vt = descentRateAt(mid, rateFtps, siteElevFt, groundRhoRatio);
-      driftStep(s, interpWindUV(profile, mid), vt, dzStep / vt, cor);
-      const isRealLevel = realBreaks.some(a => Math.abs(a - z) < 0.5);
-      path.push({ alt_ft: z, x_ft: s.x, y_ft: s.y, isRealLevel });
+      steps.push([z, prev - z, (prev + z) / 2]);
       prev = z;
     }
+    const vts = phaseRates(rateFtps, durationS, steps.map(st => st[2]), steps.map(st => st[1]), siteElevFt, groundRhoRatio);
+    steps.forEach(([z, dzStep, mid], i) => {
+      driftStep(s, interpWindUV(profile, mid), vts[i], dzStep / vts[i], cor);
+      const isRealLevel = realBreaks.some(a => Math.abs(a - z) < 0.5);
+      path.push({ alt_ft: z, x_ft: s.x, y_ft: s.y, isRealLevel });
+    });
     alt = bottom;
   }
   return path;
