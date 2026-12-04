@@ -111,6 +111,11 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       summary, by-altitude charts E/N velocity + miss + accumulated, band table with fixes + CSV),
       3D track + per-band arrows (gap bands dashed), weather/accuracy hidden, time set to launch
       rounded to 15 min, linked hover. Generated for Pawhuska, Hearne, J270, J435.
+- [ ] GPS descent smoothing before deltas (user, 2026-12-04): Pawhuska under main circles ~30 ft at a
+      ~30 s period (~390 ft of altitude per cycle); 250 ft bands alias it into alternating arrows.
+      Proposal: one-period moving average (period measured per flight), deltas and restart velocity
+      from the smoothed track; decide band size under main. Not started, awaiting go-ahead.
+- [ ] GPX vs KML test on Pawhuska (user, 2026-12-04): on hold.
 - [ ] Hutto Fluctus analysis: its raw fixes aren't in the samples the loader returns.
 - [ ] Re-publish Hearne/J270/J435 summaries with the GPS apogee velocity (published files predate it).
 - [x] NMEA loader (2026-12-03): `load_nmea()` + CLI `nmea`, boost-blackout handling, fallback
