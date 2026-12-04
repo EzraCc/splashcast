@@ -66,6 +66,8 @@ def test_gap_splits_the_track():
     path = _write(_flight(gap_at=40))
     tracks = list(ET.parse(path).getroot().iter(f"{{{fk.GX_NS}}}Track"))
     assert len(tracks) == 2
+    for tr in tracks:  # altitude mode on every track (Google Earth reads it there, not on the MultiTrack)
+        assert tr[0].tag == f"{{{fk.KML_NS}}}altitudeMode" and tr[0].text == "absolute"
     for tr in tracks:  # every per-fix array has one value per <when>
         n = len(tr.findall(f"{{{fk.KML_NS}}}when"))
         assert n == len(tr.findall(f"{{{fk.GX_NS}}}coord"))

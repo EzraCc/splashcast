@@ -4,6 +4,9 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Standard flight KML: track drew on the ground in Google Earth (follow-up to the entry below)**
+- User-reported issue: in Google Earth the GPS path lay flat on the ground while the event points had altitude. The coordinates did carry altitude (e.g. 2,765.7 m mid-descent), but `altitudeMode` was set only on the `gx:MultiTrack`. Google Earth reads it on each `gx:Track`, so it defaulted to clamping to the ground. Each track now has `<altitudeMode>absolute</altitudeMode>` as its first child, and the test checks every track.
+
 **Standard flight KML: converter, reader and privacy check; Pawhuska converted and re-ingested with matching results**
 - New `pipeline/flight_kml.py` (stdlib only): one KML per flight, plain KML 2.2 + Google's `gx:` extension so it opens in Google Earth. The GPS track is a `gx:MultiTrack`, split into a new `gx:Track` at any fix gap over 2.5 s so gaps are never drawn as measured. Per-fix GPS MSL, baro AGL, satellites, HDOP, speed and heading ride in `gx:SimpleArrayData`. Events (launch, apogee, GPS lost/regained, main, landing, ...) are timestamped Placemarks with a comment, a type and a source (gps/baro/firmware/estimated/hand). Flight facts sit in `splashcast:`-keyed Document data, plus the full-rate baro series when a baro drives apogee.
 - Track altitude = site elevation + baro AGL where the baro covers the fix, GPS AGL otherwise (user's choice; GPS ran ~4% high on Pawhuska). Only measured fixes go in the track; estimated positions are events tagged `estimated`.

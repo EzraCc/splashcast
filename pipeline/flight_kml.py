@@ -190,10 +190,12 @@ def write_flight_kml(path: str, flight: FlightKML) -> str:
     _sub(pm, _k("name"), "GPS track")
     _sub(pm, _k("styleUrl"), "#gps")
     mt = _sub(pm, _g("MultiTrack"))
-    _sub(mt, _k("altitudeMode"), "absolute")
     _sub(mt, _g("interpolate"), "0")
     for seg in segments(flight.fixes):
         tr = _sub(mt, _g("Track"))
+        # Per track, first child: Google Earth ignores altitudeMode on the
+        # MultiTrack and clamps the path to the ground without this.
+        _sub(tr, _k("altitudeMode"), "absolute")
         for f in seg:
             _sub(tr, _k("when"), _iso(f.t, tz))
         for f in seg:
