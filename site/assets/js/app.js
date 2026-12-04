@@ -594,24 +594,21 @@ function applyModeUI(mode) {
   document.getElementById('time-legend-block').style.display = (mode === 'byTime' || mode === 'byHistory') ? '' : 'none';
   document.getElementById('time-legend-title').textContent = mode === 'byHistory' ? 'Forecast age' : 'Time of day';
   document.getElementById('time-color-controls').style.display = mode === 'byHistory' ? 'none' : '';
-  document.getElementById('alt-hint').textContent =
-    mode === 'byTime' ? 'Click an altitude to compare it across all times of day. Map colors now show time of day, not altitude.'
-    : mode === 'byHistory' ? 'Click an altitude to see how each model\'s point for it moved across capture dates. Or use "Specific altitude" below to see that instead -- the forecast-age markers simulate just like the map does, though the star (final projection) only ever shows at one of the altitudes listed here.'
-    // No hover any more (2026-08) -- click an altitude to toggle its zone
-    // on/off, like a checkbox; double-click to solo/revert, same rules as
-    // the Model legend below. Reported directly: this branch was still
-    // describing the OLD hover-isolate/click-pin design, overwriting the
-    // correct static text index.html sets by default -- this runtime
-    // version (applyModeUI() runs on every mode switch and on load) is the
-    // one that actually reaches the page, so it's the one that has to be
-    // right.
-    : 'Click an altitude to toggle it on/off, like a checkbox -- all start selected. Double-click to solo just that one; double-click it again to bring back whatever was selected before. Or click the readout above the slider and type an exact predicted apogee instead of picking from the ladder; clear the field (or the × button) to go back. No single color reads well on every site\'s imagery -- pick one above that stands out here; shades for each altitude are generated from it.';
-  document.getElementById('time-hint').textContent = mode === 'byHistory'
-    ? 'Each row is one capture date -- swatch shade shows how many days before launch it was pulled (lighter = further out, darker = closer to launch). Hover to isolate just that capture (map + accuracy table); click to pin, click again to release.'
-    : 'Hover a time to isolate it. Click to pin; click again to release.';
-  document.getElementById('model-hint').textContent = mode === 'byHistory'
-    ? 'Color and shape both mean model here (same colors as the main map) -- shape is the colorblind-safe backup. Click a model to toggle it on/off; double-click to solo just that one, double-click it again to bring back whatever was selected before.'
-    : 'Click a model to toggle it on/off, like a checkbox -- all start selected. Double-click to solo just that one (zones collapse to a pad-to-point bearing line when only one model is selected, since a single point isn\'t a meaningful area); double-click it again to bring back whatever was selected before.';
+  // Short, plain text; the detail is in assets/specs.json behind each
+  // hint's "How it works" button (setHint(), specs.js).
+  setHint('alt-hint',
+    mode === 'byTime' ? 'Click an altitude to compare it across the day. Map colours show time of day here.'
+    : mode === 'byHistory' ? "Click an altitude to see how each model's point moved across forecast dates."
+    : 'Click an altitude to show or hide it. Double-click to show only that one. Click the readout to type an exact apogee.',
+    'altitudes');
+  setHint('time-hint', mode === 'byHistory'
+    ? 'Each row is one forecast. Darker means pulled closer to launch. Hover to isolate; click to pin.'
+    : 'Hover a time to isolate it. Click to pin; click again to release.',
+    mode === 'byHistory' ? 'forecast-age' : null);
+  setHint('model-hint', mode === 'byHistory'
+    ? 'Colour and shape both mean model. Click to show or hide; double-click to show only that one.'
+    : 'Click a model to show or hide it. Double-click to show only that one; ↻ brings them all back.',
+    'models');
   updateRateHint();
 }
 
@@ -1571,8 +1568,7 @@ function showRateWarning(show) {
 // the full sentence correct.
 function updateRateHint() {
   const r = state.rateFps;
-  document.getElementById('rate-hint').textContent =
-    `${r.drogue}/${r.main} fps (drogue/main) -- editable above, or click Fast/Slow to fill in that preset's numbers. Not a rate at 0ft AGL (there's no real data right at the pad for either phase -- main deploys around 600-1,200ft AGL, drogue never gets anywhere near the ground at all): drogue is read as the rate around 2,000-1,000ft AGL, main around 500-0ft AGL, then the sim extrapolates each to the ground and scales for thinner air above that. Deriving this from real altimeter data? Read it off a short segment within that phase's own realistic window, not averaged across the whole drogue/main phase -- averaging blurs which altitude the number actually represents, and the true rate changes across that span.`;
+  setHint('rate-hint', `${r.drogue}/${r.main} ft/s (drogue/main). Edit above, or use Fast/Slow for a preset. Drogue is the rate around 2,000–1,000 ft, main the last 500 ft.`, 'rates');
 }
 
 function buildTimeLegend() {
@@ -1624,7 +1620,7 @@ function buildTimeLegend() {
       const hint = document.createElement('div');
       hint.className = 'alt-hint';
       hint.id = 'real-flight-hint';
-      hint.innerHTML = 'Launch is the tracker’s own real GPS at liftoff (or a hand-recorded pin, for altimeters with no GPS) — shown for reference and the boost-angle figure, not itself an input to the predicted landing below. Apogee altitude is always real (barometric or GPS); its horizontal position is either real GPS too, or, for no-GPS altimeters, estimated from the real landing point and the wind model (flagged in that flight’s own note when this applies). Landing is a real GPS position (the tracker’s own fix, or a hand-recorded pin at recovery). Predicted landing (the cyan star) is this flight’s own apogee — real or estimated — plus its own derived descent rates and the real wind profile for its actual time of day, simulated forward to the ground: based on apogee, not the launch/rail position, so for GPS-tracked flights it’s an independent accuracy check against the real landing. Its “% of actual descent drift” scores that check against how far the wind actually carried the rocket from apogee to landing — not pad to landing, which real boost-phase drift (the rail angle, weathercocking) dominates and this sim never touches, since apogee’s position there is measured, not predicted.';
+      hint.innerHTML = specsText('Launch and landing are real GPS, or hand pins for altimeters without GPS. The star is the flight re-simulated from its own apogee with the real wind, so it checks the sim against the real landing.') + ' ' + specButtonHTML('real-flight');
       el.appendChild(hint);
       realFlightRow.querySelector('.info-btn').addEventListener('click', () => {
         const isOpen = hint.classList.toggle('open');
@@ -2783,7 +2779,7 @@ window.addEventListener('message', evt => {
     // prefetch response.
     applyDescentDevices(data.descentDevices);
     railAngleControl.classList.add('sim-active');
-    railAngleControl.title = 'Dial disabled -- a real ascent-path simulation result is active. Its own weathercocking physics already replaces the simple rail-angle shift for this apogee. Use the rocket icon to change or clear it.';
+    railAngleControl.title = 'Off while an ascent-sim result is active (it models the boost itself). Use the rocket icon to change or clear it.';
     // rocketConfig.label ("LOC-IV X2 + AeroTech K400C") is the human-
     // friendly rocket+motor string rocketry sends ready to display as-is;
     // it's optional (only present when rocketry has a cached config to
@@ -4525,8 +4521,8 @@ function realFlightBoxHTML() {
   // is independent and does get scored (the delta line above).
   const apogeeNote = rf.apogee.position_source && rf.apogee.position_source !== 'gps_measured'
     ? (boostAdjusted
-        ? `<div class="rf-note">No usable GPS fix at apogee on this flight -- apogee position (and the launch-angle direction) is calculated from wind models for this time of day, not measured, anchored to a real GPS fix partway down the descent instead of the landing point. The predicted-landing star is that same estimate re-simulated all the way to the ground -- a genuine prediction, scored above, not forced to match the real landing.</div>`
-        : `<div class="rf-note">No usable GPS fix at apogee on this flight -- apogee position (and the launch-angle direction) is calculated from wind models for this time of day, not measured. The predicted-landing star is that same estimate re-simulated, so it matches the real landing by construction -- a self-consistency check, not an independent prediction.</div>`)
+        ? `<div class="rf-note">No GPS at apogee: its position is worked back from a later GPS fix and the wind. The star is still a real prediction. ${specButtonHTML('estimated-apogee')}</div>`
+        : `<div class="rf-note">No GPS on this flight: apogee is solved so the sim lands on the landing pin, so the star matches by design. ${specButtonHTML('estimated-apogee')}</div>`)
     : '';
   return `
     <div class="rf-title">Real flight${pinnedRealFlightIndex !== null ? '<button type="button" class="rf-close" aria-label="Close" title="Close">&times;</button>' : ''}</div>

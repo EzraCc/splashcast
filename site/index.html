@@ -237,7 +237,7 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
       <div class="ban-overlay" id="ban-overlay">
         <div class="flame">&#128293;</div>
         <div class="headline" id="ban-headline"></div>
-        <div class="sub">Most clubs stand down during an active ban. If yours has a real exception, dismiss this to keep working &mdash; it'll shrink to a badge, not disappear.</div>
+        <div class="sub">Most clubs stand down during a ban. If yours has an exception, dismiss this; it shrinks to a badge.</div>
         <button class="dismiss" id="ban-dismiss" type="button">Dismiss</button>
       </div>
 
@@ -271,8 +271,8 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
              control -- click it to reveal the numeric readouts below;
              dragging works identically whether that panel is open or
              not (see the dial's own pointerdown handler in app.js). -->
-        <div id="rail-dial" class="rail-dial" tabindex="0" role="slider" aria-label="Weathercocking angle (heading and magnitude, not a physical rail tilt) -- click to see readouts" aria-valuemin="0" aria-valuemax="25">
-          <div id="rail-dial-safety-ring" class="rail-dial-safety-ring" title="20&deg; -- the safety code's rail-tilt limit. This dial can go past it because it models overall weathercocking drift, not a physically tilted rail; see the note below."></div>
+        <div id="rail-dial" class="rail-dial" tabindex="0" role="slider" aria-label="Rail angle: heading and angle off vertical" aria-valuemin="0" aria-valuemax="25">
+          <div id="rail-dial-safety-ring" class="rail-dial-safety-ring" title="20&deg;: the safety code's rail-tilt limit"></div>
           <div id="rail-dial-wind-ray" class="rail-dial-wind-ray"></div>
           <!-- Collapsed-only numeric readout of the magnitude (the thumb's
                OWN distance-from-center already encodes this visually, but
@@ -307,7 +307,7 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
             </label>
             <span id="rail-wind-readout" class="rail-wind-readout"></span>
           </div>
-          <div class="alt-hint" id="rail-angle-hint">Sets how far off vertical the flight travels during boost due to weathercocking or intentional rail tilt. Don't tilt a rail without clearing with the RSO first. The faint ray marks the predicted ground wind's direction; the Heading &#8635; returns to that direction.</div>
+          <div class="alt-hint" id="rail-angle-hint">How far off vertical the boost carries the rocket. Clear any rail tilt with the RSO first. The faint ray is the ground wind; Heading &#8635; returns to it. <button type="button" class="spec-btn" data-spec="rail-angle" aria-expanded="false">How it works</button></div>
         </div>
       </div>
 
@@ -368,7 +368,7 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
           <div class="map-alt-deploy-readout" id="map-alt-deploy-readout"></div>
           <div class="alt-list" id="alt-list"></div>
           <div class="alt-custom-status" id="alt-custom-status"></div>
-          <div class="alt-hint" id="alt-hint">Click an altitude to toggle it on/off, like a checkbox -- all start selected. Double-click to solo just that one; double-click it again to bring back whatever was selected before. Or click the readout above the slider and type an exact predicted apogee instead of picking from the ladder; clear the field (or the &times; button) to go back. No single color reads well on every site's imagery -- pick one above that stands out here; shades for each altitude are generated from it.</div>
+          <div class="alt-hint" id="alt-hint">Click an altitude to show or hide it. Double-click to show only that one. Click the readout to type an exact apogee. <button type="button" class="spec-btn" data-spec="altitudes" aria-expanded="false">How it works</button></div>
         </div>
       </div>
       </div>
@@ -383,11 +383,11 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
         <button id="model-reset" class="zone-color-reset-btn" type="button" title="Select all available models">&#8635;</button>
       </div>
       <div id="model-legend"></div>
-      <div class="alt-hint" id="model-hint">Click a model to toggle it on/off, like a checkbox -- all start selected. Double-click to solo just that one (zones collapse to a pad-to-point bearing line when only one model is selected, since a single point isn't a meaningful area); double-click it again to bring back whatever was selected before. &#8635; above reselects every available model.</div>
+      <div class="alt-hint" id="model-hint">Click a model to show or hide it. Double-click to show only that one; &#8635; brings them all back. <button type="button" class="spec-btn" data-spec="models" aria-expanded="false">How it works</button></div>
       <div class="alt-list-title descent3d-hint-title" id="descent3d-hint-title" style="display:none; margin-top:12px;">
         3D Descent Path <button class="info-btn" type="button" data-hint="descent3d-hint" title="Show details">i</button>
       </div>
-      <div class="alt-hint" id="descent3d-hint" style="display:none;">X/Y are relative feet east/north from the pad (not tied to true map coordinates) &mdash; Z is altitude AGL in feet. Dots mark each model's own real reported wind levels (GFS reports far more than ICON, for example); the rest of each line is a smooth interpolation between them. Altitude bands are placed via a standard-atmosphere pressure-to-height conversion, not this forecast's own real temperature profile &mdash; on a hot day, real bands can sit a few hundred feet higher than shown here (same math used everywhere else in this app). Gust is only ever real data at the ground end of each path &mdash; Open-Meteo has no gust field at any other altitude. Drag the vertical slider to explore a different apogee; drag the canvas to orbit, scroll/pinch to zoom. Also available in <b>History</b> &mdash; defaults to the most recent forecast, pick another from the Age legend the same way you would in 2D. The gold star path (once recorded) is the real post-flight HRRR analysis, not a forecast &mdash; same "Actual" concept as the 2D History star, just plotted as a full path here instead of a single point.</div>
+      <div class="alt-hint" id="descent3d-hint" style="display:none;">Each model's descent path, in feet from the pad. Dots are the levels the model reports. Drag to orbit, scroll or pinch to zoom, and use the slider to change apogee. The gold star path is the after-the-fact analysis, not a forecast. <button type="button" class="spec-btn" data-spec="view-3d" aria-expanded="false">How it works</button></div>
 
       <!-- Rain/temperature/clouds combined into one panel, below the map so
            the map itself is what you see first -- clouds used to be a
@@ -444,7 +444,7 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
       <div class="alt-list-title">
         Accuracy vs. final projection <button class="info-btn" type="button" data-hint="accuracy-hint" title="Show details">i</button>
       </div>
-      <div class="alt-hint" id="accuracy-hint">Distance from each model's forecast point to the "final projection" point (HRRR's own post-launch analysis, not a forecast, run through this same descent sim -- see the History legend; not a real GPS landing, see "Real flight" if one's been recorded) for the currently-selected hour/deploy/rate/altitude. Format is total distance, then the (east, north) breakdown in feet. Color means the same thing across every launch, not just within this one table: a miss under 200ft is always green, and beyond that it's graded against how far the wind actually carried the rocket that day, so the same foot-error reads worse on a calm, short flight than a long, windy one.</div>
+      <div class="alt-hint" id="accuracy-hint">How far each forecast lands from the final projection: the after-launch HRRR analysis, run through the same sim. Distance, then (east, north) in feet. Green is close; colours are graded against how far the wind carried the rocket that day. <button type="button" class="spec-btn" data-spec="accuracy" aria-expanded="false">How it works</button></div>
       <div class="accuracy-legend" id="accuracy-legend"></div>
       <div class="accuracy-table-wrap">
         <table class="accuracy-table" id="accuracy-table"></table>
@@ -453,7 +453,8 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
   </div>
 
   <p class="footnote">
-    Descent-only drift per model (GFS/HRRR/ECMWF/ICON/ARPEGE/GEM &mdash; only models with real pressure-level wind), integrated from apogee to ground in your browser, wind sampled every 50 ft of descent. Zone = convex hull of all models' points at that altitude, at the one active rate shown below the Rate legend (editable drogue/main ground-level fps, or click Fast/Slow to fill in that preset's numbers) &mdash; scaled up per descent step for the thinner air at altitude (see the Rate legend's info button for how much). Point color = model &mdash; hover any point for exact numbers. Not a go/no-go call &mdash; for a launch director to read against the actual approved landing zone once available.
+    Each model's wind is run through a descent sim in your browser; the zone outlines where the selected models land, at the rate shown under Rate. Hover a point for its numbers. Not a go/no-go call: read it against the approved landing zone. <button type="button" class="spec-btn" data-spec="zones" aria-expanded="false">How it works</button>
+    <a class="spec-all" href="specs.html">All specs</a>
   </p>
 
   <div class="tooltip" id="tooltip"></div>
@@ -519,6 +520,7 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
   </div>
 </div>
 
+<script>writeLocalBustedTag('<script src="', 'assets/js/specs.js', '"><' + '/script>');</script>
 <script>writeLocalBustedTag('<script src="', 'assets/js/app.js', '"><' + '/script>');</script>
 <script>writeLocalBustedTag('<script src="', 'assets/js/descent3d.js', '"><' + '/script>');</script>
 <script>writeLocalBustedTag('<script src="', 'assets/js/flight-analysis.js', '"><' + '/script>');</script>

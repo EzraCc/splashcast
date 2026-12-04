@@ -246,7 +246,7 @@ function faRenderPanels() {
             return `<div class="fa-stat"><div class="fa-stat-v">${landingMiss.ft.toFixed(0)} ft</div><div class="fa-stat-l">landing delta, full re-sim (points apart)${lc.sim ? `<br>${landingSplitText(lc)}` : ''}</div></div>`;
           })() : ''}
         </div>
-        <p class="fa-note">Each band restarts the sim from the real GPS position and velocity at every fix and runs it for the real time to the next fix, so a band's delta is error that <b>entered</b> there, not error carried down from above. That's why the per-band deltas don't add up to the landing delta, which also carries forward position and velocity errors and the stretch from apogee to the first good GPS fix. Altitude: ${d.altitude_source}.</p>
+        <p class="fa-note">Each band restarts the sim from the real GPS position, so a band's &Delta; is error that started there. Band &Delta;s don't add up to the landing &Delta;. Altitude: ${d.altitude_source}. ${specButtonHTML('fa-bands')}</p>
         <div class="fa-worst"><span class="fa-worst-l">Largest deltas</span>${worst.map(b =>
           `<button type="button" class="fa-chip" data-band="${bands.indexOf(b)}"><span class="fa-swatch" style="background:${faErrColor(b.models[m].err_mph)}"></span>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft &middot; ${Math.hypot(...b.models[m].delta).toFixed(0)} ft toward ${faDir(...b.models[m].delta)}</button>`).join('')}</div>
       </div>
@@ -498,12 +498,12 @@ function faSmoothingHTML() {
       <td>${st.drift_change_ft.toFixed(1)} ft</td></tr>`;
   }).join('');
   return `
-    <p class="fa-note">Order: ${sm.order}. Smoothing works on the 1 Hz fixes; the bands are cut afterwards from whichever track is selected. A phase is smoothed only if its velocity, measured relative to the HRRR wind at each fix's altitude, has a statistically significant period in the 6&ndash;100 s range (Welch spectrum, chi-square test against the median power within an octave, Bonferroni-corrected, p &lt; ${sm.p_max}) <i>and</i> the swing is bigger than twice the GPS noise. Altitudes are never smoothed. GPS position noise: &le; ${sm.gps_jitter_ft ?? '?'} ft (from second differences), about &plusmn;${sm.gps_jitter_ft ? (sm.gps_jitter_ft * Math.SQRT2 / 20 * FA_MPH_PER_FTPS).toFixed(2) : '?'} mph on a 20 s band.</p>
+    <p class="fa-note">Swing under the canopy is smoothed out only in phases where it's clearly there. Altitudes are never smoothed. GPS noise: &le; ${sm.gps_jitter_ft ?? '?'} ft per fix. ${specButtonHTML('fa-smoothing')}</p>
     <ul class="fa-phases">${phaseLines}</ul>
     <div class="fa-table-wrap"><table class="fa-table fa-vtable">
       <thead><tr><th>Track</th><th>Window</th><th>RMS moved</th><th title="Power of the wind-relative velocity within 0.75-1.5x the detected period, smoothed vs raw">Left near period</th><th title="Same, across the whole 6-100 s range: a broad swing isn't all near the detected period">Left, 6&ndash;100 s</th><th title="Correlation between consecutive band delta vectors. Negative: deltas alternate direction band to band (a swing sampled at changing phase). Positive: deltas persist across bands (layered wind error).">Band-to-band delta corr.</th><th>Sum of band deltas</th><th>Worst band, mph</th><th title="Change in total drift between each segment's first and last fix (should be 0: smoothing keeps the end points)">Drift change</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <p class="fa-hint">Click a row or a Track button to switch every view. Band-to-band correlation: negative means deltas flip direction band to band (swing noise); positive means they persist (layered wind error). Left near period: power of the wind-relative velocity within 0.75&ndash;1.5&times; the detected period, smoothed vs raw; Left, 6&ndash;100 s: the same over the whole tested range (a broad swing isn't all near one period).</p>`;
+    <p class="fa-hint">Click a row or a Track button to switch every view. Hover a column heading for what it means.</p>`;
 }
 
 // --- charts: four panels sharing one altitude axis ------------------------

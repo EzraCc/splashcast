@@ -91,6 +91,7 @@ pipeline/                Python: pulls data, runs the simulation, publishes JSON
   grid_edge_error_correlation.py Read-only: cross-site/model forecast-vs-actual error, using data already on disk, cross-referenced against grid_position_report.py's edge/corner flags -- does a flagged model show consistently worse error than an unflagged one at the same site? Not wired into the live pipeline -- run by hand.
   data/                      Working data (gitignored raw pulls; live captures ARE tracked, see .gitignore).
 site/                     The deployable static app -- no backend, no local build step.
+  specs.html                 "How it works" reference: renders assets/specs.json (the technical detail behind the app's short on-page text), with a contents list, filter and per-section links (specs.html#<id>).
   index.html, assets/        Markup, CSS, and the viewer's JS (rendering, interaction, permalinks). index.html/app.js reference the plain, unminified app.js -- pages.yml minifies it at deploy time only (see below), so local dev is just opening the files, nothing to build first.
   maps/<site_id>/            Per-site satellite + road imagery.
   data/<site_id>/            Published zone JSON + points_history.json, one tree per site.
@@ -129,6 +130,10 @@ Everything reads site config from `config.SITES` and takes `--site <site_id>` wh
 Short version: add an entry to `config.SITES`, add a recurring-launch rule to `launch_schedule.py`, run `fetch_site_maps.py` once, then let the cron jobs take it from there.
 
 Full step-by-step guide: **[docs/adding-a-site.md](docs/adding-a-site.md)**.
+
+## On-page text and "How it works"
+
+The app's own text is kept short and plain. The technical detail (sim method, data sources, caveats, the flight-analysis statistics, the KML format) lives in `site/assets/specs.json`, one section per topic. A **How it works** button after a hint or note loads its section inline on demand (`specs.js`: fetched once, then cached), ending with a link to `specs.html#<id>`, which renders the whole file. To change an explanation, edit specs.json; hints the app rewrites on mode changes go through `setHint(id, text, specId)` so the button stays. Safety and legal text (disclaimer, burn ban, heat/cold warnings, the 35 fps main cap) stays on the page.
 
 ## Comparing a real flight against predictions
 
