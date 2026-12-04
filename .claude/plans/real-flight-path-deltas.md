@@ -47,6 +47,16 @@ altitude band, so a miss can be attributed rather than just measured.
 - The BlueRaven LR logs (apache_pass, hutto) carry a **constant** lat/lon through descent, so there's no GPS
   in them. Those flights depend on a separate tracker file (events/Fluctus/KML) for a track.
 
+### GPS triage (2026-12-03, local raw logs)
+| Flight | GPS through descent | Use for deltas? |
+|---|---|---|
+| pawhuska 09-27 AI (NMEA .TXT) | 1 Hz, 735 fixes, 10.5k ft GPS apogee, ~7.7k ft drift, 17-22 sats, HDOP ~0.5, fix-to-fix velocity jitter ~2 ft/s median (no spin signature) | **Yes, best case**. The published summary says "no GPS" and used hand-reported rates, so it predates or ignores this log. Needs an NMEA loader. GPS shows ~15 fps descent from apogee, which doesn't match the hand-reported 55.8 fps drogue. GPS apogee 10.5k vs reported 11.2k. |
+| hearne 07-11 (Deluxe) | ~1 Hz, 166 3D fixes, 10.4k ft, 3.4k ft drift, one 3 s gap | **Yes** |
+| houston_south 07-25 J270/J435 (AIM XTRA) | 1 Hz, 70-74 fixes, ~2.5k ft, ~830 ft drift | Yes, but low and calm: deltas ≈ GPS noise |
+| hutto 08-01 (Fluctus .fbb, zp) | 44 fixes, 0.28/s; gaps 36 s (8.6k→6.5k, the dashed apogee segment), 9 s, and two late gaps of 24 s (2.3k→0.8k) and 21 s (0.8k→0.3k) | Yes, as the long-interval case: the gaps become long spans with large accumulated deltas, drawn dashed |
+| hutto 08-01 ap-flightData.csv | 41 fixes, 0.37/s, 4.6k ft GPS apogee, gaps up to 24 s (1.4k→0.7k) | Unknown flight: no summary published. Possibly a second GPS altimeter on the H128W rocket (BlueRaven baro apogee 4,953). Ask. |
+| apache_pass 07-04, hutto 08-01 H128W (BlueRaven LR) | No GPS (constant lat/lon); positions inferred | No |
+
 ## Tasks
 - [ ] Per-band comparison in `analyze_real_flight.py`: resample the GPS descent to the
       sim's altitude grid (or each model's real levels), and record the real horizontal position
@@ -92,6 +102,8 @@ altitude band, so a miss can be attributed rather than just measured.
       delta| / σ_band. Colour bands by z (inside 1σ / 1-2σ / >2σ). In 2D, the 1σ region is an
       ellipse. A 1σ ellipse holds about 39% of outcomes, not 68%; 68% needs about 1.5σ. Label the colour
       classes by what they really contain.
+- [ ] **Local-only visual** (user, 2026-12-03): GPS track + fix-by-fix deltas go to a gitignored
+      local file. The 3D History view draws them only when that file is present.
 - [ ] Summary output: a per-band delta table in the summary JSON. Publish derived per-band
       deltas only. The raw track stays private, as today.
 - [ ] Visualise: in 3D History, draw the real GPS descent (solid) against the modelled path
@@ -104,6 +116,7 @@ altitude band, so a miss can be attributed rather than just measured.
       list, so every current loader (AIM XTRA, BlueRaven, Fluctus, Deluxe) benefits.
 
 ## Decisions
+- 2026-12-03 (user): GPS tracks and fix-by-fix deltas stay **local only**, never published.
 - 2026-12-03 (user): measure and explain deltas on real flights **before** building any
   probabilistic zone. There isn't enough clean real-flight data yet to calibrate predictions.
 - 2026-12-03 (user): a band is the span between consecutive tracker fixes. The model is flexible
@@ -125,6 +138,8 @@ altitude band, so a miss can be attributed rather than just measured.
   computed per tracker fix interval, whatever its altitude span and rate, via `simulate()` (one phase per fix interval). The
   50 ft step is only the forecast sim's internal resolution. Still open: whether to also show an
   aggregated view (250-500 ft or model level gaps) to see past per-fix GPS noise.
-- Which of the 7 flights have clean enough GPS through the descent to use? Triage needed.
+- ~~Which of the 7 flights have clean enough GPS?~~ Triaged 2026-12-03 (table above). Open: which
+  flight is hutto's ap-flightData.csv? Is Pawhuska's ~15 fps from apogee real (main high, or
+  single deploy), or is GPS altitude lagging?
 - Should the BALLS-specific backtest ([high-altitude-backtest.md](high-altitude-backtest.md))
   reuse this per-band core? It should. That plan's implied-wind task becomes a special case of this one.
