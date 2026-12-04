@@ -254,7 +254,7 @@ function faRenderPanels() {
           <div class="fa-stat"><div class="fa-stat-v">${tot.ft.toFixed(0)} ft</div><div class="fa-stat-l">net of per-band deltas (vector sum; they partly cancel)</div></div>
           ${landingMiss ? (() => {
             const lc = realFlightLandingCompare(flight);
-            return `<div class="fa-stat"><div class="fa-stat-v">${landingMiss.ft.toFixed(0)} ft</div><div class="fa-stat-l">landing delta, full re-sim (points apart)${lc.sim ? `<br>${landingSplitText(lc)}` : ''}</div></div>`;
+            return `<div class="fa-stat"><div class="fa-stat-v">${landingMiss.ft.toFixed(0)} ft</div><div class="fa-stat-l">landing delta, re-sim ${lc.from === 'apogee' ? 'from apogee' : 'from the rail'} (points apart)${lc.sim ? `<br>${landingSplitText(lc)}` : ''}</div></div>`;
           })() : ''}
         </div>
         <p class="fa-note">Each band restarts the sim from the real GPS position, so a band's &Delta; is error that started there. Band &Delta;s don't add up to the landing &Delta;. Altitude: ${d.altitude_source}. ${specButtonHTML('fa-bands')}</p>

@@ -4432,35 +4432,52 @@ document.getElementById('burn-ban-chip').addEventListener('click', evt => {
 // just a bonus; see drawRealFlightMarker() for the interaction wiring).
 const realFlightBox = document.getElementById('real-flight-box');
 
-// Real vs sim landing, each as distance and bearing from the pad's current
-// position (the rail, once a flight is pinned), and the landing delta split
-// the same way the band table splits a band's delta (2026-12-04): the
-// straight-line gap between the two points mixes "landed farther/closer"
-// with "landed at a different angle". Pawhuska: 1,909 ft apart, but only
-// +348 ft farther; the rest is a 17 deg turn. Bearing delta is left out when
-// either point is within 100 ft of the pad, where the angle means little.
+// Real vs sim landing, each as distance and bearing from where the sim
+// starts, and the landing delta split the same way the band table splits a
+// band's delta (2026-12-04): the straight-line gap between the two points
+// mixes "landed farther/closer" with "landed at a different angle".
+// Pawhuska from apogee: 1,909 ft apart, +1,564 ft farther, 9 deg ccw (from
+// the rail it read +348 ft and a 17 deg turn). Bearing delta is left out when either point is within 100 ft of the
+// origin, where the angle means little.
+// Origin (2026-12-04): every published sim starts at apogee (summary
+// sim.start, measured or estimated) with no ascent simulated, so both
+// landings are measured from the apogee's ground point: "from pad" read as
+// if the sim had flown the whole flight. A summary with sim.ascent_simulated
+// (rail-to-apogee sim + ascent data) is measured from the pad's current
+// position instead (the rail, once a flight is pinned).
+function realFlightSimFromPad(rf) {
+  return !!(rf.sim && rf.sim.ascent_simulated);
+}
 function realFlightLandingCompare(rf) {
+  const fromPad = realFlightSimFromPad(rf);
+  const o0 = fromPad ? padOffsetFt : rf.apogee.offset_from_pad_ft;
   const polar = o => {
     if (!o) return null;
-    const x = o.x - padOffsetFt.x, y = o.y - padOffsetFt.y;
+    const x = o.x - o0.x, y = o.y - o0.y;
     return { ft: Math.hypot(x, y), brg: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360 };
   };
   const realOff = rf.landing.offset_from_pad_ft, simOff = rf.predicted_landing_offset_from_pad_ft;
   const real = polar(realOff), sim = polar(simOff);
-  if (!real || !sim) return { real, sim: null };
+  const from = fromPad ? 'pad' : 'apogee';
+  if (!real || !sim) return { real, sim: null, from };
   return {
-    real, sim,
+    real, sim, from,
     pos: Math.hypot(realOff.x - simOff.x, realOff.y - simOff.y),
     dist: real.ft - sim.ft,
     dir: real.ft < 100 || sim.ft < 100 ? null : ((real.brg - sim.brg + 540) % 360) - 180,
   };
 }
-function landingPolarText(p) {
-  return `${Math.round(p.ft).toLocaleString()} ft from pad, ${Math.round(p.brg).toString().padStart(3, '0')}&deg; ${compassDir(p.brg)}`;
+// The real landing from the pad's current position, whatever the sim's origin.
+function realFlightLandingFromPad(rf) {
+  const x = rf.landing.offset_from_pad_ft.x - padOffsetFt.x, y = rf.landing.offset_from_pad_ft.y - padOffsetFt.y;
+  return { ft: Math.hypot(x, y), brg: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360 };
+}
+function landingPolarText(p, from = 'pad') {
+  return `${Math.round(p.ft).toLocaleString()} ft from ${from}, ${Math.round(p.brg).toString().padStart(3, '0')}&deg; ${compassDir(p.brg)}`;
 }
 function landingSplitText(c) {
   const dist = `${c.dist >= 0 ? '+' : '&minus;'}${Math.abs(Math.round(c.dist)).toLocaleString()} ft ${c.dist >= 0 ? 'farther' : 'closer'}`;
-  const dir = c.dir === null ? 'direction n/a (near pad)'
+  const dir = c.dir === null ? `direction n/a (near ${c.from || 'pad'})`
     : Math.round(Math.abs(c.dir)) === 0 ? 'same direction'
     : `${Math.round(Math.abs(c.dir))}&deg; ${c.dir > 0 ? 'cw' : 'ccw'}`;
   return `${dist}, ${dir}`;
@@ -4524,6 +4541,17 @@ function realFlightBoxHTML() {
         ? `<div class="rf-note">No GPS at apogee: its position is worked back from a later GPS fix and the wind. The star is still a real prediction. ${specButtonHTML('estimated-apogee')}</div>`
         : `<div class="rf-note">No GPS on this flight: apogee is solved so the sim lands on the landing pin, so the star matches by design. ${specButtonHTML('estimated-apogee')}</div>`)
     : '';
+  // Sim lines: what the sim covers, then real vs sim measured from where it
+  // starts (see realFlightLandingCompare()). A no-GPS sim is solved to land
+  // on the pin, so its landing would only repeat the real one: omitted.
+  const apogeeSrc = rf.apogee.position_source === 'gps_measured' ? 'GPS apogee' : 'estimated apogee';
+  let simLines = '';
+  if (lc.sim && lc.from === 'apogee') {
+    simLines = `<span class="rf-sim-scope">Sim: descent only, from ${apogeeSrc}. Ascent not simulated.</span><br>` +
+      (d ? `real descent ${landingPolarText(lc.real, 'apogee')}<br>sim descent ${landingPolarText(lc.sim, 'apogee')}<br>` : '');
+  } else if (lc.sim) {
+    simLines = `<span class="rf-sim-scope">Sim: rail to landing.</span><br>sim landing ${landingPolarText(lc.sim)}<br>`;
+  }
   return `
     <div class="rf-title">Real flight${pinnedRealFlightIndex !== null ? '<button type="button" class="rf-close" aria-label="Close" title="Close">&times;</button>' : ''}</div>
     launch ${rf.launch.time_local.split('.')[0]}<br>
@@ -4531,9 +4559,8 @@ function realFlightBoxHTML() {
     drogue rate ~${rf.descent_rates_ground_equivalent_fps.drogue.mean.toFixed(0)} fps<br>
     main deploy ${rf.main_deploy.altitude_agl_ft.toLocaleString()} ft<br>
     main rate ~${rf.descent_rates_ground_equivalent_fps.main.mean.toFixed(0)} fps<br>
-    landing ${landingPolarText(lc.real)}<br>
-    ${lc.sim ? `sim landing ${landingPolarText(lc.sim)}<br>` : ''}
-    ${deltaLine}${apogeeNote}`;
+    landing ${landingPolarText(realFlightLandingFromPad(rf))}<br>
+    ${simLines}${deltaLine}${apogeeNote}`;
 }
 
 // SVG user-space (viewBox) coordinates -> actual screen pixels, accounting

@@ -526,6 +526,9 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
         # the same pad-relative ft coordinates as `landing` above, so a
         # client can plot both on the same map.
         "predicted_landing_offset_from_pad_ft": {"x": round(float(total_x), 1), "y": round(float(total_y), 1)},
+        # Where the sim starts (the app measures the sim landing from there): every
+        # path so far starts it at apogee, measured or estimated; the ascent is not simulated.
+        "sim": {"start": "apogee", "ascent_simulated": False},
         "delta_from_predictions": {
             # self_simulated_boost_adjusted scores pct_of_descent_drift, not
             # pct_of_actual_drift like everything else here -- its error is
@@ -705,6 +708,9 @@ def analyze_no_gps(site_id: str, target_date: date, samples: list[FlightSample],
         # Estimated apogee + descent sim -- lands exactly on the real
         # landing point by construction. See the docstring above.
         "predicted_landing_offset_from_pad_ft": {"x": round(pred_x, 1), "y": round(pred_y, 1)},
+        # Where the sim starts (the app measures the sim landing from there): every
+        # path so far starts it at apogee, measured or estimated; the ascent is not simulated.
+        "sim": {"start": "apogee", "ascent_simulated": False},
         "delta_from_predictions": {
             "altitude_bucket_used_ft": altitude_bucket,
             **comparison,
@@ -1016,6 +1022,9 @@ def analyze_partial_gps(site_id: str, target_date: date, samples: list[FlightSam
             "note": landing_note,
         },
         "predicted_landing_offset_from_pad_ft": {"x": round(pred_x, 1), "y": round(pred_y, 1)},
+        # Where the sim starts (the app measures the sim landing from there): every
+        # path so far starts it at apogee, measured or estimated; the ascent is not simulated.
+        "sim": {"start": "apogee", "ascent_simulated": False},
         "delta_from_predictions": {
             "self_simulated_boost_adjusted": boost_adjusted_delta,
             "altitude_bucket_used_ft": altitude_bucket,

@@ -31,6 +31,7 @@ companion page lays out the whole JSON as a readable reference (the UX for the f
 - [x] Check in headless Chromium (light/dark, no console errors), changelog, README
 - [x] Download KML in the analysis header (`track_kml` in summaries; data rebuilt on main after merge)
 - [x] Fix: switching flights closes the analysis; box X works over an analysis
+- [x] Real-flight box: sim labelled descent-only, landings measured from apogee (`sim` in summaries)
 - [ ] Merge to main and push (awaiting user OK)
 
 ## Decisions

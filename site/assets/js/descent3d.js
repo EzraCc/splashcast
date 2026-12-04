@@ -966,10 +966,11 @@ function path3dLandingTooltipHTML() {
   const rf = activeRealFlight();
   if (!rf) return '';
   const lc = realFlightLandingCompare(rf);
-  const rows = [`<div class="tt-row"><b>Landing</b></div>`,
-    `<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">GPS</b> ${landingPolarText(lc.real)}</div>`];
+  // Measured from where the sim starts (apogee unless the ascent was simulated).
+  const rows = [`<div class="tt-row"><b>Landing</b>${lc.from === 'apogee' ? ' (sim is descent only)' : ''}</div>`,
+    `<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">Real</b> ${landingPolarText(lc.real, lc.from)}</div>`];
   if (lc.sim) {
-    rows.push(`<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">Sim</b> ${landingPolarText(lc.sim)}</div>`,
+    rows.push(`<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">Sim</b> ${landingPolarText(lc.sim, lc.from)}</div>`,
       `<div class="tt-row">&Delta; ${Math.round(lc.pos).toLocaleString()} ft apart: ${landingSplitText(lc)}</div>`);
   }
   return rows.join('');
