@@ -4,6 +4,37 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Flight analysis: Raw / Moving avg / 2-pass avg / Low-pass track buttons; smoothing on the 1 Hz fixes before the 250 ft bands (local only, branch `flight-analysis`)**
+- Why: the Pawhuska screenshots showed the GPS track swinging around its centre path in top, E-W and N-S views, and the band arrows and velocity charts zigzagging with it. The canopy and airframe motion isn't wind, and 250 ft bands catch it at a different phase each time. Order, per the user: raw 1 Hz fixes → smoothed 1 Hz track → bands. Altitudes are never smoothed.
+- Detection (`pipeline/descent_smoothing.py`), per descent phase (drogue and main on their own):
+  - Velocity at each fix minus the HRRR wind at its altitude, so the wind trend is removed physically, not by a statistical detrend.
+  - Welch spectrum of that residual as east + i·north, so circles (one-sided) and swings (two-sided) are told apart.
+  - The peak in 6–100 s is tested against the median power within one octave (chi-square, Bonferroni, p < 0.01).
+  - The oscillation must also move the track by more than 2× the GPS noise, measured from second differences.
+  - Phases under 64 fixes aren't tested and stay raw.
+- Variants from the detected period T: moving average exactly T wide (zero response at T); the same applied twice (≤ 4% left within ±20% of T); 4th-order zero-phase Butterworth with cutoff 2T. Windows shrink symmetrically at phase edges and at GPS gaps, so end points stay raw and total drift is unchanged (0.0 ft on every flight). Each band reports smoothing coverage near edges.
+- Results:
+  - **Pawhuska** main: a back-and-forth swing (power both directions) spread over ~25–64 s, detected at 25.6 s (10.5× local background); the drogue phase is 18 fixes, too short to test.
+
+    | Track | Worst band | Sum of band misses | Band-to-band correlation | Power left, 6–100 s |
+    |---|---|---|---|---|
+    | Raw | 13.7 mph | 7,271 ft | +0.48 | — |
+    | Moving avg | 12.5 mph | 6,381 ft | +0.66 | 26% |
+    | 2-pass avg | 11.3 mph | 6,048 ft | +0.74 | 12% |
+    | Low-pass | 12.6 mph | 6,359 ft | +0.68 | 19% |
+
+  - **Hearne** drogue: a clockwise circle at 6.8 s (160× local background, 15 ft RMS, GPS noise 4 ft). Raw band misses alternate (correlation **−0.45**); every smoothed variant turns that positive (+0.20 to +0.31) and roughly halves the sum of band misses (677 → 349–382 ft).
+  - **J270/J435**: every phase is under 64 fixes, so all variants equal raw; the UI says so.
+- Viewer:
+  - **Track** buttons switch every view together: summary, a new Track smoothing panel (detections plus a comparison table across variants, rows clickable), charts, band table, fixes, CSV (file name carries the variant) and 3D (smoothed track solid, raw faint under it).
+  - Chart axes and arrow scale are fixed across variants, so a change is the data, not the axis. The raw track shows dotted (velocity) and as ticks (miss) for comparison when a variant is applied.
+  - The summary stat is relabelled "net of per-band misses (vector sum)", to stop it being confused with the table's sum of sizes.
+- Bugs caught by the new tests before shipping:
+  - The low-pass padding was scipy's default 15 samples against a ~60 s filter response, which let edge transients run into the track (14 ft error on a synthetic circle; Pawhuska's low-pass showed 188 ft RMS moved, now 44 ft). Padding is now 6 periods.
+  - A single median background gave 7/20 false detections on white GPS noise, because the velocity spectrum rises with frequency; the per-octave background gives ≤ 1/20.
+  - Round-off on a perfect synthetic drift passed the ratio test; the size test now rejects it.
+- Tests: `test_descent_smoothing.py` (7: period and rotation direction, swing vs circle, white noise ≤ 1/20 false positives, short phase, each filter nulls a 30 s circle within 1–1.5 ft with end points exact, gap segmentation, jitter estimate within 0.15 ft) and 2 new in `test_flight_analysis.py` (a synthetic swing gives negative band correlation raw and < 35% of the raw sum of band misses smoothed; no oscillation means no smoothing). All existing tests pass. Checked in headless Chromium on Pawhuska, Hearne and Tripoli Houston South: no console errors.
+
 **Real-flight box: scrolls with the page and has a close (×) button**
 - It was `position: fixed`, so a pinned box stayed put while the page scrolled under it, covering other panels. Now absolute at the clicked spot, nudged up to fit the window, capped at window height with its own scroll (the partial-GPS note made it 600 px tall). Only `#real-flight-box` changed; the temp, cloud and ascent boxes share the class and still position against the viewport.
 - × in the title row when pinned; it closes and unpins through the existing click-away path. The Flight analysis button is re-added when the box re-renders.

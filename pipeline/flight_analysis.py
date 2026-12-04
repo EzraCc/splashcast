@@ -131,7 +131,101 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
     actual_profile, blend_meta = _blend_by_time(actual_by_hour, gps[0].t)
     members = {"actual": actual_profile}
 
-    # Spans between consecutive fixes, split into band pieces.
+    # Smoothing variants (descent_smoothing.py): raw 1 Hz fixes -> smoothed
+    # 1 Hz track -> bands. Detection and smoothing run per descent phase
+    # (drogue above main deploy, main below), each on its own.
+    import numpy as np
+    import descent_smoothing as ds
+
+    main_ft = (summary.get("main_deploy") or {}).get("altitude_agl_ft")
+    split = next((k for k, p in enumerate(track) if main_ft is not None and p["alt"] <= main_ft), len(track))
+    phases = [(n, a0, b0) for n, a0, b0 in (("drogue", 0, split), ("main", split, len(track))) if b0 - a0 >= 2]
+    if main_ft is None:
+        phases = [("descent", 0, len(track))]
+    T = np.array([p["t"] for p in track])
+    X = np.array([p["x"] for p in track])
+    Y = np.array([p["y"] for p in track])
+    Z = np.array([p["alt"] for p in track])
+    jitter = ds.gps_jitter_ft(T, X, Y)
+    phase_info = []
+    for name, a0, b0 in phases:
+        det = ds.detect_oscillation(T[a0:b0], X[a0:b0], Y[a0:b0], Z[a0:b0], actual_profile)
+        rate = (Z[a0] - Z[b0 - 1]) / max(T[b0 - 1] - T[a0], 1e-9)
+        phase_info.append({"name": name, "top_ft": round(float(Z[a0])), "bottom_ft": round(float(Z[b0 - 1])),
+                           "i0": a0, "i1": b0, "descent_rate_ftps": round(float(rate), 1), "detection": det})
+
+    variants = {}
+    for key in ("raw", "ma", "ma2", "lowpass"):
+        xs, ys, cov = X.copy(), Y.copy(), np.ones(len(track))
+        vphases = []
+        for ph in phase_info:
+            a0, b0, det = ph["i0"], ph["i1"], ph["detection"]
+            applied = key != "raw" and det["significant"]
+            entry = {"name": ph["name"], "top_ft": ph["top_ft"], "bottom_ft": ph["bottom_ft"], "applied": applied}
+            if applied:
+                per = det["period_s"]
+                xs[a0:b0], ys[a0:b0], cov[a0:b0] = ds.smooth_xy(T[a0:b0], X[a0:b0], Y[a0:b0], per, key, GAP_S)
+                width = {"ma": per, "ma2": 2 * per, "lowpass": 2 * per}[key]
+                p_raw = ds.oscillation_power(T[a0:b0], X[a0:b0], Y[a0:b0], Z[a0:b0], actual_profile, per)
+                p_sm = ds.oscillation_power(T[a0:b0], xs[a0:b0], ys[a0:b0], Z[a0:b0], actual_profile, per)
+                lo, hi = ds.PERIOD_RANGE_S
+                w_raw = ds.oscillation_power(T[a0:b0], X[a0:b0], Y[a0:b0], Z[a0:b0], actual_profile, per, lo, hi)
+                w_sm = ds.oscillation_power(T[a0:b0], xs[a0:b0], ys[a0:b0], Z[a0:b0], actual_profile, per, lo, hi)
+                entry.update({"period_s": per, "window_s": width, "window_ft": round(width * ph["descent_rate_ftps"]),
+                              "oscillation_power_left_pct": round(100 * p_sm / p_raw, 1) if p_raw > 0 else None,
+                              # whole 6-100 s range: a broad swing (Pawhuska ~25-64 s) isn't
+                              # all near the detected period
+                              "power_left_6_100_pct": round(100 * w_sm / w_raw, 1) if w_raw > 0 else None,
+                              "removed_rms_ft": round(float(np.sqrt(np.mean((xs[a0:b0] - X[a0:b0]) ** 2 + (ys[a0:b0] - Y[a0:b0]) ** 2))), 1)})
+            vphases.append(entry)
+        vtrack = [dict(p, x=float(xs[k]), y=float(ys[k]), cov=float(cov[k])) for k, p in enumerate(track)]
+        spans, per_fix, rows, acc = _bands_from(vtrack, members, elev_ft, lat)
+        misses = [r["models"]["actual"]["delta"] for r in rows]
+        num = sum(m1[0] * m2[0] + m1[1] * m2[1] for m1, m2 in zip(misses, misses[1:]))
+        den = sum(m[0] ** 2 + m[1] ** 2 for m in misses) or 1e-9
+        v = {**ds.METHODS[key], "key": key, "phases": vphases,
+             "stats": {
+                 # Lag-1 correlation of consecutive band miss vectors: alternating
+                 # (noise from a swing sampled at changing phase) is negative;
+                 # real layered wind error is positive.
+                 "band_miss_lag1_corr": round(num / den, 2),
+                 "sum_band_miss_ft": round(sum(math.hypot(*m) for m in misses), 1),
+                 "worst_band_mph": max((r["models"]["actual"]["err_mph"] for r in rows), default=0),
+                 "drift_change_ft": round(math.hypot(xs[-1] - X[-1] - (xs[0] - X[0]), ys[-1] - Y[-1] - (ys[0] - Y[0])), 2),
+             },
+             "spans": [[sp["i"], round(sp["dt"], 2), round(sp["top"], 1), round(sp["bot"], 1), round(sp["rx"], 1), round(sp["ry"], 1), sp["gap"]]
+                       for sp in spans],
+             "fixes_sim": per_fix,
+             "bands": rows,
+             "totals": {m: {"delta": acc[m], "ft": round(math.hypot(*acc[m]), 1)} for m in members}}
+        if key != "raw":
+            v["xy"] = [[round(float(xs[k]), 1), round(float(ys[k]), 1)] for k in range(len(track))]
+        variants[key] = v
+
+    return {
+        "site_id": site_id, "target_date": str(target_date), "label": label,
+        "local_only": "Contains the GPS track: never publish (see flight_analysis.py).",
+        "band_ft": BAND_FT, "gap_s": GAP_S, "altitude_source": altitude_source,
+        "descent_start_local": gps[0].t.strftime("%H:%M:%S"), "landed_local": gps[-1].t.strftime("%H:%M:%S"),
+        "wind": {"source": "HRRR analysis (actual)", **blend_meta},
+        "members": list(members),
+        "model_levels_ft": {m: [round(r[0]) for r in p] for m, p in members.items()},
+        "track": [[round(p["t"], 2), round(p["alt"], 1), round(p["x"], 1), round(p["y"], 1), p["sats"]] for p in track],
+        "smoothing": {
+            "order": "raw 1 Hz fixes -> smoothed 1 Hz track -> 250 ft bands",
+            "p_max": ds.P_MAX, "period_range_s": list(ds.PERIOD_RANGE_S),
+            "gps_jitter_ft": round(jitter, 1) if jitter == jitter else None,
+            "phases": phase_info,
+        },
+        "default_variant": "raw",
+        "variants": variants,
+    }
+
+
+def _bands_from(track: list[dict], members: dict, elev_ft: float, lat: float):
+    """Per-fix re-anchored sims over one version of the track (raw or
+    smoothed x/y, real altitude), split into BAND_FT bands. Returns
+    (spans, per_fix sims, band rows top-down, accumulated delta per member)."""
     spans = []
     for i in range(len(track) - 1):
         a, b = track[i], track[i + 1]
@@ -139,7 +233,7 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
         if dt <= 0:
             continue
         spans.append({"i": i, "dt": dt, "top": a["alt"], "bot": b["alt"], "rx": b["x"] - a["x"], "ry": b["y"] - a["y"],
-                      "vel": _velocity(track, i), "gap": dt > GAP_S,
+                      "vel": _velocity(track, i), "gap": dt > GAP_S, "cov": min(a.get("cov", 1.0), b.get("cov", 1.0)),
                       "sats": min(x for x in (a["sats"], b["sats"]) if x is not None) if (a["sats"] or b["sats"]) else None,
                       "pieces": _band_pieces(a["alt"], b["alt"])})
 
@@ -153,7 +247,7 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
     def band(k):
         if k not in bands:
             bands[k] = {"bottom": k, "top": k + BAND_FT, "seconds": 0.0, "fixes": 0, "gap": False, "min_sats": None,
-                        "real": [0.0, 0.0], "sim": {m: [0.0, 0.0] for m in members}}
+                        "cov": 1.0, "real": [0.0, 0.0], "sim": {m: [0.0, 0.0] for m in members}}
         return bands[k]
 
     per_fix = {m: [] for m in members}
@@ -175,22 +269,24 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
             bd["real"][0] += sp["rx"] * f
             bd["real"][1] += sp["ry"] * f
             bd["gap"] = bd["gap"] or sp["gap"]
+            bd["cov"] = min(bd["cov"], sp["cov"])
             if sp["sats"] is not None:
                 bd["min_sats"] = sp["sats"] if bd["min_sats"] is None else min(bd["min_sats"], sp["sats"])
     for p in track[1:]:
         if band_key(p["alt"]) in bands:
             bands[band_key(p["alt"])]["fixes"] += 1
 
-    # Band rows, top-down, with accumulated deltas and the real position at the
-    # band's bottom edge (the anchor for the 3D arrow).
+    # Band rows, top-down, with accumulated deltas and the (variant's)
+    # position at the band's bottom edge (the anchor for the 3D arrow).
     rows = []
     acc = {m: [0.0, 0.0] for m in members}
+    zmin = min(p["alt"] for p in track)
     for k in sorted(bands, reverse=True):
         bd = bands[k]
-        z = bd["bottom"] if bd["bottom"] >= min(p["alt"] for p in track) else min(p["alt"] for p in track)
-        anchor = _position_at_alt(track, z)
+        anchor = _position_at_alt(track, max(bd["bottom"], zmin))
         row = {"top": bd["top"], "bottom": bd["bottom"], "seconds": round(bd["seconds"], 2), "fixes": bd["fixes"],
-               "gap": bd["gap"], "min_sats": bd["min_sats"], "anchor": [round(anchor[0], 1), round(anchor[1], 1)],
+               "gap": bd["gap"], "min_sats": bd["min_sats"], "coverage": round(bd["cov"], 2),
+               "anchor": [round(anchor[0], 1), round(anchor[1], 1)],
                "real": [round(bd["real"][0], 1), round(bd["real"][1], 1)], "models": {}}
         for m in members:
             sx, sy = bd["sim"][m]
@@ -205,25 +301,7 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
                 "acc": [round(acc[m][0], 1), round(acc[m][1], 1)],
             }
         rows.append(row)
-
-    return {
-        "site_id": site_id, "target_date": str(target_date), "label": label,
-        "local_only": "Contains the GPS track: never publish (see flight_analysis.py).",
-        "band_ft": BAND_FT, "gap_s": GAP_S, "altitude_source": altitude_source,
-        "descent_start_local": gps[0].t.strftime("%H:%M:%S"), "landed_local": gps[-1].t.strftime("%H:%M:%S"),
-        "wind": {"source": "HRRR analysis (actual)", **blend_meta},
-        "members": list(members),
-        "model_levels_ft": {m: [round(r[0]) for r in p] for m, p in members.items()},
-        "track": [[round(p["t"], 2), round(p["alt"], 1), round(p["x"], 1), round(p["y"], 1), p["sats"]] for p in track],
-        # One row per fix interval: [track index of the upper fix, seconds,
-        # top ft, bottom ft, real dx, real dy, gap?]; fixes_sim[m][k] is the
-        # simulated (dx, dy) for the same row.
-        "spans": [[sp["i"], round(sp["dt"], 2), round(sp["top"], 1), round(sp["bot"], 1), round(sp["rx"], 1), round(sp["ry"], 1), sp["gap"]]
-                  for sp in spans],
-        "fixes_sim": per_fix,
-        "bands": rows,
-        "totals": {m: {"delta": acc[m], "ft": round(math.hypot(*acc[m]), 1)} for m in members},
-    }
+    return spans, per_fix, rows, acc
 
 
 def _position_at_alt(track: list[dict], z: float) -> tuple[float, float]:

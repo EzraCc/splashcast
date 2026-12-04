@@ -34,6 +34,27 @@ const FA_RAMP_DARK = ['#1757ac', '#2370cd', '#338ced', '#6aabf1', '#b6d5f8'];
 const FA_SIM_LIGHT = '#a88700';
 const FA_SIM_DARK = '#b89400';
 
+// The selected track version (raw or one of the smoothed variants from
+// descent_smoothing.py). Every display reads bands/spans/sims through this,
+// so switching the buttons changes all of them together.
+function faVariant() {
+  const fa = FLIGHT_ANALYSIS;
+  return fa ? fa.data.variants[fa.variant] : null;
+}
+// (x, y) of track fix k in the selected variant (raw x/y when unsmoothed).
+function faXY(k) {
+  const v = faVariant(), tr = FLIGHT_ANALYSIS.data.track[k];
+  return v && v.xy ? v.xy[k] : [tr[2], tr[3]];
+}
+function faSetVariant(key) {
+  if (!FLIGHT_ANALYSIS || FLIGHT_ANALYSIS.variant === key || !FLIGHT_ANALYSIS.data.variants[key]) return;
+  FLIGHT_ANALYSIS.variant = key;
+  FLIGHT_ANALYSIS.hoverBand = null;
+  faRenderPanels();
+  if (typeof renderDescent3D === 'function') renderDescent3D();
+}
+function faPFmt(p) { return p < 1e-6 ? '< 10\u207b\u2076' : p < 0.001 ? p.toExponential(0) : p.toFixed(3); }
+
 function faIsDark() {
   const t = document.documentElement.dataset.theme;
   if (t === 'dark') return true;
@@ -102,7 +123,8 @@ async function faOpen(idx) {
     console.error('flight analysis load failed', e);
     return;
   }
-  FLIGHT_ANALYSIS = { flightIdx: idx, data, hoverBand: null };
+  if (!data.variants) { console.error('flight analysis file predates smoothing variants: re-run analyze_real_flight.py --analysis'); return; }
+  FLIGHT_ANALYSIS = { flightIdx: idx, data, hoverBand: null, variant: data.default_variant || 'raw' };
   realFlightBox.style.display = 'none';
   document.body.classList.add('fa-active');
   const btn3d = document.querySelector('#map-view-toggle [data-mode="3d"]');
@@ -158,12 +180,18 @@ function faRenderPanels() {
   const el = document.getElementById('flight-analysis');
   if (!fa) { el.style.display = 'none'; return; }
   const d = fa.data;
+  const V = faVariant();
   const flight = REAL_FLIGHTS[fa.flightIdx];
-  const bands = d.bands;
+  const bands = V.bands;
   const m = 'actual';
+  // Re-rendering on a variant switch would otherwise snap every panel back
+  // to its default open/closed state.
+  const openState = {};
+  el.querySelectorAll('details.fa-panel').forEach(dt => { openState[dt.dataset.panel] = dt.open; });
+  const isOpen = (key, dflt) => (key in openState ? openState[key] : dflt) ? ' open' : '';
   const gapBands = bands.filter(b => b.gap).length;
   const worst = [...bands].sort((a, b) => b.models[m].err_mph - a.models[m].err_mph).slice(0, 3);
-  const tot = d.totals[m];
+  const tot = V.totals[m];
   const windHours = d.wind.hours.map(h => `${String(h).padStart(2, '0')}:00`).join('–');
   const landingMiss = flight.delta_from_predictions.self_simulated_boost_adjusted || flight.delta_from_predictions.self_simulated_descent_only;
   el.style.display = 'block';
@@ -175,14 +203,19 @@ function faRenderPanels() {
       </div>
       <button type="button" class="fa-close" id="fa-close">Close analysis</button>
     </div>
+    <div class="fa-variants" role="group" aria-label="GPS track version">
+      <span class="fa-variants-l">Track</span>
+      ${Object.values(d.variants).map(v => `<button type="button" class="fa-variant${v.key === fa.variant ? ' active' : ''}" data-variant="${v.key}" aria-pressed="${v.key === fa.variant}" title="${v.description}">${v.label}</button>`).join('')}
+      <span class="fa-variant-desc">${V.description}${V.key !== 'raw' && !V.phases.some(p => p.applied) ? ' <b>Not applied on this flight: no phase had a significant oscillation, so this is the raw track.</b>' : ''}</span>
+    </div>
 
-    <details class="fa-panel" open>
+    <details class="fa-panel" data-panel="summary"${isOpen('summary', true)}>
       <summary>Summary</summary>
       <div class="fa-body fa-summary">
         <div class="fa-stats">
           <div class="fa-stat"><div class="fa-stat-v">${d.track.length}</div><div class="fa-stat-l">GPS fixes, ${d.descent_start_local}&ndash;${d.landed_local}</div></div>
           <div class="fa-stat"><div class="fa-stat-v">${bands.length}</div><div class="fa-stat-l">${d.band_ft} ft bands${gapBands ? `, ${gapBands} across GPS gaps` : ''}</div></div>
-          <div class="fa-stat"><div class="fa-stat-v">${tot.ft.toFixed(0)} ft</div><div class="fa-stat-l">sum of per-band misses</div></div>
+          <div class="fa-stat"><div class="fa-stat-v">${tot.ft.toFixed(0)} ft</div><div class="fa-stat-l">net of per-band misses (vector sum; they partly cancel)</div></div>
           ${landingMiss ? `<div class="fa-stat"><div class="fa-stat-v">${landingMiss.ft.toFixed(0)} ft</div><div class="fa-stat-l">landing miss, full re-sim</div></div>` : ''}
         </div>
         <p class="fa-note">Each band restarts the sim from the real GPS position and velocity at every fix and runs it for the real time to the next fix, so a band's miss is error that <b>entered</b> there, not error carried down from above. That's why the per-band misses don't add up to the landing miss, which also carries forward position and velocity errors and the stretch from apogee to the first good GPS fix. Altitude: ${d.altitude_source}.</p>
@@ -191,7 +224,12 @@ function faRenderPanels() {
       </div>
     </details>
 
-    <details class="fa-panel" open>
+    <details class="fa-panel" data-panel="smoothing"${isOpen('smoothing', true)}>
+      <summary>Track smoothing</summary>
+      <div class="fa-body">${faSmoothingHTML()}</div>
+    </details>
+
+    <details class="fa-panel" data-panel="altitude"${isOpen('altitude', true)}>
       <summary>By altitude</summary>
       <div class="fa-body">
         <div class="fa-legend">
@@ -199,13 +237,14 @@ function faRenderPanels() {
           <span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="${faSimColor()}" stroke-width="2" stroke-dasharray="5 3"/></svg>Sim (HRRR analysis)</span>
           <span class="fa-legend-ramp">Miss, mph${faRamp().map((c, k) => `<span class="fa-swatch" style="background:${c}"></span>${FA_ERR_LABELS[k]}`).join('')}</span>
           ${gapBands ? '<span><span class="fa-swatch fa-swatch-gap"></span>GPS gap (average across it)</span>' : ''}
+          ${V.key !== 'raw' && V.phases.some(p => p.applied) ? '<span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="currentColor" stroke-width="1.5" stroke-dasharray="1 3" opacity="0.6"/></svg>Real, raw track (for comparison)</span>' : ''}
         </div>
         <div class="fa-charts" id="fa-charts"></div>
         <div class="fa-tooltip" id="fa-tooltip"></div>
       </div>
     </details>
 
-    <details class="fa-panel">
+    <details class="fa-panel" data-panel="table"${isOpen('table', false)}>
       <summary>Band table</summary>
       <div class="fa-body">
         <div class="fa-table-actions"><button type="button" class="fa-csv" id="fa-csv">Download CSV</button><span class="fa-hint">Click a band to list its GPS fixes. East/north in feet; miss = real minus sim.</span></div>
@@ -213,6 +252,10 @@ function faRenderPanels() {
       </div>
     </details>`;
   document.getElementById('fa-close').addEventListener('click', evt => { evt.stopPropagation(); faClose(); });
+  el.querySelectorAll('.fa-variant, .fa-vrow').forEach(b => b.addEventListener('click', evt => {
+    evt.stopPropagation();
+    faSetVariant(b.dataset.variant);
+  }));
   el.querySelectorAll('.fa-chip').forEach(c => c.addEventListener('click', evt => {
     evt.stopPropagation();
     faSetHoverBand(Number(c.dataset.band));
@@ -223,6 +266,42 @@ function faRenderPanels() {
   faRenderCharts();
 }
 
+// --- smoothing panel: what was detected, what each variant did ------------
+function faSmoothingHTML() {
+  const d = FLIGHT_ANALYSIS.data, sm = d.smoothing, cur = FLIGHT_ANALYSIS.variant;
+  const phaseLines = sm.phases.map(ph => {
+    const det = ph.detection;
+    const head = `<b>${ph.name[0].toUpperCase() + ph.name.slice(1)}</b> (${ph.top_ft.toLocaleString()}&ndash;${ph.bottom_ft.toLocaleString()} ft, ${det.n_fixes} fixes, ~${Math.round(ph.descent_rate_ftps)} ft/s)`;
+    if (!det.period_s) return `<li>${head}: not tested, ${det.reason}. Stays raw in every variant.</li>`;
+    const bins = det.period_bin_s ? ` (spectrum resolution: between ${det.period_bin_s[0]} and ${det.period_bin_s[1] ?? '&infin;'} s)` : '';
+    const size = det.oscillation_rms_ft !== undefined ? `, ${det.oscillation_rms_ft} ft RMS (GPS noise ${det.gps_jitter_ft} ft)` : '';
+    return `<li>${head}: ${det.motion} at <b>${det.period_s} s</b>${bins}, ${det.peak_ratio}&times; the local background, p ${faPFmt(det.p_value)}${size}. ` +
+      (det.significant ? `Smoothed with that period.` : `${det.reason}; stays raw.`) + `</li>`;
+  }).join('');
+  const applied = v => v.phases.filter(p => p.applied);
+  const fmtPh = (v, f) => applied(v).length ? applied(v).map(f).join('<br>') : '&mdash;';
+  const rows = Object.values(d.variants).map(v => {
+    const st = v.stats;
+    return `<tr class="fa-vrow${v.key === cur ? ' active' : ''}" data-variant="${v.key}">
+      <td>${v.label}</td>
+      <td>${fmtPh(v, p => `${p.window_s} s &asymp; ${p.window_ft.toLocaleString()} ft`)}</td>
+      <td>${fmtPh(v, p => `${p.removed_rms_ft} ft`)}</td>
+      <td>${fmtPh(v, p => `${p.oscillation_power_left_pct}%`)}</td>
+      <td>${fmtPh(v, p => `${p.power_left_6_100_pct}%`)}</td>
+      <td>${st.band_miss_lag1_corr >= 0 ? '+' : '\u2212'}${Math.abs(st.band_miss_lag1_corr).toFixed(2)}</td>
+      <td>${Math.round(st.sum_band_miss_ft).toLocaleString()} ft</td>
+      <td>${st.worst_band_mph.toFixed(1)}</td>
+      <td>${st.drift_change_ft.toFixed(1)} ft</td></tr>`;
+  }).join('');
+  return `
+    <p class="fa-note">Order: ${sm.order}. Smoothing works on the 1 Hz fixes; the bands are cut afterwards from whichever track is selected. A phase is smoothed only if its velocity, measured relative to the HRRR wind at each fix's altitude, has a statistically significant period in the 6&ndash;100 s range (Welch spectrum, chi-square test against the median power within an octave, Bonferroni-corrected, p &lt; ${sm.p_max}) <i>and</i> the swing is bigger than twice the GPS noise. Altitudes are never smoothed. GPS position noise: &le; ${sm.gps_jitter_ft ?? '?'} ft (from second differences), about &plusmn;${sm.gps_jitter_ft ? (sm.gps_jitter_ft * Math.SQRT2 / 20 * FA_MPH_PER_FTPS).toFixed(2) : '?'} mph on a 20 s band.</p>
+    <ul class="fa-phases">${phaseLines}</ul>
+    <div class="fa-table-wrap"><table class="fa-table fa-vtable">
+      <thead><tr><th>Track</th><th>Window</th><th>RMS moved</th><th title="Power of the wind-relative velocity within 0.75-1.5x the detected period, smoothed vs raw">Left near period</th><th title="Same, across the whole 6-100 s range: a broad swing isn't all near the detected period">Left, 6&ndash;100 s</th><th title="Correlation between consecutive band miss vectors. Negative: misses alternate direction band to band (a swing sampled at changing phase). Positive: misses persist across bands (layered wind error).">Band-to-band miss corr.</th><th>Sum of band misses</th><th>Worst band, mph</th><th title="Change in total drift between each segment's first and last fix (should be 0: smoothing keeps the end points)">Drift change</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <p class="fa-hint">Click a row or a Track button to switch every view. Band-to-band correlation: negative means misses flip direction band to band (swing noise); positive means they persist (layered wind error). Left near period: power of the wind-relative velocity within 0.75&ndash;1.5&times; the detected period, smoothed vs raw; Left, 6&ndash;100 s: the same over the whole tested range (a broad swing isn't all near one period).</p>`;
+}
+
 // --- charts: four panels sharing one altitude axis ------------------------
 let faChartGeom = null;
 
@@ -230,7 +309,10 @@ function faRenderCharts() {
   const host = document.getElementById('fa-charts');
   if (!host || !FLIGHT_ANALYSIS) return;
   const d = FLIGHT_ANALYSIS.data;
-  const bands = d.bands;
+  const V = faVariant();
+  const bands = V.bands;
+  const rawBands = d.variants.raw.bands;
+  const showRaw = V.key !== 'raw' && V.phases.some(p => p.applied) && rawBands.length === bands.length;
   const m = 'actual';
   const flight = REAL_FLIGHTS[FLIGHT_ANALYSIS.flightIdx];
   const width = host.clientWidth || 800;
@@ -246,7 +328,7 @@ function faRenderCharts() {
   const faint = faCss('--border', '#ddd');
   const sim = faSimColor();
 
-  const rows = bands.map(b => {
+  const toRows = bs => bs.map(b => {
     const s = b.seconds || 1e-9, mm = b.models[m];
     return {
       b, mid: (b.top + b.bottom) / 2,
@@ -255,10 +337,15 @@ function faRenderCharts() {
       err: mm.err_mph, accE: mm.acc[0], accN: mm.acc[1], acc: Math.hypot(mm.acc[0], mm.acc[1]),
     };
   });
+  const rows = toRows(bands);
+  const rawRows = showRaw ? toRows(rawBands) : null;
+  // Axis ranges from every variant together, so switching the Track buttons
+  // never rescales a chart: the change you see is the data, not the axis.
+  const allRows = Object.values(d.variants).flatMap(v => toRows(v.bands));
   const niceMax = v => { const p = Math.pow(10, Math.floor(Math.log10(v || 1))); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= v) || 10 * p; };
-  const velMax = niceMax(Math.max(...rows.flatMap(r => [Math.abs(r.realE), Math.abs(r.simE), Math.abs(r.realN), Math.abs(r.simN)])));
-  const errMax = niceMax(Math.max(...rows.map(r => r.err)));
-  const accMax = niceMax(Math.max(...rows.flatMap(r => [r.acc, Math.abs(r.accE), Math.abs(r.accN)])));
+  const velMax = niceMax(Math.max(...allRows.flatMap(r => [Math.abs(r.realE), Math.abs(r.simE), Math.abs(r.realN), Math.abs(r.simN)])));
+  const errMax = niceMax(Math.max(...allRows.map(r => r.err)));
+  const accMax = niceMax(Math.max(...allRows.flatMap(r => [r.acc, Math.abs(r.accE), Math.abs(r.accN)])));
   const levels = (d.model_levels_ft && d.model_levels_ft[m]) || [];
   const mainFt = flight.main_deploy && flight.main_deploy.altitude_agl_ft;
 
@@ -292,6 +379,7 @@ function faRenderCharts() {
     const poly = rows.map(r => `${f.x(r[realKey]).toFixed(1)},${y(r.mid).toFixed(1)}`).concat(
       [...rows].reverse().map(r => `${f.x(r[simKey]).toFixed(1)},${y(r.mid).toFixed(1)}`)).join(' ');
     let s = f.s + `<polygon points="${poly}" class="fa-missfill"/>`;
+    if (rawRows) s += `<polyline points="${pts(rawRows, f.x, realKey)}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-dasharray="1 3" opacity="0.6"/>`;
     s += `<polyline points="${pts(rows, f.x, simKey)}" fill="none" stroke="${sim}" stroke-width="2" stroke-dasharray="5 3"/>`;
     s += `<polyline points="${pts(rows, f.x, realKey)}" fill="none" stroke="${REAL_FLIGHT_COLOR}" stroke-width="2"/>`;
     return s + '</svg>';
@@ -303,6 +391,11 @@ function faRenderCharts() {
       const y0 = y(r.b.top) + 1, h = Math.max(1, y(r.b.bottom) - y(r.b.top) - 2);
       const w = Math.max(1, f.x(r.err) - f.x(0));
       s += `<rect x="${f.x(0)}" y="${y0}" width="${w}" height="${h}" rx="2" fill="${faErrColor(r.err)}"${r.b.gap ? ' class="fa-gapbar"' : ''}/>`;
+    });
+    // raw track's miss as a short tick per band, so the change is visible
+    if (rawRows) rawRows.forEach(r => {
+      const yy = (y(r.b.top) + y(r.b.bottom)) / 2;
+      s += `<line x1="${f.x(r.err)}" x2="${f.x(r.err)}" y1="${yy - 4}" y2="${yy + 4}" stroke="${ink}" stroke-width="1.5" opacity="0.7"/>`;
     });
     return s + '</svg>';
   }
@@ -338,7 +431,7 @@ function faChartHover(evt, cell) {
   const { top, ph, bottom, zMax } = faChartGeom;
   if (py < top || py > ph - bottom) return;
   const z = zMax * (1 - (py - top) / (ph - top - bottom));
-  const bands = FLIGHT_ANALYSIS.data.bands;
+  const bands = faVariant().bands;
   const i = bands.findIndex(b => z <= b.top && z >= b.bottom);
   if (i < 0) return;
   faSetHoverBand(i);
@@ -349,7 +442,7 @@ function faChartHover(evt, cell) {
     real ${faFmt(b.real[0])} E, ${faFmt(b.real[1])} N ft<br>
     sim ${faFmt(mm.sim[0])} E, ${faFmt(mm.sim[1])} N ft<br>
     <b>miss ${faFmt(mm.delta[0])} E, ${faFmt(mm.delta[1])} N ft</b> (${mm.err_mph.toFixed(1)} mph toward ${faDir(...mm.delta)})<br>
-    accumulated ${Math.hypot(...mm.acc).toFixed(0)} ft`;
+    accumulated ${Math.hypot(...mm.acc).toFixed(0)} ft${b.coverage !== undefined && b.coverage < 0.999 && faVariant().key !== 'raw' && faVariant().phases.some(p => p.applied) ? `<br><i>near a phase edge or gap: smoothing window ${Math.round(b.coverage * 100)}% of full</i>` : ''}`;
   const host = cell.parentElement.getBoundingClientRect();
   tip.style.display = 'block';
   const tx = evt.clientX - host.left + 14, maxX = host.width - 250;
@@ -362,7 +455,7 @@ function faDrawCrosshair() {
   const i = FLIGHT_ANALYSIS.hoverBand;
   document.querySelectorAll('#fa-charts .fa-cross').forEach(el => {
     if (i === null || i === undefined) { el.style.display = 'none'; return; }
-    const b = FLIGHT_ANALYSIS.data.bands[i];
+    const b = faVariant().bands[i];
     el.style.display = 'block';
     el.style.top = faChartGeom.y(b.top) + 'px';
     el.style.height = Math.max(2, faChartGeom.y(b.bottom) - faChartGeom.y(b.top)) + 'px';
@@ -375,7 +468,8 @@ function faRenderTable() {
   if (!t || !FLIGHT_ANALYSIS) return;
   const d = FLIGHT_ANALYSIS.data;
   const head = `<thead><tr><th>Band (ft)</th><th>s</th><th>Fixes</th><th>Real E / N</th><th>Sim E / N</th><th>Miss E / N</th><th>Miss</th><th>mph</th><th>Toward</th><th>Accum. E / N</th><th>Accum.</th><th></th></tr></thead>`;
-  const body = d.bands.map((b, i) => {
+  const V = faVariant();
+  const body = V.bands.map((b, i) => {
     const mm = b.models.actual;
     return `<tr class="fa-band${b.gap ? ' fa-gaprow' : ''}" data-band="${i}">
       <td>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()}</td><td>${b.seconds.toFixed(1)}</td><td>${b.fixes}</td>
@@ -399,10 +493,11 @@ function faToggleFixes(tr) {
     return;
   }
   const d = FLIGHT_ANALYSIS.data;
-  const b = d.bands[Number(tr.dataset.band)];
-  const sims = d.fixes_sim.actual;
+  const V = faVariant();
+  const b = V.bands[Number(tr.dataset.band)];
+  const sims = V.fixes_sim.actual;
   const rows = [];
-  d.spans.forEach((sp, k) => {
+  V.spans.forEach((sp, k) => {
     const [i, dt, topFt, botFt, rx, ry, gap] = sp;
     const mid = (topFt + botFt) / 2;
     const overlaps = Math.max(topFt, botFt) > b.bottom && Math.min(topFt, botFt) < b.top;
@@ -419,7 +514,7 @@ function faToggleFixes(tr) {
 function faDownloadCsv() {
   const d = FLIGHT_ANALYSIS.data;
   const lines = ['band_top_ft,band_bottom_ft,seconds,fixes,gps_gap,real_e_ft,real_n_ft,sim_e_ft,sim_n_ft,miss_e_ft,miss_n_ft,miss_ft,miss_mph,acc_e_ft,acc_n_ft,acc_ft'];
-  d.bands.forEach(b => {
+  faVariant().bands.forEach(b => {
     const mm = b.models.actual;
     lines.push([b.top, b.bottom, b.seconds, b.fixes, b.gap ? 1 : 0, b.real[0], b.real[1], mm.sim[0], mm.sim[1], mm.delta[0], mm.delta[1],
       Math.hypot(...mm.delta).toFixed(1), mm.err_mph, mm.acc[0], mm.acc[1], Math.hypot(...mm.acc).toFixed(1)].join(','));
@@ -427,7 +522,7 @@ function faDownloadCsv() {
   const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${d.site_id}_${d.target_date}${d.label ? '_' + d.label : ''}_flight_analysis.csv`;
+  a.download = `${d.site_id}_${d.target_date}${d.label ? '_' + d.label : ''}_flight_analysis_${FLIGHT_ANALYSIS.variant}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

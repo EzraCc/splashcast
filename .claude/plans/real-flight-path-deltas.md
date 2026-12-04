@@ -111,10 +111,12 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       summary, by-altitude charts E/N velocity + miss + accumulated, band table with fixes + CSV),
       3D track + per-band arrows (gap bands dashed), weather/accuracy hidden, time set to launch
       rounded to 15 min, linked hover. Generated for Pawhuska, Hearne, J270, J435.
-- [ ] GPS descent smoothing before deltas (user, 2026-12-04): Pawhuska under main circles ~30 ft at a
-      ~30 s period (~390 ft of altitude per cycle); 250 ft bands alias it into alternating arrows.
-      Proposal: one-period moving average (period measured per flight), deltas and restart velocity
-      from the smoothed track; decide band size under main. Not started, awaiting go-ahead.
+- [x] GPS descent smoothing before deltas (2026-12-04): `descent_smoothing.py`, Raw / Moving avg /
+      2-pass avg / Low-pass buttons switching every view. Raw 1 Hz → smoothed 1 Hz → 250 ft bands.
+      Per-phase detection relative to HRRR wind (Welch, octave background, Bonferroni, size > 2× GPS
+      noise). Pawhuska main: swing ~25–64 s. Hearne drogue: CW circle 6.8 s, band correlation
+      −0.45 → +0.2/+0.3. J270/J435 too short to test.
+- [ ] Pick a default track variant once compared (user to choose; raw for now).
 - [ ] GPX vs KML test on Pawhuska (user, 2026-12-04): on hold.
 - [ ] Hutto Fluctus analysis: its raw fixes aren't in the samples the loader returns.
 - [ ] Re-publish Hearne/J270/J435 summaries with the GPS apogee velocity (published files predate it).
@@ -141,6 +143,11 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       list, so every current loader (AIM XTRA, BlueRaven, Fluctus, Deluxe) benefits.
 
 ## Decisions
+- 2026-12-04 (user): smoothing runs on the raw 1 Hz fixes, then bands are cut; never smooth the bands.
+  All variants stay switchable in the UI; each must be statistically justified (detection test + size
+  test), and a phase without a significant oscillation stays raw in every variant.
+- ~~Proposal: smooth at a fixed ~30 s period~~ (superseded 2026-12-04: measured per flight and per
+  phase; Pawhuska's swing turned out broad, ~25–64 s, and Hearne's drogue is a 6.8 s circle).
 - 2026-12-04 (user): the fix-by-fix delta compares against the **HRRR "actual" only**, not forecasts
   (real flights are analysed after the fact, when the analysis exists), for now. The analysis
   blends the actual between the bracketing hours of the real descent time (10:00/11:00 for Pawhuska).

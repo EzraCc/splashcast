@@ -1012,7 +1012,7 @@ function path3dHandleHover(evt) {
   if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && faArrowHits.length) {
     const ah = faArrowHitAt(mx, my);
     if (ah) {
-      const b = FLIGHT_ANALYSIS.data.bands[ah.i], mm = b.models.actual;
+      const b = faVariant().bands[ah.i], mm = b.models.actual;
       tooltip.innerHTML = `<div class="tt-row"><b>${b.top.toLocaleString()}\u2013${b.bottom.toLocaleString()} ft</b>${b.gap ? ' (GPS gap)' : ''}</div>` +
         `<div class="tt-row">miss ${Math.round(Math.hypot(...mm.delta))} ft, ${mm.err_mph.toFixed(1)} mph toward ${faDir(...mm.delta)}</div>` +
         `<div class="tt-row" style="color:var(--text-muted);">${Math.round(mm.delta[0])} ft E, ${Math.round(mm.delta[1])} ft N &middot; ${b.seconds.toFixed(1)} s</div>`;
@@ -1489,23 +1489,39 @@ let faArrowHits = [];
 function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
   const ctx = path3dCtx;
   const d = FLIGHT_ANALYSIS.data;
+  const V = faVariant();
   const hover = FLIGHT_ANALYSIS.hoverBand;
   faArrowHits = [];
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // With a smoothed variant selected, the raw fixes stay visible as a thin
+  // faint line under the smoothed track, so the removed swing is visible.
+  if (V.xy) {
+    ctx.strokeStyle = REAL_FLIGHT_COLOR; ctx.lineWidth = 1; ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    d.track.forEach((p, k) => {
+      const [sx, sy] = toScreen(p[2], p[3], p[1]);
+      if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    });
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   ctx.strokeStyle = REAL_FLIGHT_COLOR; ctx.lineWidth = 2;
   ctx.beginPath();
   d.track.forEach((p, k) => {
-    const [sx, sy] = toScreen(p[2], p[3], p[1]);
+    const [x, y] = faXY(k);
+    const [sx, sy] = toScreen(x, y, p[1]);
     if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
   });
   ctx.stroke();
   // Exaggeration: the largest band miss draws at ~18% of the scene's
   // horizontal extent, rounded to a readable factor.
-  const maxMiss = Math.max(1, ...d.bands.map(b => Math.hypot(...b.models.actual.delta)));
+  // Exaggeration from the largest miss across ALL variants, so switching
+  // the Track buttons doesn't change the arrow scale.
+  const maxMiss = Math.max(1, ...Object.values(d.variants).flatMap(v => v.bands.map(b => Math.hypot(...b.models.actual.delta))));
   const raw = 0.18 * maxXY / maxMiss;
   const scale = [1, 2, 3, 5, 10, 15, 20, 25, 50, 100].reduce((best, k) => (k <= raw ? k : best), 1);
-  d.bands.forEach((b, i) => {
+  V.bands.forEach((b, i) => {
     const [dx, dy] = b.models.actual.delta;
     const [ax, ay] = b.anchor;
     const [x0, y0] = toScreen(ax, ay, b.bottom);
@@ -1537,7 +1553,7 @@ function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
   ctx.globalAlpha = 1;
   ctx.font = '12px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  const label = `Miss arrows \u00d7${scale} (real minus sim per ${d.band_ft} ft; dashed = GPS gap)`;
+  const label = `Miss arrows \u00d7${scale} (real minus sim per ${d.band_ft} ft; dashed = GPS gap) \u00b7 track: ${V.label}`;
   // Top left, under the view buttons: the bottom-left corner holds the
   // compass.
   const tw = ctx.measureText(label).width;

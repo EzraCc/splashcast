@@ -1852,3 +1852,16 @@
   .fa-table tr.fa-gaprow td { color: var(--text-secondary); font-style: italic; }
   .fa-table tr.fa-fixrow td { font-size: 0.75rem; color: var(--text-secondary); background: var(--surface-2); }
   .fa-flag { font-size: 0.72rem; padding: 0 5px; border-radius: 4px; border: 1px dashed var(--text-muted); color: var(--text-secondary); }
+  /* Track version buttons (raw / smoothed variants, descent_smoothing.py) */
+  .fa-variants { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
+  .fa-variants-l { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-right: 4px; }
+  .fa-variant {
+    font: inherit; font-size: 0.85rem; padding: 4px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  }
+  .fa-variant.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .fa-variant-desc { flex-basis: 100%; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4; }
+  .fa-phases { margin: 4px 0 10px; padding-left: 18px; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; }
+  .fa-vtable tr.fa-vrow { cursor: pointer; }
+  .fa-vtable tr.fa-vrow.active td { background: var(--surface-2); font-weight: 600; }
+  .fa-vtable td { vertical-align: top; }

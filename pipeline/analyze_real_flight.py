@@ -1668,10 +1668,18 @@ if __name__ == "__main__":
         descent = gps[ap:]
         a = flight_analysis.build_analysis(args.site, args.date, getattr(args, "label", None), descent, alt_of, summary, altitude_source)
         path = flight_analysis.write_analysis(out_path, a)
-        worst = max(a["bands"], key=lambda b: b["models"].get("actual", {}).get("err_mph", 0)) if a["bands"] else None
-        print(f"analysis: {len(a['track'])} fixes, {len(a['bands'])} bands of {a['band_ft']:.0f} ft, members {a['members']}"
-              + (f"; worst 'actual' band {worst['top']:.0f}-{worst['bottom']:.0f} ft at {worst['models']['actual']['err_mph']} mph" if worst and 'actual' in worst['models'] else "")
-              + f" -> {path} (local only)")
+        print(f"analysis: {len(a['track'])} fixes, {a['band_ft']:.0f} ft bands -> {path} (local only)")
+        for ph in a["smoothing"]["phases"]:
+            d = ph["detection"]
+            print(f"  {ph['name']:7s} {ph['top_ft']}-{ph['bottom_ft']} ft: "
+                  + (f"{d['motion']} at {d['period_s']} s, p={d['p_value']}, {d['peak_ratio']}x background" if d.get("period_s") else "")
+                  + ("" if d["significant"] else f"  -> not smoothed ({d.get('reason')})"))
+        for k, v in a["variants"].items():
+            st = v["stats"]
+            print(f"  {k:8s} bands {len(v['bands'])}, worst {st['worst_band_mph']} mph, sum of band misses {st['sum_band_miss_ft']} ft, "
+                  f"band-to-band miss correlation {st['band_miss_lag1_corr']:+.2f}"
+                  + "".join(f"; {p['name']}: {p['oscillation_power_left_pct']}% osc. power left near T, {p['power_left_6_100_pct']}% over 6-100 s, {p['removed_rms_ft']} ft RMS removed, window {p['window_s']} s / {p['window_ft']} ft"
+                            for p in v["phases"] if p["applied"]))
     args = parser.parse_args()
 
     out_path = out_path_for(args.site, args.date, args.out, getattr(args, "label", None))
