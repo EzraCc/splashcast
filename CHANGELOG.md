@@ -4,6 +4,13 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Flight analysis: "miss" renamed "delta" (Δ); 3D arrows at true map scale; click an arrow to pin its band everywhere; Δ barb column**
+- Renamed throughout the analysis UI (summary, chart titles, legend, tooltips, smoothing table, band table) and in the CSV (`delta_e_ft`, `delta_ft`, `delta_mph`, `acc_delta_*`) and stats keys (`band_delta_lag1_corr`, `sum_band_delta_ft`; analysis files regenerated).
+- Checked before renaming: the band table's columns are band real displacement E/N (ft), sim displacement E/N (ft), real − sim E/N (ft), its size (ft), size ÷ band time (mph) and the compass direction it points toward. Headers are now Real E/N, Sim E/N, Δ E/N, Δ ft, Δ mph, Δ toward, with tooltips. The chart and 3D arrow tooltips show those same six rows from one shared function.
+- 3D arrows are drawn to map scale (1:1), same frame as the track and sim path. They had been auto-exaggerated (×3 on Pawhuska), so the 3,000–2,750 ft band's 357 ft delta (2-pass) drew nearly as long as ~650 ft of sim path (user screenshot). Now 381 ft raw draws at 10.8 px at the default top view. The label reads "Δ arrows to map scale".
+- Clicking a 3D arrow, a chart band, a table row or a largest-delta chip pins that band: accent ring at the arrow's anchor, accent band across all four charts, accent row in the band table (its own scroll box scrolls to the row, now or when the panel is opened; the page never moves). It stays through hover elsewhere and Track switches; the same arrow or band again releases it. It reuses the existing hover sync (hover still highlights on top). Checked in headless Chromium: pin 29 set from the arrow, 1 table row and 4 chart overlays highlighted, kept through hover-away and a switch to 2-pass, cleared by a second click; no console errors.
+- Δ barb column (table and tooltips, not the CSV): station-model style in mph, an arrow pointing the delta's way with tail lines for its size rounded to the nearest 5 (short 5, long 10, flag 50; under 2.5 mph a bare arrow). Fix rows get them too.
+
 **Flight analysis: Raw / Moving avg / 2-pass avg / Low-pass track buttons; smoothing on the 1 Hz fixes before the 250 ft bands (local only, branch `flight-analysis`)**
 - Why: the Pawhuska screenshots showed the GPS track swinging around its centre path in top, E-W and N-S views, and the band arrows and velocity charts zigzagging with it. The canopy and airframe motion isn't wind, and 250 ft bands catch it at a different phase each time. Order, per the user: raw 1 Hz fixes → smoothed 1 Hz track → bands. Altitudes are never smoothed.
 - Detection (`pipeline/descent_smoothing.py`), per descent phase (drogue and main on their own):

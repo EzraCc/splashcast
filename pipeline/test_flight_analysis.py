@@ -103,11 +103,11 @@ def test_swing_is_alternating_noise_and_smoothing_removes_it():
     det = a["smoothing"]["phases"][0]["detection"]
     assert det["significant"] and abs(det["period_s"] - 30) < 6 and det["motion"] == "circle CCW", det
     raw = a["variants"]["raw"]
-    assert raw["stats"]["band_miss_lag1_corr"] < 0, raw["stats"]
+    assert raw["stats"]["band_delta_lag1_corr"] < 0, raw["stats"]
     for key in ("ma", "ma2", "lowpass"):
         v = a["variants"][key]
         assert v["phases"][0]["applied"]
-        assert v["stats"]["sum_band_miss_ft"] < 0.35 * raw["stats"]["sum_band_miss_ft"], (key, v["stats"], raw["stats"])
+        assert v["stats"]["sum_band_delta_ft"] < 0.35 * raw["stats"]["sum_band_delta_ft"], (key, v["stats"], raw["stats"])
         assert v["stats"]["drift_change_ft"] < 0.01, v["stats"]  # end points kept
 
 

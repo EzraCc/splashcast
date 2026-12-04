@@ -853,6 +853,18 @@ function path3dEndDrag(evt) {
     const rect = path3dCanvas.getBoundingClientRect();
     const mx = evt.clientX - rect.left, my = evt.clientY - rect.top;
 
+    // Flight analysis arrows first: a click pins that band in the charts and
+    // band table too (flight-analysis.js faPinBand()); the same arrow again
+    // unpins it.
+    if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && faArrowHits.length) {
+      const ah = faArrowHitAt(mx, my);
+      if (ah) {
+        faPinBand(ah.i);
+        path3dDragging = false; path3dPanMode = false; path3dPinchDist = null;
+        path3dCanvas.classList.remove('dragging');
+        return;
+      }
+    }
     let ascentHit = false;
     if (ASCENT_RESULTS) {
       let best = null, bestDist = Infinity;
@@ -1012,10 +1024,7 @@ function path3dHandleHover(evt) {
   if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && faArrowHits.length) {
     const ah = faArrowHitAt(mx, my);
     if (ah) {
-      const b = faVariant().bands[ah.i], mm = b.models.actual;
-      tooltip.innerHTML = `<div class="tt-row"><b>${b.top.toLocaleString()}\u2013${b.bottom.toLocaleString()} ft</b>${b.gap ? ' (GPS gap)' : ''}</div>` +
-        `<div class="tt-row">miss ${Math.round(Math.hypot(...mm.delta))} ft, ${mm.err_mph.toFixed(1)} mph toward ${faDir(...mm.delta)}</div>` +
-        `<div class="tt-row" style="color:var(--text-muted);">${Math.round(mm.delta[0])} ft E, ${Math.round(mm.delta[1])} ft N &middot; ${b.seconds.toFixed(1)} s</div>`;
+      tooltip.innerHTML = faBandDetailHTML(ah.i);
       tooltip.style.display = 'block';
       positionTooltip(evt);
       faSetHoverBand(ah.i);
@@ -1478,13 +1487,13 @@ function path3dDrawScene(paths, altFt, ascentMean) {
 }
 
 // Flight analysis overlay: the real GPS track (solid, real-flight pink) and
-// one error arrow per 250 ft band -- real minus sim drift across the band,
-// anchored at the real position at the band's bottom edge. The miss is
-// small next to the whole drift, so the arrows are drawn exaggerated by
-// one shared factor (labelled top left) and coloured by mph of wind
-// error on the analysis panel's single-hue ramp. A band inside a GPS gap
-// still gets its arrow, dashed and faded: its miss is the average across
-// the gap. The hovered band (charts/table/arrow) is drawn heavier.
+// one delta arrow per 250 ft band -- real minus sim drift across the band,
+// anchored at the (selected track's) position at the band's bottom edge.
+// Drawn to map scale, in feet like everything else in the scene, and
+// coloured by delta mph on the analysis panel's single-hue ramp. A band
+// inside a GPS gap still gets its arrow, dashed and faded: its delta is the
+// average across the gap. Hovered and pinned bands are drawn heavier; the
+// pinned one also gets an accent ring at its anchor.
 let faArrowHits = [];
 function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
   const ctx = path3dCtx;
@@ -1514,20 +1523,20 @@ function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
     if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
   });
   ctx.stroke();
-  // Exaggeration: the largest band miss draws at ~18% of the scene's
-  // horizontal extent, rounded to a readable factor.
-  // Exaggeration from the largest miss across ALL variants, so switching
-  // the Track buttons doesn't change the arrow scale.
-  const maxMiss = Math.max(1, ...Object.values(d.variants).flatMap(v => v.bands.map(b => Math.hypot(...b.models.actual.delta))));
-  const raw = 0.18 * maxXY / maxMiss;
-  const scale = [1, 2, 3, 5, 10, 15, 20, 25, 50, 100].reduce((best, k) => (k <= raw ? k : best), 1);
+  // True map scale (user, 2026-12-04): an arrow is the band's delta in feet,
+  // in the same frame as the track and the sim path, even when that makes it
+  // tiny. The earlier auto-exaggeration (x3 on Pawhuska) drew a 357 ft delta
+  // nearly as long as 650 ft of sim path and made the comparison misleading.
+  const scale = 1;
+  const pin = FLIGHT_ANALYSIS.pinBand;
   V.bands.forEach((b, i) => {
     const [dx, dy] = b.models.actual.delta;
     const [ax, ay] = b.anchor;
     const [x0, y0] = toScreen(ax, ay, b.bottom);
     const [x1, y1] = toScreen(ax + dx * scale, ay + dy * scale, b.bottom);
     const len = Math.hypot(x1 - x0, y1 - y0);
-    const on = i === hover;
+    const on = i === hover || i === pin;
+    const pinned = i === pin;
     ctx.globalAlpha = b.gap ? 0.5 : 1;
     ctx.strokeStyle = ctx.fillStyle = faErrColor(b.models.actual.err_mph);
     ctx.lineWidth = on ? 4 : 2;
@@ -1537,6 +1546,11 @@ function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
     ctx.save(); ctx.globalAlpha = b.gap ? 0.5 : 0.85; ctx.setLineDash([]);
     ctx.strokeStyle = faIsDark() ? '#111111' : '#ffffff'; ctx.lineWidth = on ? 8 : 4.5;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.restore();
+    if (pinned) { // pinned band: accent ring at the anchor, so it's findable even when the arrow is tiny
+      ctx.save(); ctx.globalAlpha = 1; ctx.setLineDash([]);
+      ctx.strokeStyle = path3dCssVar('--accent') || '#2a78d6'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(x0, y0, 9, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
     ctx.setLineDash([]);
     if (len > 4) {
@@ -1553,7 +1567,7 @@ function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
   ctx.globalAlpha = 1;
   ctx.font = '12px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  const label = `Miss arrows \u00d7${scale} (real minus sim per ${d.band_ft} ft; dashed = GPS gap) \u00b7 track: ${V.label}`;
+  const label = `\u0394 arrows to map scale (real minus sim per ${d.band_ft} ft; dashed = GPS gap; click to pin) \u00b7 track: ${V.label}`;
   // Top left, under the view buttons: the bottom-left corner holds the
   // compass.
   const tw = ctx.measureText(label).width;
@@ -1573,7 +1587,7 @@ function faArrowHitAt(mx, my) {
     const dd = Math.hypot(mx - (h.x0 + t * vx), my - (h.y0 + t * vy));
     if (dd < bestD) { bestD = dd; best = h; }
   });
-  return bestD <= 8 ? best : null;
+  return bestD <= 10 ? best : null;
 }
 
 // Solid, real-position markers for the currently hovered/pinned real flight

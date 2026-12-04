@@ -104,7 +104,7 @@ function faDecorateRealFlightBox() {
     btn.type = 'button';
     btn.className = 'fa-open-btn';
     btn.textContent = 'Flight analysis';
-    btn.title = 'Where along the descent the model missed (local GPS analysis)';
+    btn.title = 'Where along the descent the model differed from the real flight (local GPS analysis)';
     btn.addEventListener('click', evt => { evt.stopPropagation(); faOpen(idx); });
     // Right under the title: the box can be taller than the window (it's
     // fixed-position), so a button at the bottom could be out of reach.
@@ -124,7 +124,7 @@ async function faOpen(idx) {
     return;
   }
   if (!data.variants) { console.error('flight analysis file predates smoothing variants: re-run analyze_real_flight.py --analysis'); return; }
-  FLIGHT_ANALYSIS = { flightIdx: idx, data, hoverBand: null, variant: data.default_variant || 'raw' };
+  FLIGHT_ANALYSIS = { flightIdx: idx, data, hoverBand: null, pinBand: null, variant: data.default_variant || 'raw' };
   realFlightBox.style.display = 'none';
   document.body.classList.add('fa-active');
   const btn3d = document.querySelector('#map-view-toggle [data-mode="3d"]');
@@ -161,9 +161,7 @@ function faClose() {
 function faSetHoverBand(i) {
   if (!FLIGHT_ANALYSIS || FLIGHT_ANALYSIS.hoverBand === i) return;
   FLIGHT_ANALYSIS.hoverBand = i;
-  document.querySelectorAll('#flight-analysis tr.fa-band').forEach(tr =>
-    tr.classList.toggle('fa-hover', Number(tr.dataset.band) === i));
-  faDrawCrosshair();
+  faRefreshHighlight();
   if (typeof renderDescent3D === 'function') renderDescent3D();
 }
 
@@ -215,11 +213,11 @@ function faRenderPanels() {
         <div class="fa-stats">
           <div class="fa-stat"><div class="fa-stat-v">${d.track.length}</div><div class="fa-stat-l">GPS fixes, ${d.descent_start_local}&ndash;${d.landed_local}</div></div>
           <div class="fa-stat"><div class="fa-stat-v">${bands.length}</div><div class="fa-stat-l">${d.band_ft} ft bands${gapBands ? `, ${gapBands} across GPS gaps` : ''}</div></div>
-          <div class="fa-stat"><div class="fa-stat-v">${tot.ft.toFixed(0)} ft</div><div class="fa-stat-l">net of per-band misses (vector sum; they partly cancel)</div></div>
-          ${landingMiss ? `<div class="fa-stat"><div class="fa-stat-v">${landingMiss.ft.toFixed(0)} ft</div><div class="fa-stat-l">landing miss, full re-sim</div></div>` : ''}
+          <div class="fa-stat"><div class="fa-stat-v">${tot.ft.toFixed(0)} ft</div><div class="fa-stat-l">net of per-band deltas (vector sum; they partly cancel)</div></div>
+          ${landingMiss ? `<div class="fa-stat"><div class="fa-stat-v">${landingMiss.ft.toFixed(0)} ft</div><div class="fa-stat-l">landing delta, full re-sim</div></div>` : ''}
         </div>
-        <p class="fa-note">Each band restarts the sim from the real GPS position and velocity at every fix and runs it for the real time to the next fix, so a band's miss is error that <b>entered</b> there, not error carried down from above. That's why the per-band misses don't add up to the landing miss, which also carries forward position and velocity errors and the stretch from apogee to the first good GPS fix. Altitude: ${d.altitude_source}.</p>
-        <div class="fa-worst"><span class="fa-worst-l">Largest misses</span>${worst.map(b =>
+        <p class="fa-note">Each band restarts the sim from the real GPS position and velocity at every fix and runs it for the real time to the next fix, so a band's delta is error that <b>entered</b> there, not error carried down from above. That's why the per-band deltas don't add up to the landing delta, which also carries forward position and velocity errors and the stretch from apogee to the first good GPS fix. Altitude: ${d.altitude_source}.</p>
+        <div class="fa-worst"><span class="fa-worst-l">Largest deltas</span>${worst.map(b =>
           `<button type="button" class="fa-chip" data-band="${bands.indexOf(b)}"><span class="fa-swatch" style="background:${faErrColor(b.models[m].err_mph)}"></span>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft &middot; ${b.models[m].err_mph.toFixed(1)} mph toward ${faDir(...b.models[m].delta)}</button>`).join('')}</div>
       </div>
     </details>
@@ -235,7 +233,7 @@ function faRenderPanels() {
         <div class="fa-legend">
           <span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="${REAL_FLIGHT_COLOR}" stroke-width="2"/></svg>Real (GPS)</span>
           <span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="${faSimColor()}" stroke-width="2" stroke-dasharray="5 3"/></svg>Sim (HRRR analysis)</span>
-          <span class="fa-legend-ramp">Miss, mph${faRamp().map((c, k) => `<span class="fa-swatch" style="background:${c}"></span>${FA_ERR_LABELS[k]}`).join('')}</span>
+          <span class="fa-legend-ramp">&Delta;, mph${faRamp().map((c, k) => `<span class="fa-swatch" style="background:${c}"></span>${FA_ERR_LABELS[k]}`).join('')}</span>
           ${gapBands ? '<span><span class="fa-swatch fa-swatch-gap"></span>GPS gap (average across it)</span>' : ''}
           ${V.key !== 'raw' && V.phases.some(p => p.applied) ? '<span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="currentColor" stroke-width="1.5" stroke-dasharray="1 3" opacity="0.6"/></svg>Real, raw track (for comparison)</span>' : ''}
         </div>
@@ -247,7 +245,7 @@ function faRenderPanels() {
     <details class="fa-panel" data-panel="table"${isOpen('table', false)}>
       <summary>Band table</summary>
       <div class="fa-body">
-        <div class="fa-table-actions"><button type="button" class="fa-csv" id="fa-csv">Download CSV</button><span class="fa-hint">Click a band to list its GPS fixes. East/north in feet; miss = real minus sim.</span></div>
+        <div class="fa-table-actions"><button type="button" class="fa-csv" id="fa-csv">Download CSV</button><span class="fa-hint">Click a band to list its GPS fixes. East/north in feet; delta = real minus sim.</span></div>
         <div class="fa-table-wrap"><table class="fa-table" id="fa-table"></table></div>
       </div>
     </details>`;
@@ -258,12 +256,102 @@ function faRenderPanels() {
   }));
   el.querySelectorAll('.fa-chip').forEach(c => c.addEventListener('click', evt => {
     evt.stopPropagation();
-    faSetHoverBand(Number(c.dataset.band));
+    faPinBand(Number(c.dataset.band));
   }));
   document.getElementById('fa-csv').addEventListener('click', evt => { evt.stopPropagation(); faDownloadCsv(); });
+  const tablePanel = el.querySelector('details[data-panel="table"]');
+  tablePanel.addEventListener('toggle', () => { if (tablePanel.open) faScrollTableToPin(); });
   el.addEventListener('click', evt => evt.stopPropagation());
   faRenderTable();
   faRenderCharts();
+}
+
+
+// One band's numbers, the same rows as the band table, for the chart and
+// 3D tooltips: Real E/N, Sim E/N, delta E/N, delta ft, delta mph, toward.
+function faBandDetailHTML(i) {
+  const V = faVariant(), b = V.bands[i], mm = b.models.actual;
+  const pr = (label, v) => `<tr><th>${label}</th><td>${v}</td></tr>`;
+  const edge = b.coverage !== undefined && b.coverage < 0.999 && V.key !== 'raw' && V.phases.some(p => p.applied)
+    ? `<div class="fa-tt-note">near a phase edge or gap: smoothing window ${Math.round(b.coverage * 100)}% of full</div>` : '';
+  return `<div class="fa-tt-head"><b>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft</b> &middot; ${b.seconds.toFixed(1)} s &middot; ${b.fixes} fixes${b.gap ? ' &middot; <i>GPS gap: average across it</i>' : ''}</div>
+    <table class="fa-tt-table">
+      ${pr('Real E / N', `${faFmt(b.real[0])} / ${faFmt(b.real[1])} ft`)}
+      ${pr('Sim E / N', `${faFmt(mm.sim[0])} / ${faFmt(mm.sim[1])} ft`)}
+      ${pr('&Delta; E / N', `<b>${faFmt(mm.delta[0])} / ${faFmt(mm.delta[1])} ft</b>`)}
+      ${pr('&Delta; ft', `<b>${Math.hypot(...mm.delta).toFixed(0)}</b>`)}
+      ${pr('&Delta; mph', `<b>${mm.err_mph.toFixed(1)}</b>`)}
+      ${pr('&Delta; toward', `<b>${faDir(...mm.delta)}</b> ${faBarbSVG(mm.delta[0], mm.delta[1], mm.err_mph, 28)}`)}
+    </table>${edge}`;
+}
+
+// Wind-barb style glyph for a delta (station-model convention, in mph): an
+// arrow pointing the way the delta points, with lines on its tail for the
+// size rounded to the nearest 5 mph: short line 5, long line 10, flag 50.
+// Under 2.5 mph it's a bare arrow. Table and tooltips only, not the CSV.
+function faBarbSVG(dx, dy, mph, size = 36) {
+  const c = size / 2, L = size * 0.44;
+  const th = Math.atan2(dx, dy);              // bearing, clockwise from north
+  const ux = Math.sin(th), uy = -Math.cos(th); // screen: y down
+  const px = -uy, py = ux;                     // perpendicular (left of travel)
+  const hx = c + ux * L, hy = c + uy * L;      // head
+  const tx = c - ux * L, ty = c - uy * L;      // tail
+  const ink = 'currentColor';
+  let out = `<line x1="${tx.toFixed(1)}" y1="${ty.toFixed(1)}" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="${ink}" stroke-width="1.7"/>`;
+  const ah = size * 0.22;
+  out += `<path d="M${hx.toFixed(1)},${hy.toFixed(1)} L${(hx - ux * ah + px * ah * 0.55).toFixed(1)},${(hy - uy * ah + py * ah * 0.55).toFixed(1)} L${(hx - ux * ah - px * ah * 0.55).toFixed(1)},${(hy - uy * ah - py * ah * 0.55).toFixed(1)} Z" fill="${ink}"/>`;
+  let r = Math.round(mph / 5) * 5;
+  const pennants = Math.floor(r / 50); r -= pennants * 50;
+  const longs = Math.floor(r / 10); r -= longs * 10;
+  const shorts = r >= 5 ? 1 : 0;
+  const step = size * 0.12, longL = size * 0.36, slant = 0.35;
+  let k = 0;
+  const at = j => [tx + ux * step * j, ty + uy * step * j];
+  for (let n = 0; n < pennants; n++, k += 2) {
+    const [x0, y0] = at(k), [x1, y1] = at(k + 1.6);
+    out += `<path d="M${x0.toFixed(1)},${y0.toFixed(1)} L${(x0 + px * longL).toFixed(1)},${(y0 + py * longL).toFixed(1)} L${x1.toFixed(1)},${y1.toFixed(1)} Z" fill="${ink}"/>`;
+  }
+  const barb = (j, len) => {
+    const [x0, y0] = at(j);
+    const ex = x0 + (px - ux * slant) * len, ey = y0 + (py - uy * slant) * len;
+    return `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${ink}" stroke-width="1.7"/>`;
+  };
+  for (let n = 0; n < longs; n++, k++) out += barb(k, longL);
+  if (shorts) out += barb(longs || pennants ? k : 1, longL * 0.6); // a lone short line sits off the tail end, per convention
+  const label = `delta ${mph.toFixed(1)} mph toward ${faDir(dx, dy)}`;
+  return `<svg class="fa-barb" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${label}"><title>${label}</title>${out}</svg>`;
+}
+
+// --- pinned band: a click (3D arrow, chart, table row, largest-delta chip)
+// holds the highlight in every view until the same band is clicked again,
+// so it can be found after scrolling between the map and the panels.
+// Hover still highlights on top of it.
+function faPinBand(i, { toggle = true } = {}) {
+  if (!FLIGHT_ANALYSIS) return;
+  FLIGHT_ANALYSIS.pinBand = (toggle && FLIGHT_ANALYSIS.pinBand === i) ? null : i;
+  faRefreshHighlight();
+  faScrollTableToPin();
+  if (typeof renderDescent3D === 'function') renderDescent3D();
+}
+function faRefreshHighlight() {
+  if (!FLIGHT_ANALYSIS) return;
+  const { hoverBand, pinBand } = FLIGHT_ANALYSIS;
+  document.querySelectorAll('#flight-analysis tr.fa-band').forEach(tr => {
+    const i = Number(tr.dataset.band);
+    tr.classList.toggle('fa-hover', i === hoverBand);
+    tr.classList.toggle('fa-pin', i === pinBand);
+  });
+  faDrawCrosshair();
+}
+// Scrolls the band table's own scroll box (never the page) to the pinned row.
+function faScrollTableToPin() {
+  const i = FLIGHT_ANALYSIS && FLIGHT_ANALYSIS.pinBand;
+  if (i === null || i === undefined) return;
+  const wrap = document.querySelector('#flight-analysis details[data-panel="table"] .fa-table-wrap');
+  const row = wrap && wrap.querySelector(`tr.fa-band[data-band="${i}"]`);
+  if (!row || !wrap.offsetParent) return;
+  const head = wrap.querySelector('thead');
+  wrap.scrollTop = row.offsetTop - (head ? head.offsetHeight : 0) - wrap.clientHeight / 3;
 }
 
 // --- smoothing panel: what was detected, what each variant did ------------
@@ -288,8 +376,8 @@ function faSmoothingHTML() {
       <td>${fmtPh(v, p => `${p.removed_rms_ft} ft`)}</td>
       <td>${fmtPh(v, p => `${p.oscillation_power_left_pct}%`)}</td>
       <td>${fmtPh(v, p => `${p.power_left_6_100_pct}%`)}</td>
-      <td>${st.band_miss_lag1_corr >= 0 ? '+' : '\u2212'}${Math.abs(st.band_miss_lag1_corr).toFixed(2)}</td>
-      <td>${Math.round(st.sum_band_miss_ft).toLocaleString()} ft</td>
+      <td>${st.band_delta_lag1_corr >= 0 ? '+' : '\u2212'}${Math.abs(st.band_delta_lag1_corr).toFixed(2)}</td>
+      <td>${Math.round(st.sum_band_delta_ft).toLocaleString()} ft</td>
       <td>${st.worst_band_mph.toFixed(1)}</td>
       <td>${st.drift_change_ft.toFixed(1)} ft</td></tr>`;
   }).join('');
@@ -297,9 +385,9 @@ function faSmoothingHTML() {
     <p class="fa-note">Order: ${sm.order}. Smoothing works on the 1 Hz fixes; the bands are cut afterwards from whichever track is selected. A phase is smoothed only if its velocity, measured relative to the HRRR wind at each fix's altitude, has a statistically significant period in the 6&ndash;100 s range (Welch spectrum, chi-square test against the median power within an octave, Bonferroni-corrected, p &lt; ${sm.p_max}) <i>and</i> the swing is bigger than twice the GPS noise. Altitudes are never smoothed. GPS position noise: &le; ${sm.gps_jitter_ft ?? '?'} ft (from second differences), about &plusmn;${sm.gps_jitter_ft ? (sm.gps_jitter_ft * Math.SQRT2 / 20 * FA_MPH_PER_FTPS).toFixed(2) : '?'} mph on a 20 s band.</p>
     <ul class="fa-phases">${phaseLines}</ul>
     <div class="fa-table-wrap"><table class="fa-table fa-vtable">
-      <thead><tr><th>Track</th><th>Window</th><th>RMS moved</th><th title="Power of the wind-relative velocity within 0.75-1.5x the detected period, smoothed vs raw">Left near period</th><th title="Same, across the whole 6-100 s range: a broad swing isn't all near the detected period">Left, 6&ndash;100 s</th><th title="Correlation between consecutive band miss vectors. Negative: misses alternate direction band to band (a swing sampled at changing phase). Positive: misses persist across bands (layered wind error).">Band-to-band miss corr.</th><th>Sum of band misses</th><th>Worst band, mph</th><th title="Change in total drift between each segment's first and last fix (should be 0: smoothing keeps the end points)">Drift change</th></tr></thead>
+      <thead><tr><th>Track</th><th>Window</th><th>RMS moved</th><th title="Power of the wind-relative velocity within 0.75-1.5x the detected period, smoothed vs raw">Left near period</th><th title="Same, across the whole 6-100 s range: a broad swing isn't all near the detected period">Left, 6&ndash;100 s</th><th title="Correlation between consecutive band delta vectors. Negative: deltas alternate direction band to band (a swing sampled at changing phase). Positive: deltas persist across bands (layered wind error).">Band-to-band delta corr.</th><th>Sum of band deltas</th><th>Worst band, mph</th><th title="Change in total drift between each segment's first and last fix (should be 0: smoothing keeps the end points)">Drift change</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <p class="fa-hint">Click a row or a Track button to switch every view. Band-to-band correlation: negative means misses flip direction band to band (swing noise); positive means they persist (layered wind error). Left near period: power of the wind-relative velocity within 0.75&ndash;1.5&times; the detected period, smoothed vs raw; Left, 6&ndash;100 s: the same over the whole tested range (a broad swing isn't all near one period).</p>`;
+    <p class="fa-hint">Click a row or a Track button to switch every view. Band-to-band correlation: negative means deltas flip direction band to band (swing noise); positive means they persist (layered wind error). Left near period: power of the wind-relative velocity within 0.75&ndash;1.5&times; the detected period, smoothed vs raw; Left, 6&ndash;100 s: the same over the whole tested range (a broad swing isn't all near one period).</p>`;
 }
 
 // --- charts: four panels sharing one altitude axis ------------------------
@@ -375,7 +463,7 @@ function faRenderCharts() {
   const pts = (arr, x, key) => arr.map(r => `${x(r[key]).toFixed(1)},${y(r.mid).toFixed(1)}`).join(' ');
   function velPanel(title, realKey, simKey, showAlt) {
     const f = frame(title, -velMax, velMax, 'mph (+ = ' + (realKey === 'realE' ? 'east' : 'north') + ')', showAlt);
-    // shaded miss between the two lines
+    // shaded delta between the two lines
     const poly = rows.map(r => `${f.x(r[realKey]).toFixed(1)},${y(r.mid).toFixed(1)}`).concat(
       [...rows].reverse().map(r => `${f.x(r[simKey]).toFixed(1)},${y(r.mid).toFixed(1)}`)).join(' ');
     let s = f.s + `<polygon points="${poly}" class="fa-missfill"/>`;
@@ -385,14 +473,14 @@ function faRenderCharts() {
     return s + '</svg>';
   }
   function errPanel() {
-    const f = frame('Miss per band', 0, errMax, 'mph of wind error', false);
+    const f = frame('&Delta; per band', 0, errMax, 'mph of wind error', false);
     let s = f.s;
     rows.forEach(r => {
       const y0 = y(r.b.top) + 1, h = Math.max(1, y(r.b.bottom) - y(r.b.top) - 2);
       const w = Math.max(1, f.x(r.err) - f.x(0));
       s += `<rect x="${f.x(0)}" y="${y0}" width="${w}" height="${h}" rx="2" fill="${faErrColor(r.err)}"${r.b.gap ? ' class="fa-gapbar"' : ''}/>`;
     });
-    // raw track's miss as a short tick per band, so the change is visible
+    // raw track's delta as a short tick per band, so the change is visible
     if (rawRows) rawRows.forEach(r => {
       const yy = (y(r.b.top) + y(r.b.bottom)) / 2;
       s += `<line x1="${f.x(r.err)}" x2="${f.x(r.err)}" y1="${yy - 4}" y2="${yy + 4}" stroke="${ink}" stroke-width="1.5" opacity="0.7"/>`;
@@ -400,7 +488,7 @@ function faRenderCharts() {
     return s + '</svg>';
   }
   function accPanel() {
-    const f = frame('Accumulated miss', -accMax, accMax, 'ft', false);
+    const f = frame('Accumulated delta', -accMax, accMax, 'ft', false);
     let s = f.s;
     s += `<polyline points="${pts(rows, f.x, 'accE')}" fill="none" stroke="${ink}" stroke-width="1.5"/>`;
     s += `<polyline points="${pts(rows, f.x, 'accN')}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
@@ -415,11 +503,15 @@ function faRenderCharts() {
   }
   host.style.gridTemplateColumns = `repeat(${cols}, ${pw}px)`;
   host.innerHTML = [velPanel('East velocity', 'realE', 'simE', true), velPanel('North velocity', 'realN', 'simN', false), errPanel(), accPanel()]
-    .map(svg => `<div class="fa-chart-cell">${svg}<div class="fa-cross"></div></div>`).join('');
+    .map(svg => `<div class="fa-chart-cell">${svg}<div class="fa-cross-pin"></div><div class="fa-cross"></div></div>`).join('');
   faChartGeom = { y, top, ph, bottom, zMax, rows };
   host.querySelectorAll('.fa-chart-cell').forEach(cell => {
     cell.addEventListener('mousemove', evt => faChartHover(evt, cell));
     cell.addEventListener('mouseleave', () => { faSetHoverBand(null); document.getElementById('fa-tooltip').style.display = 'none'; });
+    cell.addEventListener('click', evt => {
+      evt.stopPropagation();
+      if (FLIGHT_ANALYSIS.hoverBand !== null) faPinBand(FLIGHT_ANALYSIS.hoverBand);
+    });
   });
   faDrawCrosshair();
 }
@@ -435,14 +527,8 @@ function faChartHover(evt, cell) {
   const i = bands.findIndex(b => z <= b.top && z >= b.bottom);
   if (i < 0) return;
   faSetHoverBand(i);
-  const r = faChartGeom.rows[i], b = r.b, mm = b.models.actual;
   const tip = document.getElementById('fa-tooltip');
-  tip.innerHTML = `<b>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft</b>${b.gap ? ' &middot; <i>GPS gap: average across it</i>' : ''}<br>
-    ${b.seconds.toFixed(1)} s &middot; ${b.fixes} fixes${b.min_sats != null ? ` &middot; &ge;${b.min_sats} sats` : ''}<br>
-    real ${faFmt(b.real[0])} E, ${faFmt(b.real[1])} N ft<br>
-    sim ${faFmt(mm.sim[0])} E, ${faFmt(mm.sim[1])} N ft<br>
-    <b>miss ${faFmt(mm.delta[0])} E, ${faFmt(mm.delta[1])} N ft</b> (${mm.err_mph.toFixed(1)} mph toward ${faDir(...mm.delta)})<br>
-    accumulated ${Math.hypot(...mm.acc).toFixed(0)} ft${b.coverage !== undefined && b.coverage < 0.999 && faVariant().key !== 'raw' && faVariant().phases.some(p => p.applied) ? `<br><i>near a phase edge or gap: smoothing window ${Math.round(b.coverage * 100)}% of full</i>` : ''}`;
+  tip.innerHTML = faBandDetailHTML(i);
   const host = cell.parentElement.getBoundingClientRect();
   tip.style.display = 'block';
   const tx = evt.clientX - host.left + 14, maxX = host.width - 250;
@@ -452,14 +538,15 @@ function faChartHover(evt, cell) {
 
 function faDrawCrosshair() {
   if (!faChartGeom || !FLIGHT_ANALYSIS) return;
-  const i = FLIGHT_ANALYSIS.hoverBand;
-  document.querySelectorAll('#fa-charts .fa-cross').forEach(el => {
-    if (i === null || i === undefined) { el.style.display = 'none'; return; }
-    const b = faVariant().bands[i];
+  const bands = faVariant().bands;
+  const place = (el, i) => {
+    if (i === null || i === undefined || !bands[i]) { el.style.display = 'none'; return; }
     el.style.display = 'block';
-    el.style.top = faChartGeom.y(b.top) + 'px';
-    el.style.height = Math.max(2, faChartGeom.y(b.bottom) - faChartGeom.y(b.top)) + 'px';
-  });
+    el.style.top = faChartGeom.y(bands[i].top) + 'px';
+    el.style.height = Math.max(2, faChartGeom.y(bands[i].bottom) - faChartGeom.y(bands[i].top)) + 'px';
+  };
+  document.querySelectorAll('#fa-charts .fa-cross').forEach(el => place(el, FLIGHT_ANALYSIS.hoverBand));
+  document.querySelectorAll('#fa-charts .fa-cross-pin').forEach(el => place(el, FLIGHT_ANALYSIS.pinBand));
 }
 
 // --- table ------------------------------------------------------------------
@@ -467,22 +554,23 @@ function faRenderTable() {
   const t = document.getElementById('fa-table');
   if (!t || !FLIGHT_ANALYSIS) return;
   const d = FLIGHT_ANALYSIS.data;
-  const head = `<thead><tr><th>Band (ft)</th><th>s</th><th>Fixes</th><th>Real E / N</th><th>Sim E / N</th><th>Miss E / N</th><th>Miss</th><th>mph</th><th>Toward</th><th>Accum. E / N</th><th>Accum.</th><th></th></tr></thead>`;
+  const head = `<thead><tr><th>Band (ft)</th><th>s</th><th>Fixes</th><th title="Real GPS displacement across the band, ft east / north">Real E / N</th><th title="Simulated displacement across the band, ft east / north">Sim E / N</th><th title="Real minus sim, ft east / north">&Delta; E / N</th><th title="Size of the delta, ft">&Delta; ft</th><th title="Delta divided by the time in the band: wind-equivalent error, mph">&Delta; mph</th><th title="Compass direction the delta points toward">&Delta; toward</th><th title="Delta direction and size: short line = 5 mph, long line = 10 mph, flag = 50 mph (rounded to the nearest 5); a bare arrow is under 2.5 mph">&Delta; barb</th><th>Accum. &Delta; E / N</th><th>Accum. &Delta;</th><th></th></tr></thead>`;
   const V = faVariant();
   const body = V.bands.map((b, i) => {
     const mm = b.models.actual;
-    return `<tr class="fa-band${b.gap ? ' fa-gaprow' : ''}" data-band="${i}">
+    return `<tr class="fa-band${b.gap ? ' fa-gaprow' : ''}${i === FLIGHT_ANALYSIS.pinBand ? ' fa-pin' : ''}" data-band="${i}">
       <td>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()}</td><td>${b.seconds.toFixed(1)}</td><td>${b.fixes}</td>
       <td>${faFmt(b.real[0])} / ${faFmt(b.real[1])}</td><td>${faFmt(mm.sim[0])} / ${faFmt(mm.sim[1])}</td>
       <td>${faFmt(mm.delta[0])} / ${faFmt(mm.delta[1])}</td><td>${Math.hypot(...mm.delta).toFixed(0)}</td>
       <td><span class="fa-swatch" style="background:${faErrColor(mm.err_mph)}"></span>${mm.err_mph.toFixed(1)}</td><td>${faDir(...mm.delta)}</td>
+      <td class="fa-barb-cell">${faBarbSVG(mm.delta[0], mm.delta[1], mm.err_mph)}</td>
       <td>${faFmt(mm.acc[0])} / ${faFmt(mm.acc[1])}</td><td>${Math.hypot(...mm.acc).toFixed(0)}</td>
-      <td>${b.gap ? '<span class="fa-flag" title="GPS gap: this band shares one long fix interval; its miss is the average across the gap">gap</span>' : ''}</td></tr>`;
+      <td>${b.gap ? '<span class="fa-flag" title="GPS gap: this band shares one long fix interval; its delta is the average across the gap">gap</span>' : ''}</td></tr>`;
   }).join('');
   t.innerHTML = head + '<tbody>' + body + '</tbody>';
   t.querySelectorAll('tr.fa-band').forEach(tr => {
     tr.addEventListener('mouseenter', () => faSetHoverBand(Number(tr.dataset.band)));
-    tr.addEventListener('click', evt => { evt.stopPropagation(); faToggleFixes(tr); });
+    tr.addEventListener('click', evt => { evt.stopPropagation(); faToggleFixes(tr); faPinBand(Number(tr.dataset.band), { toggle: false }); });
   });
 }
 
@@ -506,14 +594,14 @@ function faToggleFixes(tr) {
     const t0 = d.track[i][0];
     rows.push(`<tr class="fa-fixrow${gap ? ' fa-gaprow' : ''}"><td>&nbsp;&nbsp;${Math.round(topFt).toLocaleString()}&rarr;${Math.round(botFt).toLocaleString()}</td><td>${dt.toFixed(1)}</td><td>t+${t0.toFixed(0)}s</td>
       <td>${faFmt(rx)} / ${faFmt(ry)}</td><td>${faFmt(sx)} / ${faFmt(sy)}</td><td>${faFmt(rx - sx)} / ${faFmt(ry - sy)}</td>
-      <td>${Math.hypot(rx - sx, ry - sy).toFixed(0)}</td><td>${(Math.hypot(rx - sx, ry - sy) / dt * FA_MPH_PER_FTPS).toFixed(1)}</td><td>${faDir(rx - sx, ry - sy)}</td><td></td><td></td><td>${gap ? 'gap' : ''}</td></tr>`);
+      <td>${Math.hypot(rx - sx, ry - sy).toFixed(0)}</td><td>${(Math.hypot(rx - sx, ry - sy) / dt * FA_MPH_PER_FTPS).toFixed(1)}</td><td>${faDir(rx - sx, ry - sy)}</td><td class="fa-barb-cell">${faBarbSVG(rx - sx, ry - sy, Math.hypot(rx - sx, ry - sy) / dt * FA_MPH_PER_FTPS, 28)}</td><td></td><td></td><td>${gap ? 'gap' : ''}</td></tr>`);
   });
   tr.insertAdjacentHTML('afterend', rows.join(''));
 }
 
 function faDownloadCsv() {
   const d = FLIGHT_ANALYSIS.data;
-  const lines = ['band_top_ft,band_bottom_ft,seconds,fixes,gps_gap,real_e_ft,real_n_ft,sim_e_ft,sim_n_ft,miss_e_ft,miss_n_ft,miss_ft,miss_mph,acc_e_ft,acc_n_ft,acc_ft'];
+  const lines = ['band_top_ft,band_bottom_ft,seconds,fixes,gps_gap,real_e_ft,real_n_ft,sim_e_ft,sim_n_ft,delta_e_ft,delta_n_ft,delta_ft,delta_mph,acc_delta_e_ft,acc_delta_n_ft,acc_delta_ft'];
   faVariant().bands.forEach(b => {
     const mm = b.models.actual;
     lines.push([b.top, b.bottom, b.seconds, b.fixes, b.gap ? 1 : 0, b.real[0], b.real[1], mm.sim[0], mm.sim[1], mm.delta[0], mm.delta[1],

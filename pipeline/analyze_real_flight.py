@@ -1676,8 +1676,8 @@ if __name__ == "__main__":
                   + ("" if d["significant"] else f"  -> not smoothed ({d.get('reason')})"))
         for k, v in a["variants"].items():
             st = v["stats"]
-            print(f"  {k:8s} bands {len(v['bands'])}, worst {st['worst_band_mph']} mph, sum of band misses {st['sum_band_miss_ft']} ft, "
-                  f"band-to-band miss correlation {st['band_miss_lag1_corr']:+.2f}"
+            print(f"  {k:8s} bands {len(v['bands'])}, worst {st['worst_band_mph']} mph, sum of band deltas {st['sum_band_delta_ft']} ft, "
+                  f"band-to-band delta correlation {st['band_delta_lag1_corr']:+.2f}"
                   + "".join(f"; {p['name']}: {p['oscillation_power_left_pct']}% osc. power left near T, {p['power_left_6_100_pct']}% over 6-100 s, {p['removed_rms_ft']} ft RMS removed, window {p['window_s']} s / {p['window_ft']} ft"
                             for p in v["phases"] if p["applied"]))
     args = parser.parse_args()

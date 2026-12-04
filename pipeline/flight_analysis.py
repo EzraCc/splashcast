@@ -185,11 +185,11 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
         den = sum(m[0] ** 2 + m[1] ** 2 for m in misses) or 1e-9
         v = {**ds.METHODS[key], "key": key, "phases": vphases,
              "stats": {
-                 # Lag-1 correlation of consecutive band miss vectors: alternating
+                 # Lag-1 correlation of consecutive band delta vectors: alternating
                  # (noise from a swing sampled at changing phase) is negative;
                  # real layered wind error is positive.
-                 "band_miss_lag1_corr": round(num / den, 2),
-                 "sum_band_miss_ft": round(sum(math.hypot(*m) for m in misses), 1),
+                 "band_delta_lag1_corr": round(num / den, 2),
+                 "sum_band_delta_ft": round(sum(math.hypot(*m) for m in misses), 1),
                  "worst_band_mph": max((r["models"]["actual"]["err_mph"] for r in rows), default=0),
                  "drift_change_ft": round(math.hypot(xs[-1] - X[-1] - (xs[0] - X[0]), ys[-1] - Y[-1] - (ys[0] - Y[0])), 2),
              },
