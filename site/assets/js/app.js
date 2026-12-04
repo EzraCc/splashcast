@@ -4619,6 +4619,23 @@ document.addEventListener('click', () => {
   // Flight analysis (flight-analysis.js) keeps the flight pinned until its
   // own Close button; faClose() re-runs this listener afterwards.
   if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS) return;
+  unpinRealFlight();
+});
+
+// The box's own X (2026-12-04): its own handler, not the click-away above,
+// which ignores clicks while a flight analysis is open -- so the X used to
+// do nothing once a second flight's box was opened over an analysis. It
+// closes the analysis too.
+realFlightBox.addEventListener('click', evt => {
+  if (!evt.target.closest('.rf-close')) return;
+  evt.stopPropagation();
+  if (typeof faAbandon === 'function') faAbandon();
+  if (pinnedRealFlightIndex !== null) unpinRealFlight();
+  else realFlightBox.style.display = 'none';
+  render();
+});
+
+function unpinRealFlight() {
   pinnedRealFlightIndex = null;
   realFlightBox.style.display = 'none';
   updateActiveRealFlightOverlay();
@@ -4633,7 +4650,7 @@ document.addEventListener('click', () => {
   // (state.pinnedCapture), which this click-away has nothing to do with.
   document.querySelectorAll('#time-legend .real-flight-row.pinned').forEach(r => r.classList.remove('pinned'));
   syncUrl();
-});
+}
 
 // --- render ---
 function polyPoints(hull) { return hull.map(p => p.join(',')).join(' '); }
@@ -5867,7 +5884,14 @@ function realFlightAvoidPoints(flight) {
 // knows the on-screen point this flight's own marker/row should dodge.
 function activateRealFlight(i, evt, avoidPoints) {
   const flight = REAL_FLIGHTS[i];
-  const alreadyPinnedHere = pinnedRealFlightIndex === i;
+  // An open flight analysis (flight-analysis.js) closes when a flight is
+  // picked (2026-12-04): the panels below would otherwise keep showing the
+  // previous flight. Not reopened for the new one: the box offers its
+  // "Flight analysis" button again. Picking the analysed flight itself
+  // reopens its box rather than unpinning it.
+  const hadAnalysis = typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS;
+  if (hadAnalysis) faAbandon();
+  const alreadyPinnedHere = pinnedRealFlightIndex === i && !hadAnalysis;
   pinnedRealFlightIndex = alreadyPinnedHere ? null : i;
   if (pinnedRealFlightIndex !== null) {
     // No reason to leave the pad marker somewhere that isn't this flight's

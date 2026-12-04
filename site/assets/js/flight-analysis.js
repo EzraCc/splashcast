@@ -92,6 +92,14 @@ function faCheckAvailable(flight) {
   return faAvailability.get(path);
 }
 
+// The flight's standard KML (summary's track_kml, relative to the summary's
+// folder: tracks/<date>/<HHMM>_<rocket>_<motor>.kml), or null.
+function faKmlPath(flight) {
+  const p = flight && flight._path;
+  if (!p || !flight.track_kml) return null;
+  return p.slice(0, p.lastIndexOf('/') + 1) + flight.track_kml;
+}
+
 // Called after the real-flight box renders: adds the button when this
 // flight has a local analysis file.
 function faDecorateRealFlightBox() {
@@ -225,7 +233,10 @@ function faRenderPanels() {
         <div class="fa-title">Flight analysis</div>
         <div class="fa-sub">Launch ${flight.launch.time_local.split('.')[0]} &middot; compared with the HRRR analysis (${windHours}, blended to ${d.descent_start_local})</div>
       </div>
-      <button type="button" class="fa-close" id="fa-close">Close analysis</button>
+      <div class="fa-head-actions">
+        ${faKmlPath(flight) ? `<a class="fa-kml" href="${faKmlPath(flight)}" download title="Standard flight KML: GPS track, events and the sim path. Opens in Google Earth.">Download KML</a>` : ''}
+        <button type="button" class="fa-close" id="fa-close">Close analysis</button>
+      </div>
     </div>
     <div class="fa-variants" role="group" aria-label="GPS track version">
       <span class="fa-variants-l">Track</span>

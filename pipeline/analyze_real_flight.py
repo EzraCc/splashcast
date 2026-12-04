@@ -1797,6 +1797,14 @@ if __name__ == "__main__":
     p_manual.add_argument("--out", default=None)
 
 
+    def link_kml(out_path, summary, kml_path):
+        """Records the flight's standard KML in its summary (track_kml, a path
+        relative to the summary's folder) so the app can link to it, then
+        rewrites the summary."""
+        summary["track_kml"] = Path(os.path.relpath(kml_path, os.path.dirname(os.path.abspath(out_path)))).as_posix()
+        write_summary(out_path, summary)
+        print(f"standard KML -> {kml_path}")
+
     def maybe_write_analysis(args, out_path, summary, gps, alt_of, altitude_source):
         if not getattr(args, "analysis", False):
             return
@@ -1830,7 +1838,7 @@ if __name__ == "__main__":
         if args.to_kml:
             fk = fkc.kml_from_gps_full(args.site, args.date, samples, ground_baseline, summary, kml_rocket_name(args), extras,
                                        "Deluxe tracker (GPS)", "tracker AGL")
-            print(f"standard KML -> {write_flight_kml_file(fk, args.kml_out)}")
+            link_kml(out_path, summary, write_flight_kml_file(fk, args.kml_out))
         maybe_write_analysis(args, out_path, summary, samples, lambda x: x.agl_ft - ground_baseline, "GPS (tracker AGL minus pad baseline)")
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft, "
@@ -1844,7 +1852,7 @@ if __name__ == "__main__":
         if args.to_kml:
             fk = fkc.kml_from_gps_full(args.site, args.date, samples, ground_baseline, summary, kml_rocket_name(args), extras,
                                        "AIM XTRA (GPS + baro)", "AIM XTRA AGL")
-            print(f"standard KML -> {write_flight_kml_file(fk, args.kml_out)}")
+            link_kml(out_path, summary, write_flight_kml_file(fk, args.kml_out))
         maybe_write_analysis(args, out_path, summary, samples, lambda x: x.agl_ft - ground_baseline, "AIM XTRA altitude AGL")
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft, "
@@ -1868,7 +1876,7 @@ if __name__ == "__main__":
         maybe_write_analysis(args, out_path, summary, gps, lambda x: binfo["alt_at"](x.t), f"baro ({args.baro_board})")
         if args.to_kml:
             fk = kml_from_gps_baro(args.site, args.date, gps, info, binfo, args.baro_board, cross, summary, kml_rocket_name(args), extras)
-            print(f"standard KML -> {write_flight_kml_file(fk, args.kml_out)}")
+            link_kml(out_path, summary, write_flight_kml_file(fk, args.kml_out))
         a_ = summary["source_data"]["anchor"]
         align = summary["source_data"]["baro_clock"]
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
@@ -1880,7 +1888,7 @@ if __name__ == "__main__":
         import flight_kml
         fk = flight_kml.read_flight_kml(args.kml_path)
         summary, samples, alt_of = fkc.summary_from_kml(fk, args.site, args.date)
-        write_summary(out_path, summary)
+        link_kml(out_path, summary, os.path.abspath(args.kml_path))
         if alt_of is not None:
             maybe_write_analysis(args, out_path, summary, samples, alt_of, fk.meta.get("altitude_source") or fk.meta.get("agl_source", "baro"))
         d = summary["delta_from_predictions"].get("self_simulated_boost_adjusted") or {}
@@ -1912,7 +1920,7 @@ if __name__ == "__main__":
         if args.to_kml:
             fk = fkc.kml_from_no_gps(args.site, args.date, samples, (args.rail_lat, args.rail_lon), (args.landing_lat, args.landing_lon),
                                      summary, kml_rocket_name(args), extras, args.recorder)
-            print(f"standard KML -> {write_flight_kml_file(fk, args.kml_out)}")
+            link_kml(out_path, summary, write_flight_kml_file(fk, args.kml_out))
         apogee = summary["apogee"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft, "
               f"landing {summary['landing']['offset_from_pad_ft']['dist']}ft from pad, "
@@ -1933,7 +1941,7 @@ if __name__ == "__main__":
         if args.to_kml:
             fk = fkc.kml_from_fluctus(args.site, args.date, samples, ground_baseline, (rail_lat, rail_lon), (landing_lat, landing_lon),
                                       (anchor_t, anchor_agl_ft, anchor_lat, anchor_lon), summary, kml_rocket_name(args), extras, fx)
-            print(f"standard KML -> {write_flight_kml_file(fk, args.kml_out)}")
+            link_kml(out_path, summary, write_flight_kml_file(fk, args.kml_out))
         apogee = summary["apogee"]
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
         print(f"apogee {summary['apogee']['altitude_agl_ft']}ft, "

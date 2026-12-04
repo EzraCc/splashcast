@@ -29,6 +29,8 @@ companion page lays out the whole JSON as a readable reference (the UX for the f
 - [x] `How it works` button + inline panel + CSS
 - [x] specs.html companion page
 - [x] Check in headless Chromium (light/dark, no console errors), changelog, README
+- [x] Download KML in the analysis header (`track_kml` in summaries; data rebuilt on main after merge)
+- [x] Fix: switching flights closes the analysis; box X works over an analysis
 - [ ] Merge to main and push (awaiting user OK)
 
 ## Decisions
@@ -41,6 +43,9 @@ companion page lays out the whole JSON as a readable reference (the UX for the f
   site/data, cron rule).
 - 2026-12-04: analysis-panel buttons did nothing: those panels stop click bubbling. Listener moved to the
   capture phase.
+
+- 2026-12-04: user testing found the real-flight box X dead over an open analysis and the analysis not
+  following a flight switch. Fixed here (same files as this feature).
 
 ## Open questions
 - (none)

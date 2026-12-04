@@ -147,7 +147,7 @@ The 3D History view plots the currently hovered/pinned real flight's own descent
 
 ### Standard flight KML
 
-Every real flight is converted to one KML (`tracks/<date>/<HHMM>_<rocket>_<motor>.kml`; site and date come from the path, the rocket name and motor are given at conversion with `--name` and `--motor`, either may be blank but not both, and a second flight in the same minute gets seconds). It opens directly in Google Earth, and `analyze_real_flight.py kml <file> --site --date [--label] [--analysis]` rebuilds the summary and analysis from it alone, so the published file is the source of truth. Contents:
+Every real flight is converted to one KML (`tracks/<date>/<HHMM>_<rocket>_<motor>.kml`; site and date come from the path, the rocket name and motor are given at conversion with `--name` and `--motor`, either may be blank but not both, and a second flight in the same minute gets seconds). It opens directly in Google Earth, and `analyze_real_flight.py kml <file> --site --date [--label] [--analysis]` rebuilds the summary and analysis from it alone, so the published file is the source of truth. Each summary records its KML as `track_kml` (relative to the summary's folder), which the analysis view links as **Download KML**. Contents:
 - the GPS track as a `gx:MultiTrack` (broken at gaps > 2.5 s, never drawn across one), per-fix data (GPS MSL, baro or tracker AGL, sats, HDOP, speeds) and track altitude from baro/tracker AGL + site elevation;
 - events (launch, apogee, main, GPS lost/regained for gaps >= 10 s, landing), each with its source (gps, baro, firmware, estimated, hand);
 - the flight's descent sim as a second, timed path;
@@ -157,7 +157,7 @@ Converters: `deluxe`, `aim_xtra`, `fluctus`, `blueraven` and `nmea --baro-xlsx` 
 
 ### Fix-by-fix analysis
 
-For flights with a descent GPS track, the real-flight box opens an analysis view: per-250 ft band real vs sim drift, Speed Δ (mph) and Direction Δ (°, cw/ccw, "light" under 6 kt) kept apart so a direction change doesn't read as a speed error, accumulated Δ ft and % of distance travelled, a smoothing-variant switch, and the deltas drawn as arrows in 3D (toggle with the map's Δ button). Links are shareable: `?date=…&flight=HHMM` opens a flight, plus `analysis=1`, `track=<variant>`, `band=<top ft>` and `deltas=0`.
+For flights with a descent GPS track, the real-flight box opens an analysis view: per-250 ft band real vs sim drift, Speed Δ (mph) and Direction Δ (°, cw/ccw, "light" under 6 kt) kept apart so a direction change doesn't read as a speed error, accumulated Δ ft and % of distance travelled, a smoothing-variant switch, and the deltas drawn as arrows in 3D (toggle with the map's Δ button). Picking another flight (or the X on the real-flight box) closes an open analysis; the box then offers that flight's own Flight analysis button. Links are shareable: `?date=…&flight=HHMM` opens a flight, plus `analysis=1`, `track=<variant>`, `band=<top ft>` and `deltas=0`.
 
 When there's no tracker log at all yet -- just headline facts known by hand (apogee altitude, launch time, landing GPS, optionally a rail GPS pin and a known or reused descent config) -- `analyze_manual()` publishes a placeholder real-flight record from those alone, no raw track required. Re-running the real tracker format later overwrites the same file with a complete record.
 
