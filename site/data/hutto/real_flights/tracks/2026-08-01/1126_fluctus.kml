@@ -88,6 +88,9 @@ Track altitude: baro AGL + site elevation</description>
    <Data name="splashcast:rocket_name">
     <value>Fluctus</value>
    </Data>
+   <Data name="splashcast:motor">
+    <value>null</value>
+   </Data>
    <Data name="splashcast:site_elev_ft">
     <value>646.3</value>
    </Data>

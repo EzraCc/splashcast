@@ -88,6 +88,9 @@ Track altitude: baro AGL + site elevation; GPS where no baro</description>
    <Data name="splashcast:rocket_name">
     <value>98mm Alien Interceptor</value>
    </Data>
+   <Data name="splashcast:motor">
+    <value>null</value>
+   </Data>
    <Data name="splashcast:site_elev_ft">
     <value>1003.9</value>
    </Data>

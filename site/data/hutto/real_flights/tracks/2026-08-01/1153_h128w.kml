@@ -86,6 +86,9 @@ Track altitude: no GPS track; sim only</description>
     <value>America/Chicago</value>
    </Data>
    <Data name="splashcast:rocket_name">
+    <value>null</value>
+   </Data>
+   <Data name="splashcast:motor">
     <value>H128W</value>
    </Data>
    <Data name="splashcast:site_elev_ft">
