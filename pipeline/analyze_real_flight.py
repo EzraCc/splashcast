@@ -1712,6 +1712,7 @@ if __name__ == "__main__":
     p_deluxe.add_argument("--out", default=None)
     p_deluxe.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
     p_deluxe.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
+    p_deluxe.add_argument("--motor", default=None, help="motor for the KML file name, e.g. K1103X (asked for if missing; either it or --name may be blank)")
     p_deluxe.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
     p_deluxe.add_argument("--analysis", action="store_true", help="also write the fix-by-fix descent analysis (flight_analysis.py) under real_flights/analysis/")
 
@@ -1728,6 +1729,7 @@ if __name__ == "__main__":
     p_br.add_argument("--recorder", default="BlueRaven", help="recorder name written to the KML (no serial numbers)")
     p_br.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
     p_br.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
+    p_br.add_argument("--motor", default=None, help="motor for the KML file name, e.g. K1103X (asked for if missing; either it or --name may be blank)")
     p_br.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
 
     p_aim = sub.add_parser("aim_xtra", help="GPS-tracked flight (AIM XTRA simplified CSV) -- full boost+descent reconstruction, GPS through touchdown")
@@ -1738,6 +1740,7 @@ if __name__ == "__main__":
     p_aim.add_argument("--out", default=None)
     p_aim.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
     p_aim.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
+    p_aim.add_argument("--motor", default=None, help="motor for the KML file name, e.g. K1103X (asked for if missing; either it or --name may be blank)")
     p_aim.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
     p_aim.add_argument("--analysis", action="store_true", help="also write the fix-by-fix descent analysis (flight_analysis.py) under real_flights/analysis/")
 
@@ -1750,6 +1753,7 @@ if __name__ == "__main__":
     p_fluctus.add_argument("--out", default=None)
     p_fluctus.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
     p_fluctus.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
+    p_fluctus.add_argument("--motor", default=None, help="motor for the KML file name, e.g. K1103X (asked for if missing; either it or --name may be blank)")
     p_fluctus.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
 
     p_nmea = sub.add_parser("nmea", help="Raw NMEA 0183 GPS log (GGA+RMC, e.g. a GPS tracker's .TXT dump) -- full boost+descent reconstruction from GPS; altitude is GPS, not baro")
@@ -1764,6 +1768,7 @@ if __name__ == "__main__":
     p_nmea.add_argument("--out", default=None)
     p_nmea.add_argument("--to-kml", action="store_true", help="also write the standard flight KML (flight_kml.py) under real_flights/tracks/<date>/")
     p_nmea.add_argument("--name", default=None, help="rocket name for the KML file name (asked for if missing)")
+    p_nmea.add_argument("--motor", default=None, help="motor for the KML file name, e.g. K1103X (asked for if missing; either it or --name may be blank)")
     p_nmea.add_argument("--kml-out", default=None, help="explicit KML path (default real_flights/tracks/<date>/<HHMM>_<rocket>.kml)")
     p_nmea.add_argument("--analysis", action="store_true", help="also write the fix-by-fix descent analysis (flight_analysis.py) under real_flights/analysis/")
 

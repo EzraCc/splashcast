@@ -142,13 +142,13 @@ The 3D History view plots the currently hovered/pinned real flight's own descent
 
 ### Standard flight KML
 
-Every real flight is converted to one KML (`tracks/<date>/<HHMM>_<rocket>.kml`; site and date come from the path, the rocket name is given at conversion with `--name`, and a second flight in the same minute gets seconds). It opens directly in Google Earth, and `analyze_real_flight.py kml <file> --site --date [--label] [--analysis]` rebuilds the summary and analysis from it alone, so the published file is the source of truth. Contents:
+Every real flight is converted to one KML (`tracks/<date>/<HHMM>_<rocket>_<motor>.kml`; site and date come from the path, the rocket name and motor are given at conversion with `--name` and `--motor`, either may be blank but not both, and a second flight in the same minute gets seconds). It opens directly in Google Earth, and `analyze_real_flight.py kml <file> --site --date [--label] [--analysis]` rebuilds the summary and analysis from it alone, so the published file is the source of truth. Contents:
 - the GPS track as a `gx:MultiTrack` (broken at gaps > 2.5 s, never drawn across one), per-fix data (GPS MSL, baro or tracker AGL, sats, HDOP, speeds) and track altitude from baro/tracker AGL + site elevation;
 - events (launch, apogee, main, GPS lost/regained for gaps >= 10 s, landing), each with its source (gps, baro, firmware, estimated, hand);
 - the flight's descent sim as a second, timed path;
 - terse data lines: apogee and its source, rates, landing and sim landing as distance/bearing from the rail, the landing delta split into farther/closer and cw/ccw, and where the sim starts (measured GPS apogee, apogee back-solved from the first descent fix, or solved to the landing pin on a no-GPS flight, where the sim landing is not an independent prediction).
 
-Converters: `deluxe`, `aim_xtra`, `fluctus`, `blueraven` and `nmea --baro-xlsx` take `--to-kml --name <rocket>` (asked for if missing). No-GPS flights get events and the sim only. Privacy: tracks are trimmed to 10 s on the rail -> landing; Fluctus fixes before its first locked descent fix are dropped (no 3D lock on ascent); every write runs `check_privacy()` (no points outside rail -> landing other than events, no file names, serial numbers or base-station/home words) and stops on a failure.
+Converters: `deluxe`, `aim_xtra`, `fluctus`, `blueraven` and `nmea --baro-xlsx` take `--to-kml --name <rocket> --motor <motor>` (asked for if missing). No-GPS flights get events and the sim only. Privacy: tracks are trimmed to 10 s on the rail -> landing; Fluctus fixes before its first locked descent fix are dropped (no 3D lock on ascent); every write runs `check_privacy()` (no points outside rail -> landing other than events, no file names, serial numbers or base-station/home words) and stops on a failure.
 
 ### Fix-by-fix analysis
 

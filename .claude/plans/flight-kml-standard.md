@@ -71,7 +71,8 @@ One `.kml` per flight, KML 2.2 + Google's `gx:` extension (Google Earth reads it
 - [ ] Viewer: load the GPS track from the published KML; analysis built from it, published alongside
 - [x] Publish on main after merge (cron rule: feature branches stay out of site/data): KMLs, summaries
       republished from them, analyses (user, 2026-12-04: "start putting these to the main repo"). Done 2026-12-04.
-- [ ] Real rocket names for the flights named by motor (K1103X, J270, J435, H128W, H210R) and "Fluctus" (user)
+- [ ] Real rocket names for the motor-only flights and the Hutto Fluctus flight, and the Pawhuska motor
+      (user: will look up / handle going forward)
 
 ## Decisions
 - 2026-12-04 (user): KML over GPX. GPX vs KML test on Pawhuska stays on hold unless KML falls short.
@@ -80,7 +81,10 @@ One `.kml` per flight, KML 2.2 + Google's `gx:` extension (Google Earth reads it
   no_gps, gps_baro_partial). Each KML carries exactly the inputs its path needs, so `kml` ingest rebuilds
   the summary with no raw log.
 - 2026-12-04: GPS lost/regained events only for gaps >= 10 s; every gap > 2.5 s still breaks the track.
-- 2026-12-04: rocket names = motor designations where the real name isn't known (user can rename).
+- ~~2026-12-04: rocket names = motor designations where the real name isn't known (user can rename).~~ —
+  superseded 2026-12-04: the motor is its own field.
+- 2026-12-04 (user): file names carry the motor: `<HHMM>_<rocket>_<motor>.kml` (`--motor`, asked for
+  like `--name`; either may be blank, not both). Flights with only a known motor are motor-only.
 - 2026-12-04: analysis files published (gitignore entry removed), since the track is public in the KML.
 - 2026-12-04 (user): track coordinates use baro altitude (+ site elevation) where a baro log exists;
   GPS altitude stays in the per-fix data.

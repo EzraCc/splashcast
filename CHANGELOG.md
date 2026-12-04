@@ -4,6 +4,12 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Flight KML names carry the motor: `<HHMM>_<rocket>_<motor>.kml`**
+- User request: the motor belongs in the naming convention, so the Alien Interceptor file names its motor too. Every `--to-kml` command takes `--motor` next to `--name`, and each is asked for if missing. Either can be left blank, but not both. Files with only one known name keep just that one (`1212_k1103x.kml`), and same-minute flights still get seconds. The motor also goes into the title (`98mm Alien Interceptor · <motor> · 10:41`) and into the `splashcast:motor` field.
+- The five flights named by motor in the previous entry are now stored as motor-only flights (`rocket_name` null, `motor` set). Their file names are unchanged.
+- Pawhuska's motor isn't recorded anywhere local (flight card, logs, notes), so its file stays `1041_98mm-alien-interceptor.kml` until it's known.
+- Tests: `test_flight_kml.py` 11 passed (file-name test adds rocket+motor, motor-only, and neither → error).
+
 **Real flights published on main: 7 standard KMLs, summaries rebuilt from them, 4 analyses**
 - `site/data/<site>/real_flights/tracks/<date>/`: 1212_k1103x (Hearne), 1130_j270 and 1350_j435 (Houston South), 1126_fluctus and 1153_h128w (Hutto), 1139_h210r (Apache Pass), 1041_98mm-alien-interceptor (Pawhuska). 908 KB in total, with the analyses.
 - All 7 summaries were republished with `analyze_real_flight.py kml`, so each one comes from its published KML, not the raw log. Pawhuska changed only in the last digit (5350.1 → 5350.2 ft). The others differ as described in the entry below (current sim). They also gain fields that later code added (e.g. `apogee.horizontal_velocity_ftps`). Hearne's pad AGL baseline is now 75 ft, not ~76 (window 12:11:00–12:12:16; the original window wasn't recorded); landing distance is unchanged at 3,707.4 ft.

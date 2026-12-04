@@ -124,10 +124,16 @@ def slug(name: str) -> str:
     return s
 
 
-def file_name(launch_local: datetime, rocket_name: str, with_seconds: bool = False) -> str:
-    """<HHMM>_<rocket-slug>.kml; seconds added when two flights share a minute
-    and a name (drag races)."""
-    return f"{launch_local.strftime('%H%M%S' if with_seconds else '%H%M')}_{slug(rocket_name)}.kml"
+def file_name(launch_local: datetime, rocket_name: str | None, with_seconds: bool = False, motor: str | None = None) -> str:
+    """<HHMM>_<rocket>_<motor>.kml, or whichever of the two is known; seconds
+    added when two flights share a minute and a name (drag races fly the same
+    kit, often on the same motor)."""
+    parts = [slug(n) for n in (rocket_name, motor) if n]
+    if len(parts) == 2 and parts[0] == parts[1]:
+        parts = parts[:1]
+    if not parts:
+        raise ValueError("a flight KML needs a rocket name or a motor")
+    return f"{launch_local.strftime('%H%M%S' if with_seconds else '%H%M')}_{'_'.join(parts)}.kml"
 
 
 def segments(fixes: list[Fix], gap_s: float = GAP_S) -> list[list[Fix]]:
