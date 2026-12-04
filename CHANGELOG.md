@@ -4,6 +4,27 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Flight analysis (local only, branch `flight-analysis`): fix-by-fix descent misses per 250 ft band, opened from a real flight's box**
+- `pipeline/flight_analysis.py`, run with `analyze_real_flight.py {nmea,deluxe,aim_xtra} ... --analysis`. For every pair of consecutive GPS fixes it restarts `simulate()` from the real position and velocity and runs it for the measured time to the next fix. Misses are real minus sim, so a band shows error that entered there, not error carried down from above. The spans are split into 250 ft bands in proportion to altitude. A fix interval over 2.5 s flags its bands as a GPS gap (miss averaged across it).
+- Compared against the HRRR analysis ("actual") only, blended between the bracketing hours of the descent start (user: real flights are analysed after the fact; forecasts aren't compared here, for now).
+- Output goes to `site/data/<site>/real_flights/analysis/<stem>_analysis.json` and is **gitignored**: it carries the GPS track. Published summaries are untouched: Pawhuska's came out byte-identical when regenerated with `--analysis`. Hearne and the two Tripoli Houston South analyses were built from scratch summaries, because their published summaries predate the apogee-velocity change and re-publishing them is out of scope here.
+- Results:
+  - Pawhuska: 748 fixes, 41 bands, worst 4,250–4,000 ft at 13.7 mph toward SW; per-band misses sum to 572 ft against a 1,909 ft landing miss (the landing re-sim also carries velocity errors and the 16 s from apogee to the first good fix).
+  - Hearne: 166 fixes, 42 bands, two gap bands (7,000–6,500 ft, a 3.9 s gap); the worst band is that gap, at 8.5 mph.
+  - J270: worst 3.4 mph. J435: worst 18 mph in its 2-fix top band.
+- Fixed while checking: fixes reading below the pad (J270 at −30 ft) and ground-sitting fixes opened a "0 to −250 ft" band, which made J270's worst band 7.1 mph of noise. Altitudes and band keys are now floored at 0.
+- Viewer:
+  - The real-flight box gets a **Flight analysis** button only when that file exists (HEAD check), so the published site never shows it. The file is fetched only on click.
+  - Analysis mode switches to 3D, hides the weather grid and the forecast accuracy table, and shows collapsible panels:
+    - Summary, with the three largest misses.
+    - By altitude: E/N velocity real vs sim, miss per band on a validated one-hue ramp, and accumulated miss, all on a shared altitude axis with HRRR level ticks, the main deploy and gap bands marked.
+    - A band table that expands to fixes, with CSV download.
+  - 3D draws the solid GPS track plus one exaggerated miss arrow per band (scale labelled; dashed and faded across GPS gaps).
+  - Hover is linked across the charts, the table and the 3D arrows. Close restores the page.
+- Picking a real flight now sets the time to its launch rounded to 15 min (10:41 → 10:45), not the closest whole hour.
+- Colours: the error ramp passed the dataviz validator (`--ordinal`) in light and dark. The sim line is a darker gold (`#a88700` light, `#b89400` dark), because the HRRR-actual yellow is 1.96:1 on the light surface.
+- Checked in headless Chromium, light and dark, on Pawhuska and Hearne: no console errors. `test_flight_analysis.py` has 5 tests: a descent drifting with a uniform wind shows < 0.3 mph in every band, band sums equal the track, gap flags, and the ground floor. Existing tests unchanged: 8 NMEA, 12 physics, 23/23 JS/Python parity.
+
 **Real flights: baro apogee when GPS misses it; apogee velocity only with GPS fixes on both sides of apogee. Pawhuska re-published on that basis**
 - GPS commonly loses lock under boost and only comes back on the way down (user). Pawhuska: liftoff 10:41:40, baro apogee 10:42:05 (T+24.85), first good GPS fix 10:42:21. Boost was 12 g to 1,069 ft/s (~630 kn), under the 1,000-knot export limit, so this blackout is receiver tracking dynamics, not the anti-missile cutoff. The effect is the same.
 - `gps_horizontal_velocity(..., require_both_sides=True)` at apogee in `analyze()`: no fixes before *and* after apogee means no apogee velocity, and the re-sim starts from rest, as the summary says. J270/J435/Hearne unchanged (22.7/49.5/20.9 ft/s); Pawhuska's GPS-only run now 0, not the 22.5 ft/s measured 16 s after apogee.

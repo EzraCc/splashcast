@@ -1009,6 +1009,20 @@ function path3dHandleHover(evt) {
   // PROXIMITY_PX -- the same "how close counts as a hover hit" constant
   // the 2D map's own point tooltips use (app.js), not a separate figure
   // invented for this view.
+  if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && faArrowHits.length) {
+    const ah = faArrowHitAt(mx, my);
+    if (ah) {
+      const b = FLIGHT_ANALYSIS.data.bands[ah.i], mm = b.models.actual;
+      tooltip.innerHTML = `<div class="tt-row"><b>${b.top.toLocaleString()}\u2013${b.bottom.toLocaleString()} ft</b>${b.gap ? ' (GPS gap)' : ''}</div>` +
+        `<div class="tt-row">miss ${Math.round(Math.hypot(...mm.delta))} ft, ${mm.err_mph.toFixed(1)} mph toward ${faDir(...mm.delta)}</div>` +
+        `<div class="tt-row" style="color:var(--text-muted);">${Math.round(mm.delta[0])} ft E, ${Math.round(mm.delta[1])} ft N &middot; ${b.seconds.toFixed(1)} s</div>`;
+      tooltip.style.display = 'block';
+      positionTooltip(evt);
+      faSetHoverBand(ah.i);
+      return;
+    }
+    if (FLIGHT_ANALYSIS.hoverBand !== null) faSetHoverBand(null);
+  }
   const hit = path3dFindDescentHit(mx, my, PROXIMITY_PX);
   if (!hit) { hideTooltip(); return; }
   path3dShowDescentTooltip(evt, hit);
@@ -1290,6 +1304,10 @@ function path3dDrawScene(paths, altFt, ascentMean) {
   }
   let maxXY = 1;
   const maxZ = Math.max(1, altFt);
+  // Flight analysis (flight-analysis.js): the real GPS track is drawn too,
+  // in the unshifted pad-relative frame, so it counts toward the bounds.
+  const faTrack = (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && state.mode === 'byHistory') ? FLIGHT_ANALYSIS.data.track : null;
+  if (faTrack) faTrack.forEach(p => { maxXY = Math.max(maxXY, Math.abs(p[2] + padOffsetFt.x), Math.abs(p[3] + padOffsetFt.y)); });
   paths.forEach(p => {
     const shift = shiftForModel(p.model);
     p.path.forEach(pt => {
@@ -1451,10 +1469,95 @@ function path3dDrawScene(paths, altFt, ascentMean) {
     }
   });
 
+  if (faTrack) path3dDrawFlightAnalysis(toScreen, maxXY, rect.width, rect.height);
+
   // Drawn LAST -- on top of the ground plane, axes, and every model's own
   // path/apogee marker, so it's never occluded by any of them regardless
   // of orbit angle.
   path3dDrawApogeeLabel(toScreenPath, altFt);
+}
+
+// Flight analysis overlay: the real GPS track (solid, real-flight pink) and
+// one error arrow per 250 ft band -- real minus sim drift across the band,
+// anchored at the real position at the band's bottom edge. The miss is
+// small next to the whole drift, so the arrows are drawn exaggerated by
+// one shared factor (labelled top left) and coloured by mph of wind
+// error on the analysis panel's single-hue ramp. A band inside a GPS gap
+// still gets its arrow, dashed and faded: its miss is the average across
+// the gap. The hovered band (charts/table/arrow) is drawn heavier.
+let faArrowHits = [];
+function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
+  const ctx = path3dCtx;
+  const d = FLIGHT_ANALYSIS.data;
+  const hover = FLIGHT_ANALYSIS.hoverBand;
+  faArrowHits = [];
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = REAL_FLIGHT_COLOR; ctx.lineWidth = 2;
+  ctx.beginPath();
+  d.track.forEach((p, k) => {
+    const [sx, sy] = toScreen(p[2], p[3], p[1]);
+    if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+  });
+  ctx.stroke();
+  // Exaggeration: the largest band miss draws at ~18% of the scene's
+  // horizontal extent, rounded to a readable factor.
+  const maxMiss = Math.max(1, ...d.bands.map(b => Math.hypot(...b.models.actual.delta)));
+  const raw = 0.18 * maxXY / maxMiss;
+  const scale = [1, 2, 3, 5, 10, 15, 20, 25, 50, 100].reduce((best, k) => (k <= raw ? k : best), 1);
+  d.bands.forEach((b, i) => {
+    const [dx, dy] = b.models.actual.delta;
+    const [ax, ay] = b.anchor;
+    const [x0, y0] = toScreen(ax, ay, b.bottom);
+    const [x1, y1] = toScreen(ax + dx * scale, ay + dy * scale, b.bottom);
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const on = i === hover;
+    ctx.globalAlpha = b.gap ? 0.5 : 1;
+    ctx.strokeStyle = ctx.fillStyle = faErrColor(b.models.actual.err_mph);
+    ctx.lineWidth = on ? 4 : 2;
+    ctx.setLineDash(b.gap ? [4, 3] : []);
+    // Halo under every arrow (light, or dark in dark mode to match the
+    // flipped ramp) so it reads on satellite imagery; wider when hovered.
+    ctx.save(); ctx.globalAlpha = b.gap ? 0.5 : 0.85; ctx.setLineDash([]);
+    ctx.strokeStyle = faIsDark() ? '#111111' : '#ffffff'; ctx.lineWidth = on ? 8 : 4.5;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.restore();
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.setLineDash([]);
+    if (len > 4) {
+      const ang = Math.atan2(y1 - y0, x1 - x0), hl = Math.min(8, len * 0.45) + (on ? 2 : 0);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - hl * Math.cos(ang - 0.45), y1 - hl * Math.sin(ang - 0.45));
+      ctx.lineTo(x1 - hl * Math.cos(ang + 0.45), y1 - hl * Math.sin(ang + 0.45));
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(x0, y0, on ? 3.5 : 2, 0, Math.PI * 2); ctx.fill();
+    faArrowHits.push({ i, sx: (x0 + x1) / 2, sy: (y0 + y1) / 2, x0, y0, x1, y1 });
+  });
+  ctx.globalAlpha = 1;
+  ctx.font = '12px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  const label = `Miss arrows \u00d7${scale} (real minus sim per ${d.band_ft} ft; dashed = GPS gap)`;
+  // Top left, under the view buttons: the bottom-left corner holds the
+  // compass.
+  const tw = ctx.measureText(label).width;
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.fillRect(10, 50, tw + 12, 20);
+  ctx.fillStyle = '#222';
+  ctx.fillText(label, 16, 64);
+  ctx.restore();
+}
+
+function faArrowHitAt(mx, my) {
+  let best = null, bestD = Infinity;
+  faArrowHits.forEach(h => {
+    // distance to the arrow segment
+    const vx = h.x1 - h.x0, vy = h.y1 - h.y0, L2 = vx * vx + vy * vy || 1;
+    const t = Math.max(0, Math.min(1, ((mx - h.x0) * vx + (my - h.y0) * vy) / L2));
+    const dd = Math.hypot(mx - (h.x0 + t * vx), my - (h.y0 + t * vy));
+    if (dd < bestD) { bestD = dd; best = h; }
+  });
+  return bestD <= 8 ? best : null;
 }
 
 // Solid, real-position markers for the currently hovered/pinned real flight

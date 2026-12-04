@@ -106,9 +106,13 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
 - [x] **Local analysis file** (2026-12-04): `flight_analysis.py` via `analyze_real_flight.py ... --analysis`
       → `site/data/<site>/real_flights/analysis/<stem>_analysis.json` (gitignored). Per-fix re-anchored
       sims, 250 ft bands (gap bands flagged), accumulated deltas, track.
-- [ ] Flight analysis UI: button in the real-flight box, analysis mode on the main page (collapsible
-      panels: summary, charts E/N velocity + error + accumulated, band table), 3D track + arrows
-      (gap bands dashed), weather hidden, time set to the flight's.
+- [x] Flight analysis UI (2026-12-04, branch `flight-analysis`, local only): button in the real-flight
+      box (only when the analysis file exists), analysis mode on the main page (collapsible panels:
+      summary, by-altitude charts E/N velocity + miss + accumulated, band table with fixes + CSV),
+      3D track + per-band arrows (gap bands dashed), weather/accuracy hidden, time set to launch
+      rounded to 15 min, linked hover. Generated for Pawhuska, Hearne, J270, J435.
+- [ ] Hutto Fluctus analysis: its raw fixes aren't in the samples the loader returns.
+- [ ] Re-publish Hearne/J270/J435 summaries with the GPS apogee velocity (published files predate it).
 - [x] NMEA loader (2026-12-03): `load_nmea()` + CLI `nmea`, boost-blackout handling, fallback
       main-deploy detector. Pawhuska runs end to end (output to scratch only).
 - [x] Publish Pawhuska's re-run summary (2026-12-04, user OK): from the GPS log, on main after merge.

@@ -433,6 +433,10 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
     </div>
 
 
+    <!-- Flight analysis (flight-analysis.js): filled only when someone asks
+         for one from a real flight's box; its data file is local-only. -->
+    <section class="flight-analysis" id="flight-analysis" style="display:none;"></section>
+
     <div class="accuracy-section" id="accuracy-section" style="display:none;">
       <div class="alt-list-title">
         Accuracy vs. final projection <button class="info-btn" type="button" data-hint="accuracy-hint" title="Show details">i</button>
@@ -514,5 +518,6 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
 
 <script>writeLocalBustedTag('<script src="', 'assets/js/app.js', '"><' + '/script>');</script>
 <script>writeLocalBustedTag('<script src="', 'assets/js/descent3d.js', '"><' + '/script>');</script>
+<script>writeLocalBustedTag('<script src="', 'assets/js/flight-analysis.js', '"><' + '/script>');</script>
 </body>
 </html>

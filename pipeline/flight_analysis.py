@@ -116,7 +116,9 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
     track = []
     for s in gps:
         x, y = latlon_to_ft(s.lat, s.lon, pad_lat, pad_lon)
-        track.append({"t": (s.t - t_ref).total_seconds(), "alt": alt_of(s), "x": x, "y": y, "sats": s.sats})
+        # Floored at 0: GPS AGL near the ground reads a few ft below the pad
+        # level (J270 went to -30 ft), which would open a "0 to -250 ft" band.
+        track.append({"t": (s.t - t_ref).total_seconds(), "alt": max(0.0, alt_of(s)), "x": x, "y": y, "sats": s.sats})
 
     # Wind: the HRRR analysis "actual" only (user, 2026-12-04). Real flights are
     # analysed after the fact, when the analysis exists, so that's the
@@ -142,7 +144,9 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
                       "pieces": _band_pieces(a["alt"], b["alt"])})
 
     def band_key(z):
-        return math.floor(z / BAND_FT) * BAND_FT
+        # Clamped at the ground: a non-descending span at 0 ft becomes a 0.5 ft
+        # "hover" piece just below it, which belongs to the 0-250 band.
+        return math.floor(max(0.0, z) / BAND_FT) * BAND_FT
 
     bands = {}
 
@@ -211,6 +215,11 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
         "members": list(members),
         "model_levels_ft": {m: [round(r[0]) for r in p] for m, p in members.items()},
         "track": [[round(p["t"], 2), round(p["alt"], 1), round(p["x"], 1), round(p["y"], 1), p["sats"]] for p in track],
+        # One row per fix interval: [track index of the upper fix, seconds,
+        # top ft, bottom ft, real dx, real dy, gap?]; fixes_sim[m][k] is the
+        # simulated (dx, dy) for the same row.
+        "spans": [[sp["i"], round(sp["dt"], 2), round(sp["top"], 1), round(sp["bot"], 1), round(sp["rx"], 1), round(sp["ry"], 1), sp["gap"]]
+                  for sp in spans],
         "fixes_sim": per_fix,
         "bands": rows,
         "totals": {m: {"delta": acc[m], "ft": round(math.hypot(*acc[m]), 1)} for m in members},

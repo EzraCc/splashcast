@@ -1946,6 +1946,7 @@ window.addEventListener('pointermove', evt => {
   // itself as backing out of the comparison rather than leaving a pinned
   // box whose numbers no longer describe where the pad actually is.
   if (pinnedRealFlightIndex !== null) {
+    if (typeof faAbandon === 'function') faAbandon(); // moving the pad ends a flight analysis too
     pinnedRealFlightIndex = null;
     hideRealFlightBox();
     updateActiveRealFlightOverlay();
@@ -2874,6 +2875,7 @@ padResetBtn.addEventListener('click', () => {
   // that comparison rather than leave it pointing at a pad that's no
   // longer where it claims.
   if (pinnedRealFlightIndex !== null) {
+    if (typeof faAbandon === 'function') faAbandon(); // moving the pad ends a flight analysis too
     pinnedRealFlightIndex = null;
     hideRealFlightBox();
     updateActiveRealFlightOverlay();
@@ -4541,6 +4543,10 @@ function showRealFlightBox(evt, avoidScreenPoints) {
   realFlightBox.style.left = x + 'px';
   realFlightBox.style.top = y + 'px';
   realFlightBox.style.display = 'block';
+  // "Flight analysis" button, only when this flight has a local analysis
+  // file (flight-analysis.js) -- added asynchronously once a HEAD request
+  // confirms it, so the box never waits on it.
+  if (typeof faDecorateRealFlightBox === 'function') faDecorateRealFlightBox();
 }
 function hideRealFlightBox() {
   if (pinnedRealFlightIndex !== null) return; // stays open until something else is clicked -- see the document-level listener below
@@ -4567,6 +4573,9 @@ function setRealFlightComparing(active) {
 // toggle/pad marker.
 document.addEventListener('click', () => {
   if (pinnedRealFlightIndex === null) return;
+  // Flight analysis (flight-analysis.js) keeps the flight pinned until its
+  // own Close button; faClose() re-runs this listener afterwards.
+  if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS) return;
   pinnedRealFlightIndex = null;
   realFlightBox.style.display = 'none';
   updateActiveRealFlightOverlay();
@@ -5839,7 +5848,15 @@ function activateRealFlight(i, evt, avoidPoints) {
     // reverted on unpin (see restorePadFromRealFlightSnap() below, which
     // only ever reverts the pad snap) -- unlike that snap, this is a normal
     // user-facing selection worth leaving as-is.
-    state.timeMinutes = flight.closest_hour * 60;
+    // The flight's own launch time, rounded to the slider's 15-minute
+    // steps (2026-12-04), not just the closest whole hour -- the wind is
+    // interpolated between the bracketing hours anyway, so a 10:41 launch
+    // shows 10:45 instead of 11:00. Falls back to closest_hour for a
+    // summary without a parseable launch time.
+    const launchHm = /^(\d{1,2}):(\d{2})/.exec(flight.launch?.time_local || '');
+    state.timeMinutes = launchHm
+      ? Math.round((Number(launchHm[1]) * 60 + Number(launchHm[2])) / 15) * 15
+      : flight.closest_hour * 60;
     hourExplicitlyChosen = true;
     // Nearest-match, not exact equality -- the published bucket may not
     // exist verbatim in DATA.altitudes if this date's zone JSON predates a
@@ -6951,8 +6968,11 @@ async function loadDataset(entry) {
   // not something every launch has. Usually 0 or 1 paths, occasionally more
   // than one (a site can fly more than one rocket the same day).
   REAL_FLIGHTS = entry.real_flight_paths?.length
-    ? await Promise.all(entry.real_flight_paths.map(p => fetchData(p).then(r => r.json())))
+    // _path kept on each flight so flight-analysis.js can find its local
+    // analysis file next to it (real_flights/analysis/<stem>_analysis.json).
+    ? await Promise.all(entry.real_flight_paths.map(p => fetchData(p).then(r => r.json()).then(f => Object.assign(f, { _path: p }))))
     : [];
+  if (typeof faAbandon === 'function') faAbandon(); // the analysis belonged to the previous target's flight
   pinnedRealFlightIndex = null;
   hoveredRealFlightIndex = null;
   padOffsetBeforeRealFlightSnap = null; // stale otherwise -- it'd belong to whatever target was just left
