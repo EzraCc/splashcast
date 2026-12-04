@@ -116,6 +116,10 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       Per-phase detection relative to HRRR wind (Welch, octave background, Bonferroni, size > 2× GPS
       noise). Pawhuska main: swing ~25–64 s. Hearne drogue: CW circle 6.8 s, band correlation
       −0.45 → +0.2/+0.3. J270/J435 too short to test.
+- [x] Delta wording and display (2026-12-04): "miss" → "delta" (Δ); 3D arrows at map scale; click an
+      arrow to pin its band across charts and table. Band table reworked as drift speed/bearing,
+      real vs sim airgram (radius = mph, feathers on opposite sides), Accum. Δ % of distance
+      travelled; E/N components moved to tooltip, fix rows and CSV.
 - [ ] Pick a default track variant once compared (user to choose; raw for now).
 - [ ] GPX vs KML test on Pawhuska (user, 2026-12-04): on hold.
 - [ ] Hutto Fluctus analysis: its raw fixes aren't in the samples the loader returns.
@@ -171,6 +175,12 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
   probabilistic zones. The empirical σ table is a building block that plan can reuse later.
 - Each model is compared on its own. Profiles are never blended to find shear (that would muddy
   attribution). The HRRR f00 analysis is compared as a separate "actual" member.
+- 2026-12-04 (user): percentages in the band table. Δ ÷ band drift was rejected: it goes past 100%
+  in light wind. Speed % / direction-error columns (with a "variable" cutoff for light wind) were
+  proposed, then dropped once the real-vs-sim airgram was in: the user feels it "solves the %
+  problem" by showing relative speed and direction directly. The only % kept is accumulated Δ ÷
+  distance travelled (only grows, so stable when the track doubles back). Pawhuska 2-pass: 4.0% of
+  13,721 ft at landing.
 
 ## Detours
 - (none yet)
