@@ -35,3 +35,8 @@ pipeline/data/actuals/
 
 # Scratch area for imported material (session exports etc.) -- never committed
 temp/
+
+# Fix-by-fix flight analysis files (flight_analysis.py) were local-only while
+# they were the only copy of a GPS track. Since 2026-12-04 the trimmed track is
+# published as the flight's standard KML and the analysis is rebuilt from it,
+# so both are committed (see README, "Standard flight KML").

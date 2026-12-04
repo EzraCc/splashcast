@@ -275,6 +275,9 @@ function modelNameHTML(m) {
   // entry would leak into both. PROJECTION_MARKER_COLOR matches the same
   // concept's own color in the 2D History star/legend.
   if (m === 'actual') return `<b style="color:${PROJECTION_MARKER_COLOR}">Actual (HRRR analysis)</b>`;
+  // This flight's own apogee and rates run through the sim (dashed line),
+  // not the flight itself: the GPS track is labelled separately.
+  if (m === 'real_flight') return `<b style="color:${REAL_FLIGHT_COLOR}">Real flight &middot; sim</b>`;
   return `<b style="color:${MODEL_COLORS_HEX[m] || 'var(--accent)'}">${MODEL_LABELS[m] || m.toUpperCase()}</b>`;
 }
 // Longest published forecast horizon first, shortest last (GFS 16 days,
@@ -1946,6 +1949,7 @@ window.addEventListener('pointermove', evt => {
   // itself as backing out of the comparison rather than leaving a pinned
   // box whose numbers no longer describe where the pad actually is.
   if (pinnedRealFlightIndex !== null) {
+    if (typeof faAbandon === 'function') faAbandon(); // moving the pad ends a flight analysis too
     pinnedRealFlightIndex = null;
     hideRealFlightBox();
     updateActiveRealFlightOverlay();
@@ -2874,6 +2878,7 @@ padResetBtn.addEventListener('click', () => {
   // that comparison rather than leave it pointing at a pad that's no
   // longer where it claims.
   if (pinnedRealFlightIndex !== null) {
+    if (typeof faAbandon === 'function') faAbandon(); // moving the pad ends a flight analysis too
     pinnedRealFlightIndex = null;
     hideRealFlightBox();
     updateActiveRealFlightOverlay();
@@ -4431,6 +4436,40 @@ document.getElementById('burn-ban-chip').addEventListener('click', evt => {
 // just a bonus; see drawRealFlightMarker() for the interaction wiring).
 const realFlightBox = document.getElementById('real-flight-box');
 
+// Real vs sim landing, each as distance and bearing from the pad's current
+// position (the rail, once a flight is pinned), and the landing delta split
+// the same way the band table splits a band's delta (2026-12-04): the
+// straight-line gap between the two points mixes "landed farther/closer"
+// with "landed at a different angle". Pawhuska: 1,909 ft apart, but only
+// +348 ft farther; the rest is a 17 deg turn. Bearing delta is left out when
+// either point is within 100 ft of the pad, where the angle means little.
+function realFlightLandingCompare(rf) {
+  const polar = o => {
+    if (!o) return null;
+    const x = o.x - padOffsetFt.x, y = o.y - padOffsetFt.y;
+    return { ft: Math.hypot(x, y), brg: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360 };
+  };
+  const realOff = rf.landing.offset_from_pad_ft, simOff = rf.predicted_landing_offset_from_pad_ft;
+  const real = polar(realOff), sim = polar(simOff);
+  if (!real || !sim) return { real, sim: null };
+  return {
+    real, sim,
+    pos: Math.hypot(realOff.x - simOff.x, realOff.y - simOff.y),
+    dist: real.ft - sim.ft,
+    dir: real.ft < 100 || sim.ft < 100 ? null : ((real.brg - sim.brg + 540) % 360) - 180,
+  };
+}
+function landingPolarText(p) {
+  return `${Math.round(p.ft).toLocaleString()} ft from pad, ${Math.round(p.brg).toString().padStart(3, '0')}&deg; ${compassDir(p.brg)}`;
+}
+function landingSplitText(c) {
+  const dist = `${c.dist >= 0 ? '+' : '&minus;'}${Math.abs(Math.round(c.dist)).toLocaleString()} ft ${c.dist >= 0 ? 'farther' : 'closer'}`;
+  const dir = c.dir === null ? 'direction n/a (near pad)'
+    : Math.round(Math.abs(c.dir)) === 0 ? 'same direction'
+    : `${Math.round(Math.abs(c.dir))}&deg; ${c.dir > 0 ? 'cw' : 'ccw'}`;
+  return `${dist}, ${dir}`;
+}
+
 function realFlightBoxHTML() {
   const rf = activeRealFlight();
   if (!rf) return '';
@@ -4456,17 +4495,17 @@ function realFlightBoxHTML() {
   // comparison there).
   const pct = boostAdjusted ? boostAdjusted.pct_of_descent_drift : (descentOnly && descentOnly.pct_of_actual_drift);
   const pctSuffix = boostAdjusted ? 'of actual descent drift' : 'of actual drift';
-  const deltaLine = d ? `${deltaLabel}: ${d.ft.toFixed(0)} ft (${pct}% ${pctSuffix})<br>` : '';
-  // Against the pad's *current* position (configured + any drag offset) --
-  // not the fixed figure baked into the summary JSON at pipeline-run time.
-  // No need to also show a "rail N ft from pad" readout here: clicking the
-  // marker snaps the pad to the rail (see the marker's click handler
-  // below), and dragging the pad by hand un-pins this box (see the pad-drag
-  // handler), so the pad is always exactly at the rail for as long as this
-  // box is actually visible -- that number would only ever read ~0.
-  const land = rf.landing.offset_from_pad_ft;
-  const landFt = Math.hypot(land.x - padOffsetFt.x, land.y - padOffsetFt.y);
-  // Same "distance from the pad's current position" basis as landFt above --
+  const lc = realFlightLandingCompare(rf);
+  const deltaLine = d
+    ? `${deltaLabel}: ${d.ft.toFixed(0)} ft apart (${pct}% ${pctSuffix})<br>` +
+      (lc.sim ? `&nbsp;&nbsp;of which ${landingSplitText(lc)}<br>` : '')
+    : '';
+  // Landing distances (realFlightLandingCompare()) are against the pad's
+  // *current* position (configured + any drag offset), not the figure baked
+  // into the summary JSON. No "rail N ft from pad" readout: clicking the
+  // marker snaps the pad to the rail and dragging the pad un-pins this box,
+  // so while it's visible that number would only ever read ~0.
+  // Same "distance from the pad's current position" basis --
   // once the pad's snapped to the rail (clicking the marker does this), this
   // reads as distance/angle from where the flight actually launched, not
   // just the configured survey point. Angle recomputed from that same live
@@ -4490,13 +4529,14 @@ function realFlightBoxHTML() {
         : `<div class="rf-note">No usable GPS fix at apogee on this flight -- apogee position (and the launch-angle direction) is calculated from wind models for this time of day, not measured. The predicted-landing star is that same estimate re-simulated, so it matches the real landing by construction -- a self-consistency check, not an independent prediction.</div>`)
     : '';
   return `
-    <div class="rf-title">Real flight</div>
+    <div class="rf-title">Real flight${pinnedRealFlightIndex !== null ? '<button type="button" class="rf-close" aria-label="Close" title="Close">&times;</button>' : ''}</div>
     launch ${rf.launch.time_local.split('.')[0]}<br>
     apogee ${rf.apogee.altitude_agl_ft.toLocaleString()} ft (${apogeeFt.toFixed(0)} ft from pad, ${apogeeAngleDeg.toFixed(1)}&deg; off vertical)<br>
     drogue rate ~${rf.descent_rates_ground_equivalent_fps.drogue.mean.toFixed(0)} fps<br>
     main deploy ${rf.main_deploy.altitude_agl_ft.toLocaleString()} ft<br>
     main rate ~${rf.descent_rates_ground_equivalent_fps.main.mean.toFixed(0)} fps<br>
-    landing ${landFt.toFixed(0)} ft from pad<br>
+    landing ${landingPolarText(lc.real)}<br>
+    ${lc.sim ? `sim landing ${landingPolarText(lc.sim)}<br>` : ''}
     ${deltaLine}${apogeeNote}`;
 }
 
@@ -4538,9 +4578,22 @@ function positionBoxAvoiding(evt, avoidScreenPoints) {
 function showRealFlightBox(evt, avoidScreenPoints) {
   realFlightBox.innerHTML = realFlightBoxHTML();
   const [x, y] = positionBoxAvoiding(evt, avoidScreenPoints || []);
-  realFlightBox.style.left = x + 'px';
-  realFlightBox.style.top = y + 'px';
+  // Absolute in page coordinates, not fixed to the window (2026-12-04): a
+  // pinned box used to stay put on screen while the page scrolled under
+  // it, hovering over unrelated panels. Placed at the clicked spot, so it
+  // scrolls away with the map/legend it describes. Viewport coordinates
+  // from positionBoxAvoiding() are converted against the box's containing
+  // block, then nudged up if the box would run off the bottom of the window.
   realFlightBox.style.display = 'block';
+  const host = (realFlightBox.offsetParent || document.body).getBoundingClientRect();
+  const h = realFlightBox.offsetHeight;
+  const vy = Math.max(8, Math.min(y, window.innerHeight - h - 8));
+  realFlightBox.style.left = (x - host.left) + 'px';
+  realFlightBox.style.top = (vy - host.top) + 'px';
+  // "Flight analysis" button, only when this flight has a local analysis
+  // file (flight-analysis.js) -- added asynchronously once a HEAD request
+  // confirms it, so the box never waits on it.
+  if (typeof faDecorateRealFlightBox === 'function') faDecorateRealFlightBox();
 }
 function hideRealFlightBox() {
   if (pinnedRealFlightIndex !== null) return; // stays open until something else is clicked -- see the document-level listener below
@@ -4567,6 +4620,9 @@ function setRealFlightComparing(active) {
 // toggle/pad marker.
 document.addEventListener('click', () => {
   if (pinnedRealFlightIndex === null) return;
+  // Flight analysis (flight-analysis.js) keeps the flight pinned until its
+  // own Close button; faClose() re-runs this listener afterwards.
+  if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS) return;
   pinnedRealFlightIndex = null;
   realFlightBox.style.display = 'none';
   updateActiveRealFlightOverlay();
@@ -4580,6 +4636,7 @@ document.addEventListener('click', () => {
   // also holds the capture-date rows' own independent .pinned state
   // (state.pinnedCapture), which this click-away has nothing to do with.
   document.querySelectorAll('#time-legend .real-flight-row.pinned').forEach(r => r.classList.remove('pinned'));
+  syncUrl();
 });
 
 // --- render ---
@@ -5839,7 +5896,15 @@ function activateRealFlight(i, evt, avoidPoints) {
     // reverted on unpin (see restorePadFromRealFlightSnap() below, which
     // only ever reverts the pad snap) -- unlike that snap, this is a normal
     // user-facing selection worth leaving as-is.
-    state.timeMinutes = flight.closest_hour * 60;
+    // The flight's own launch time, rounded to the slider's 15-minute
+    // steps (2026-12-04), not just the closest whole hour -- the wind is
+    // interpolated between the bracketing hours anyway, so a 10:41 launch
+    // shows 10:45 instead of 11:00. Falls back to closest_hour for a
+    // summary without a parseable launch time.
+    const launchHm = /^(\d{1,2}):(\d{2})/.exec(flight.launch?.time_local || '');
+    state.timeMinutes = launchHm
+      ? Math.round((Number(launchHm[1]) * 60 + Number(launchHm[2])) / 15) * 15
+      : flight.closest_hour * 60;
     hourExplicitlyChosen = true;
     // Nearest-match, not exact equality -- the published bucket may not
     // exist verbatim in DATA.altitudes if this date's zone JSON predates a
@@ -5901,7 +5966,10 @@ function drawRealFlightMarker() {
   // Keeps the info box current if it's left open (pinned, or still hovered)
   // while the pad marker gets dragged by hand -- otherwise it'd only ever
   // reflect whatever it read at the moment the box was last (re)opened.
-  if (realFlightBox.style.display === 'block') realFlightBox.innerHTML = realFlightBoxHTML();
+  if (realFlightBox.style.display === 'block') {
+    realFlightBox.innerHTML = realFlightBoxHTML();
+    if (typeof faDecorateRealFlightBox === 'function') faDecorateRealFlightBox(); // rebuilt HTML drops the button
+  }
 }
 
 function renderHistory() {
@@ -6367,6 +6435,25 @@ function buildPermalinkParams(includeDate) {
   // Direct-entry altitude (see syncAltCustomUI()) -- a real ft value, always
   // worth sharing when set (there's no "default" for it to differ from).
   if (state.customAlt !== null) p.set('customalt', state.customAlt);
+  // A pinned real flight, and its flight analysis if open (2026-12-04), so a
+  // link can be emailed with a flight and its deltas already loaded. The
+  // flight is keyed by its launch time (HHMM, unique per site/day in
+  // practice), not its file label, which can carry a flyer's initials. A
+  // flight belongs to one date, so it always brings the date with it.
+  if (pinnedRealFlightIndex !== null && REAL_FLIGHTS[pinnedRealFlightIndex]) {
+    if (dateSelect.value) p.set('date', dateSelect.value);
+    p.set('flight', realFlightUrlKey(REAL_FLIGHTS[pinnedRealFlightIndex]));
+    if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS) {
+      p.set('analysis', '1');
+      const fa = FLIGHT_ANALYSIS;
+      if (fa.variant !== (fa.data.default_variant || 'raw')) p.set('track', fa.variant);
+      if (fa.showDeltas === false) p.set('deltas', '0');
+      if (fa.pinBand !== null) {
+        const b = fa.data.variants[fa.variant].bands[fa.pinBand];
+        if (b) p.set('band', b.top);
+      }
+    }
+  }
   // Editable rate (see buildRateEditor()) -- emitted only when it differs
   // from the 'fast' default, same convention as altmin/altmax above. Prefers
   // the short `rate=slow` form when rateFps exactly matches a named preset
@@ -6380,6 +6467,36 @@ function buildPermalinkParams(includeDate) {
     p.set('rates', `${r.drogue}/${r.main}`);
   }
   return p;
+}
+
+// "10:41:40.5" -> "1041".
+function realFlightUrlKey(flight) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(flight?.launch?.time_local || '');
+  return m ? m[1].padStart(2, '0') + m[2] : '';
+}
+
+// Applies ?flight= (and ?analysis=1&track=&band=) once, on the first dataset
+// load: pins that flight exactly as a click on it would (pad to its rail,
+// time to its launch), then opens its analysis with the Track and pinned
+// band from the link. A missing flight or analysis file just leaves the
+// page as it would be without the parameter.
+let urlFlightApplied = false;
+function applyUrlRealFlight() {
+  if (urlFlightApplied) return;
+  urlFlightApplied = true;
+  const key = URL_PARAMS.get('flight');
+  if (!key) return;
+  const i = REAL_FLIGHTS.findIndex(f => realFlightUrlKey(f) === key);
+  if (i < 0) { console.warn(`?flight=${key}: no real flight with that launch time on this date`); return; }
+  if (pinnedRealFlightIndex === i) return;
+  // No click to place the box at: use the middle of the map.
+  const r = (document.getElementById('map-wrap') || document.body).getBoundingClientRect();
+  const evt = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 3 };
+  activateRealFlight(i, evt, realFlightAvoidPoints(REAL_FLIGHTS[i]));
+  if (URL_PARAMS.get('analysis') === '1' && typeof faOpen === 'function') {
+    const band = URL_PARAMS.has('band') ? Number(URL_PARAMS.get('band')) : null;
+    faOpen(i, { variant: URL_PARAMS.get('track'), bandTop: Number.isFinite(band) ? band : null, showDeltas: URL_PARAMS.get('deltas') !== '0' });
+  }
 }
 
 function syncUrl() {
@@ -6951,13 +7068,17 @@ async function loadDataset(entry) {
   // not something every launch has. Usually 0 or 1 paths, occasionally more
   // than one (a site can fly more than one rocket the same day).
   REAL_FLIGHTS = entry.real_flight_paths?.length
-    ? await Promise.all(entry.real_flight_paths.map(p => fetchData(p).then(r => r.json())))
+    // _path kept on each flight so flight-analysis.js can find its local
+    // analysis file next to it (real_flights/analysis/<stem>_analysis.json).
+    ? await Promise.all(entry.real_flight_paths.map(p => fetchData(p).then(r => r.json()).then(f => Object.assign(f, { _path: p }))))
     : [];
+  if (typeof faAbandon === 'function') faAbandon(); // the analysis belonged to the previous target's flight
   pinnedRealFlightIndex = null;
   hoveredRealFlightIndex = null;
   padOffsetBeforeRealFlightSnap = null; // stale otherwise -- it'd belong to whatever target was just left
   initFromData();
   subtitleEl.innerHTML = describeEntry(entry);
+  applyUrlRealFlight();
 }
 
 dateSelect.addEventListener('change', () => {

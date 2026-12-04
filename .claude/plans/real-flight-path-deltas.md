@@ -103,8 +103,30 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       delta| / σ_band. Colour bands by z (inside 1σ / 1-2σ / >2σ). In 2D, the 1σ region is an
       ellipse. A 1σ ellipse holds about 39% of outcomes, not 68%; 68% needs about 1.5σ. Label the colour
       classes by what they really contain.
-- [ ] **Local-only visual** (user, 2026-12-03): GPS track + fix-by-fix deltas go to a gitignored
-      local file. The 3D History view draws them only when that file is present.
+- [x] **Local analysis file** (2026-12-04): `flight_analysis.py` via `analyze_real_flight.py ... --analysis`
+      → `site/data/<site>/real_flights/analysis/<stem>_analysis.json` (gitignored). Per-fix re-anchored
+      sims, 250 ft bands (gap bands flagged), accumulated deltas, track.
+- [x] Flight analysis UI (2026-12-04, branch `flight-analysis`, local only): button in the real-flight
+      box (only when the analysis file exists), analysis mode on the main page (collapsible panels:
+      summary, by-altitude charts E/N velocity + miss + accumulated, band table with fixes + CSV),
+      3D track + per-band arrows (gap bands dashed), weather/accuracy hidden, time set to launch
+      rounded to 15 min, linked hover. Generated for Pawhuska, Hearne, J270, J435.
+- [x] GPS descent smoothing before deltas (2026-12-04): `descent_smoothing.py`, Raw / Moving avg /
+      2-pass avg / Low-pass buttons switching every view. Raw 1 Hz → smoothed 1 Hz → 250 ft bands.
+      Per-phase detection relative to HRRR wind (Welch, octave background, Bonferroni, size > 2× GPS
+      noise). Pawhuska main: swing ~25–64 s. Hearne drogue: CW circle 6.8 s, band correlation
+      −0.45 → +0.2/+0.3. J270/J435 too short to test.
+- [x] Delta wording and display (2026-12-04): "miss" → "delta" (Δ); 3D arrows at map scale; click an
+      arrow to pin its band across charts and table. Band table reworked as drift speed/bearing,
+      real vs sim airgram (radius = mph, feathers on opposite sides), Accum. Δ % of distance
+      travelled; E/N components moved to tooltip, fix rows and CSV.
+- [x] Shareable links (2026-12-04): `flight=HHMM&analysis=1&track=&band=` restore a flight with its
+      analysis open. On the deployed site they need the analysis files published (see the
+      publishing decision) to open the analysis.
+- [ ] Pick a default track variant once compared (user to choose; raw for now).
+- [ ] GPX vs KML test on Pawhuska (user, 2026-12-04): on hold.
+- [ ] Hutto Fluctus analysis: its raw fixes aren't in the samples the loader returns.
+- [ ] Re-publish Hearne/J270/J435 summaries with the GPS apogee velocity (published files predate it).
 - [x] NMEA loader (2026-12-03): `load_nmea()` + CLI `nmea`, boost-blackout handling, fallback
       main-deploy detector. Pawhuska runs end to end (output to scratch only).
 - [x] Publish Pawhuska's re-run summary (2026-12-04, user OK): from the GPS log, on main after merge.
@@ -128,9 +150,24 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       list, so every current loader (AIM XTRA, BlueRaven, Fluctus, Deluxe) benefits.
 
 ## Decisions
+- 2026-12-04 (user): smoothing runs on the raw 1 Hz fixes, then bands are cut; never smooth the bands.
+  All variants stay switchable in the UI; each must be statistically justified (detection test + size
+  test), and a phase without a significant oscillation stays raw in every variant.
+- ~~Proposal: smooth at a fixed ~30 s period~~ (superseded 2026-12-04: measured per flight and per
+  phase; Pawhuska's swing turned out broad, ~25–64 s, and Hearne's drogue is a 6.8 s circle).
+- 2026-12-04 (user): the fix-by-fix delta compares against the **HRRR "actual" only**, not forecasts
+  (real flights are analysed after the fact, when the analysis exists), for now. The analysis
+  blends the actual between the bracketing hours of the real descent time (10:00/11:00 for Pawhuska).
+- 2026-12-04 (user): UI is a "Flight analysis" button on a clicked real flight. It loads the analysis
+  onto the main page in collapsible panels, hides day-long weather that no longer applies, and
+  sets time to the flight's. The analysis file is separate, loaded only on request, generated
+  locally (`--analysis`), and gitignored for now. Arrows: real compared to sim, one per 250 ft band.
+  Bands inside a GPS gap still get an arrow, dashed/faded, with the gap-average rate.
 - 2026-12-04 (user): when GPS has no clean signal around apogee (common: lost lock under boost),
   baro apogee is valid and used, and there's no apogee velocity (the re-sim starts from rest).
-- 2026-12-03 (user): GPS tracks and fix-by-fix deltas stay **local only**, never published.
+- ~~2026-12-03 (user): GPS tracks and fix-by-fix deltas stay **local only**, never published.~~ — superseded
+  2026-12-04 (user): flights are converted to standard KML, trimmed rail → landing with site GPS
+  stripped, and published (senders approved). Raw logs stay local. See [flight-kml-standard.md](flight-kml-standard.md).
 - 2026-12-03 (user): measure and explain deltas on real flights **before** building any
   probabilistic zone. There isn't enough clean real-flight data yet to calibrate predictions.
 - 2026-12-03 (user): a band is the span between consecutive tracker fixes. The model is flexible
@@ -143,6 +180,19 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
   probabilistic zones. The empirical σ table is a building block that plan can reuse later.
 - Each model is compared on its own. Profiles are never blended to find shear (that would muddy
   attribution). The HRRR f00 analysis is compared as a separate "actual" member.
+- 2026-12-04 (user): percentages in the band table. Δ ÷ band drift was rejected: it goes past 100%
+  in light wind. Speed % / direction-error columns (with a "variable" cutoff for light wind) were
+  proposed, then dropped once the real-vs-sim airgram was in: the user feels it "solves the %
+  problem" by showing relative speed and direction directly. The only % kept is accumulated Δ ÷
+  distance travelled (only grows, so stable when the track doubles back). Pawhuska 2-pass: 4.0% of
+  13,721 ft at landing.
+- 2026-12-04 (user): a vector "Δ mph" reads as a speed error that isn't there when only the
+  direction differs. The table shows Speed Δ (signed mph) and Direction Δ (°, cw/ccw; "light" when
+  either drift is under 6 kt, the METAR variable limit). The vector stays as Δ ft (position error)
+  and as the colour scale, labelled "speed + direction".
+- 2026-12-04 (user): the landing delta has the same problem. It's shown as a split: distance from
+  pad (farther/closer) and bearing (cw/ccw), with the points-apart figure kept. The pad (rail) is
+  the reference, as on the map.
 
 ## Detours
 - (none yet)

@@ -18,3 +18,4 @@
 | Time-of-day playback + on-map time overlay | backlog | medium | new-feature | time-playback-and-overlay.md | 2026-12-03 |
 | Real-flight path deltas (GPS track vs. model, per altitude band) | in-progress | high | new-feature | real-flight-path-deltas.md | 2026-12-04 |
 | Probabilistic landing zones | deferred | low | new-feature | probabilistic-landing-zones.md | 2026-12-03 |
+| Real flights as standard KML (convert, ingest, publish) | in-progress | high | new-feature | flight-kml-standard.md | 2026-12-04 |

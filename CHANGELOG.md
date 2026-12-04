@@ -4,6 +4,137 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Standard flight KML for every flight: Hearne, J270, J435, Hutto (Fluctus and H128W) and Apache Pass converted; KMLs and analyses published**
+- New `pipeline/flight_kml_convert.py` holds one converter per analysis path plus KML → summary: `gps_full` (Deluxe, AIM XTRA: `analyze()` rebuilt from the fixes themselves), `fluctus_partial` (1 Hz baro in the baro series, rail/landing/anchor fixes in meta), `no_gps` (BlueRaven: events + sim only, hand rail/landing pins) and `gps_baro_partial` (Pawhuska, moved here from `analyze_real_flight.py`; old names kept as aliases). `deluxe`, `aim_xtra`, `fluctus` and `blueraven` take `--to-kml --name`; `kml` ingests any of the four.
+- `analyze()` and `analyze_no_gps()` now return their sim as a path too (`extras`), so every KML carries the descent sim. `descent_sim_path()` takes the apogee start velocity (GPS-measured on Deluxe/AIM flights).
+- `flight_kml.Fix` gains `agl_ft` (tracker's own pad-zeroed AGL) and `vert_speed_fps`; per-fix arrays are written only for fields the flight has. A flight with no fixes writes no GPS track. Baro series now keep 3 decimals.
+- Verified: for all 7 flights, raw log → summary equals raw log → KML → summary on apogee, launch, landing, main, rates, predicted landing and boost-adjusted delta. Compared with the published summaries, only sim-derived fields differ: predicted landing by 15–144 ft, estimated apogee position by 37–120 ft and the boost-adjusted delta to match (Hearne 214 vs 207 ft, J270 144 vs 120, J435 436 vs 414, Hutto 879 vs 752), plus a 0.1 ft rail rounding at Apache Pass. Those summaries predate later sim changes; they're republished from the KMLs.
+- Fluctus: its 19 fixes between liftoff and the sim anchor are dropped from the track. On the ascent, GPS altitude stays frozen at the pad (646 ft MSL) while baro climbs to 8,500 ft, and positions jump ~500 ft between fixes. Just after the apogee gap, altitude is still 700–2,000 ft off. The track starts at the 11:27:09 anchor, as Pawhuska's does.
+- GPS lost/regained events only for gaps ≥ 10 s (the track still breaks at every gap > 2.5 s): Hutto's eight 3–6 s gaps no longer add 16 events.
+- Privacy check now allows the last fix up to 1 s past the whole-second landing time (J435's landing fix at 13:52:11.521 failed against 13:52:11).
+- Rocket names in the file names are the motor designations (K1103X, J270, J435, H128W, H210R) and "Fluctus" for the Hutto Fluctus flight; rename by re-converting with `--name`.
+- Analysis files are no longer gitignored: the track they hold is now published in the KML.
+- Tests: `test_flight_kml.py` 11 passed (new: no-GPS flight, tracker-AGL fields, every local raw flight rebuilt from its KML). Physics 12, smoothing 7, analysis 7, NMEA 8, parity 23/23.
+
+**Standard flight KML: text cut to data lines; landing, sim landing and split delta included (follow-up)**
+- User request: the KML text was too verbose. Readers got the file from splashcast and know the mapping. Descriptions are now short data lines (Pawhuska): launch/landing times; apogee 11,120 ft (Proton baro; Quasar 11,136), position estimated; drogue 52 fps, main 9,079 ft at 12 fps; landing (GPS) 6,240 ft 070° ENE from rail; sim landing 5,897 ft 088° E; Δ 1,909 ft apart: 344 ft farther, 18° ccw; and track altitude basis.
+- The sim's starting point is stated in one line, since the sim doesn't start at the rail: "Sim starts at the estimated apogee, back-solved from the first descent GPS fix (10:42:21, 10,204 ft). Ascent not simulated (GPS lost on boost)." The apogee event says the same ("position back-solved from the 10:42:21 fix"), and the GPS-regained event is marked "first descent fix (sim anchor)".
+- Event comments are a few words each (e.g. "41 s gap (boost, 3 sats)", "baro rate change; position from fix 0.3 s away"). "(estimated position)" in titles is now "(est.)", and a 0 ft altitude is left out of titles. The sim path's description lists its start, rates, wind and landing. Distances are from the rail, to match the real-flight box.
+
+**Standard flight KML: the flight's sim path as a second track (follow-up)**
+- The KML now carries "Sim (HRRR analysis)": the same descent sim the landing delta and the 3D dashed line use (estimated apogee, the flight's measured drogue/main rates and main altitude, HRRR analysis wind blended to apogee time). It's a gold `gx:Track` with times, at absolute altitude, so Google Earth shows it beside the GPS track and its time slider plays both together.
+- `descent_sim_path()` traces it: one point every 100 ft plus phase boundaries, each a full `sz.simulate()` from apogee to that altitude, with time from the density-scaled rates. The last point equals the predicted landing (test: within 0.06 ft of the summary's rounded figure). Pawhuska: 114 points, 10:42:04.9 → 10:54:41.9 (real landing 10:54:48).
+- It's marked derived (`splashcast:kind = sim`, style `#sim`) and rebuilt on each conversion. The reader takes GPS fixes only from the GPS track, so the sim is never read back as data (test). KML tests 8 passed; analysis 7, NMEA 8, physics 12 still pass.
+
+**Standard flight KML: track drew on the ground in Google Earth (follow-up to the entry below)**
+- User-reported issue: in Google Earth the GPS path lay flat on the ground while the event points had altitude. The coordinates did carry altitude (e.g. 2,765.7 m mid-descent), but `altitudeMode` was set only on the `gx:MultiTrack`. Google Earth reads it on each `gx:Track`, so it defaulted to clamping to the ground. Each track now has `<altitudeMode>absolute</altitudeMode>` as its first child, and the test checks every track.
+
+**Standard flight KML: converter, reader and privacy check; Pawhuska converted and re-ingested with matching results**
+- New `pipeline/flight_kml.py` (stdlib only): one KML per flight, plain KML 2.2 + Google's `gx:` extension so it opens in Google Earth. The GPS track is a `gx:MultiTrack`, split into a new `gx:Track` at any fix gap over 2.5 s so gaps are never drawn as measured. Per-fix GPS MSL, baro AGL, satellites, HDOP, speed and heading ride in `gx:SimpleArrayData`. Events (launch, apogee, GPS lost/regained, main, landing, ...) are timestamped Placemarks with a comment, a type and a source (gps/baro/firmware/estimated/hand). Flight facts sit in `splashcast:`-keyed Document data, plus the full-rate baro series when a baro drives apogee.
+- Track altitude = site elevation + baro AGL where the baro covers the fix, GPS AGL otherwise (user's choice; GPS ran ~4% high on Pawhuska). Only measured fixes go in the track; estimated positions are events tagged `estimated`.
+- Naming (user): `real_flights/tracks/<date>/<HHMM>_<rocket-slug>.kml`. Site and date come from the folder. The rocket name is user-defined (`--name`, asked for if missing), and seconds are added when a different flight already has that minute and name (drag races).
+- Privacy: the converter keeps fixes from 10 s before liftoff to landing and generates all text. `check_privacy()` runs on every write and fails the run on fixes/events outside rail → landing, any Point that isn't an event (a home/base-station pin), source file names, serial numbers, site-station words, or caller-supplied names. It caught "waypoint" in the first draft's own wording.
+- `analyze_real_flight.py nmea ... --to-kml --name` writes the KML. The new `kml` subcommand builds the summary (and `--analysis`) from it. The GPS + baro path was refactored into `summarize_gps_baro()`, and the Eggtimer processing into `eggtimer_from_series()`, so raw logs and KML go through identical code.
+- Pawhuska: 270 KB, 759 fixes in 2 segments (41 s boost blackout), 2,047 baro samples, 6 events. The KML-driven summary matches the raw-log one exactly on apogee, landing, landing delta (1,908.8 ft) and main deploy. 3 diagnostic fields differ by 0.1 at the last rounding digit. The analysis matches: 41 bands and identical stats for all four tracks, with 63 values one rounding unit apart (coordinates stored at 8 decimals).
+- Tests: `test_flight_kml.py` 7 passed (file names, round trip, gap split with per-fix array lengths, privacy clean/out-of-window/stray point + file name + serial + name, Pawhuska raw-vs-KML equality when the local logs exist). Physics 12, smoothing 7, analysis 7, NMEA 8 and JS/Python parity 23/23 still pass.
+- Not yet written into `site/data`: KMLs get generated and committed on main after merge (cron rule). Other flights' converters are next.
+
+**Real flights: landing delta split into distance and direction; landing distance and bearing; combined landing tooltip in 3D; GPS/sim path labels; Δ arrow toggle**
+- User-reported issue: the landing delta (distance between real and sim landing points) can't tell "landed farther" from "landed at a different angle". Two landings 700 ft from the pad at different bearings still show a big delta. Now each landing is shown as distance and bearing from the pad (the rail, once pinned), and the delta adds "of which +X ft farther/closer, N° cw/ccw". Pawhuska: 1,909 ft apart, but only +344 ft farther, 18° ccw (GPS 6,240 ft at 070° ENE vs sim 5,897 ft at 088° E). Bearing is left out when either point is within 100 ft of the pad. Shown in the real-flight box and the analysis summary tile.
+- 3D: the real landing marker and the sim landing point (end of the flight's dashed sim line) now have a hover/tap tooltip: GPS and sim landing distance/bearing and the split delta. When the last band's arrow is under the cursor too (it ends at the landing), both show in one tooltip instead of the arrow hiding the landing.
+- Labels: the dashed line was "REAL_FLIGHT" (raw key) and is now "Real flight · sim". The GPS track had no hover label and now shows "GPS track" (plus Track variant), altitude, t+ seconds and satellites. Arrows sit on the track, so an arrow tooltip now starts with the name and altitude of the line under the cursor.
+- Δ button next to Map on the 3D view, shown only while an analysis is open: hides/shows the delta arrows, keeping the GPS track and sim path. Kept in the shared link as `deltas=0` when off.
+- Checked in headless Chromium on Pawhuska (Top view): box and tile text above; landing hover shows landing + band 250–0 together; track hover reads "GPS track · 5,208 ft AGL"; sim line "Real flight · sim"; Δ off leaves 0 arrows and 748 track hit points and writes `deltas=0`; Δ on brings back 41; the button hides when the analysis closes; no console errors.
+
+**Shareable links for a real flight and its analysis: `flight`, `analysis`, `track`, `band` URL params**
+- Pinning a real flight adds `flight=HHMM` (its launch time, e.g. `1041`) and always the `date` with it, since a flight belongs to one date. It's keyed by launch time, not the file label, so the URL never carries the label's flyer initials. Opening the analysis adds `analysis=1`, a non-default Track adds `track=ma2|ma|lowpass`, and a pinned band adds `band=<top ft>`. The address bar updates live: on pin, open, Track switch, band pin/unpin, close and click-away unpin. Copy link picks it up too.
+- On load the link is applied once, after the first dataset load. The flight is pinned the same way a click would (pad to its rail, time to launch rounded to 15 min), then the analysis opens with that Track and band pinned: accent row scrolled into view, chart crosshairs, 3D ring. An unknown `flight` logs a warning and leaves the page as normal. A missing analysis file leaves just the flight pinned.
+- Checked in headless Chromium: built `...&flight=1041&analysis=1&track=ma2&band=3000` by clicking, then opened it in a fresh page. Flight pinned, analysis open on 2-pass, band 3,000 pinned (1 table row, 4 crosshairs), 3D view, t 10:45. Close drops the four params; `flight=0900` gives one warning, no pin, no errors.
+- Limitation: analysis files are still local-only (gitignored), so on the deployed site a shared link restores the flight but can't open the analysis until those files are published. That's the pending publishing decision in the plan.
+
+**Flight analysis: airgram removed from the band table (follow-up to the two entries below)**
+- At table size (76 px, light winds ~5 mph) the arrows were too small to read, and Speed Δ / Direction Δ now carry that comparison as numbers. The table is 11 columns with no SVG in it, and rows dropped back to one text line.
+- The airgram stays in the map and chart hover tooltips (110 px), with a caption: rings every 10 mph, feathers 5 / 10 / 50 mph. The table hint points there.
+- Checked in headless Chromium: 11 header/band/fix cells, 0 SVGs in the table, tooltip on screen, pin walkthrough passes, no console errors.
+
+**Flight analysis: "Δ mph" split into Speed Δ and Direction Δ (follow-up to the airgram entry below)**
+- User-reported issue: Δ mph was the size of the vector difference (real minus sim velocity), so it mixed speed and direction. Pawhuska 3,000–2,750 ft (raw) read 11.8 mph for a band that is 5.3 mph faster and turned 30°. Equal speeds 45° apart would still show a large "Δ mph".
+- The band table now shows **Speed Δ** (real − sim mph, signed) and **Direction Δ** (degrees real is turned from sim, cw/ccw). That band reads +5.3 mph, 30° cw. Fix rows get the same pair.
+- Direction Δ shows "light" when either drift is under 6 kt (6.9 mph). That's the US METAR limit below which wind direction may be reported as variable. Under it a few mph of noise swings the bearing arbitrarily. On Pawhuska this marks the 5,750–4,000 ft layer, where sim drift was ~5 mph.
+- The vector quantity is kept where it's the right measure. Δ ft is the position error, and its colour swatch (vector mph) also colours the 3D arrows and the "Δ per band (vector)" chart. Those are now labelled as speed + direction combined. The tooltip shows Speed Δ, Direction Δ and Vector Δ. "Largest deltas" chips now rank and read in ft.
+- CSV: `delta_mph` renamed `vector_delta_mph`; added `speed_delta_mph` and `direction_delta_deg` (blank when light).
+- Checked in headless Chromium: values above, 22 fix rows for the band, no console errors.
+
+**Flight analysis band table: real-vs-sim airgram, drift as speed/bearing, accumulated Δ as % of distance travelled (follow-up to the Δ-barb entry below)**
+- The Δ barb column is gone. Its replacement is an airgram per band: real (pink) and sim (gold) drift as arrows from one centre. Each arrow points the way that span drifted, and its length is mph on one scale for the whole table (the largest band drift, 31.3 mph on Pawhuska; rings every 10 mph). Wind-barb feathers (short 5, long 10, flag 50) sit on the side facing away from the other arrow, so they never cross. Checked with a 45° vs 80° case: they splay toward 0° and 90°. A shaft too short to carry its feathers goes without; its length already shows the speed.
+- Columns are now Band, s, Fixes, Real drift (mph · bearing), Sim drift, Airgram, Δ ft, Δ mph, Accum. Δ ft, Accum. Δ %. E/N components moved to the tooltip (airgram on top, plus E/N rows), the fix rows' airgrams, and the CSV. The CSV also gains `real_mph`, `real_toward_deg`, `sim_mph`, `sim_toward_deg` and `acc_delta_pct_of_distance`.
+- Accum. Δ % = accumulated Δ ÷ distance travelled so far (sum of each band's real drift length). Straight-line distance was rejected because it shrinks when the track doubles back (47% at 4,000 ft on Pawhuska). The summary gets a tile: Pawhuska 2-pass, 4.0% of 13,721 ft travelled. Δ ÷ band drift was also rejected: it goes past 100% in light wind (161–167% in the 5,750–4,000 ft layer, where real drift ran nearly opposite the model). The airgram shows that layer directly.
+- Checked in headless Chromium at 2×: table, summary tile, tooltip within the viewport; the pin and variant walkthroughs still pass with no console errors.
+
+**Flight analysis: "miss" renamed "delta" (Δ); 3D arrows at true map scale; click an arrow to pin its band everywhere; Δ barb column**
+- Renamed throughout the analysis UI (summary, chart titles, legend, tooltips, smoothing table, band table) and in the CSV (`delta_e_ft`, `delta_ft`, `delta_mph`, `acc_delta_*`) and stats keys (`band_delta_lag1_corr`, `sum_band_delta_ft`; analysis files regenerated).
+- Checked before renaming: the band table's columns are band real displacement E/N (ft), sim displacement E/N (ft), real − sim E/N (ft), its size (ft), size ÷ band time (mph) and the compass direction it points toward. Headers are now Real E/N, Sim E/N, Δ E/N, Δ ft, Δ mph, Δ toward, with tooltips. The chart and 3D arrow tooltips show those same six rows from one shared function.
+- 3D arrows are drawn to map scale (1:1), same frame as the track and sim path. They had been auto-exaggerated (×3 on Pawhuska), so the 3,000–2,750 ft band's 357 ft delta (2-pass) drew nearly as long as ~650 ft of sim path (user screenshot). Now 381 ft raw draws at 10.8 px at the default top view. The label reads "Δ arrows to map scale".
+- Clicking a 3D arrow, a chart band, a table row or a largest-delta chip pins that band: accent ring at the arrow's anchor, accent band across all four charts, accent row in the band table (its own scroll box scrolls to the row, now or when the panel is opened; the page never moves). It stays through hover elsewhere and Track switches; the same arrow or band again releases it. It reuses the existing hover sync (hover still highlights on top). Checked in headless Chromium: pin 29 set from the arrow, 1 table row and 4 chart overlays highlighted, kept through hover-away and a switch to 2-pass, cleared by a second click; no console errors.
+- Δ barb column (table and tooltips, not the CSV): station-model style in mph, an arrow pointing the delta's way with tail lines for its size rounded to the nearest 5 (short 5, long 10, flag 50; under 2.5 mph a bare arrow). Fix rows get them too.
+
+**Flight analysis: Raw / Moving avg / 2-pass avg / Low-pass track buttons; smoothing on the 1 Hz fixes before the 250 ft bands (local only, branch `flight-analysis`)**
+- Why: the Pawhuska screenshots showed the GPS track swinging around its centre path in top, E-W and N-S views, and the band arrows and velocity charts zigzagging with it. The canopy and airframe motion isn't wind, and 250 ft bands catch it at a different phase each time. Order, per the user: raw 1 Hz fixes → smoothed 1 Hz track → bands. Altitudes are never smoothed.
+- Detection (`pipeline/descent_smoothing.py`), per descent phase (drogue and main on their own):
+  - Velocity at each fix minus the HRRR wind at its altitude, so the wind trend is removed physically, not by a statistical detrend.
+  - Welch spectrum of that residual as east + i·north, so circles (one-sided) and swings (two-sided) are told apart.
+  - The peak in 6–100 s is tested against the median power within one octave (chi-square, Bonferroni, p < 0.01).
+  - The oscillation must also move the track by more than 2× the GPS noise, measured from second differences.
+  - Phases under 64 fixes aren't tested and stay raw.
+- Variants from the detected period T: moving average exactly T wide (zero response at T); the same applied twice (≤ 4% left within ±20% of T); 4th-order zero-phase Butterworth with cutoff 2T. Windows shrink symmetrically at phase edges and at GPS gaps, so end points stay raw and total drift is unchanged (0.0 ft on every flight). Each band reports smoothing coverage near edges.
+- Results:
+  - **Pawhuska** main: a back-and-forth swing (power both directions) spread over ~25–64 s, detected at 25.6 s (10.5× local background); the drogue phase is 18 fixes, too short to test.
+
+    | Track | Worst band | Sum of band misses | Band-to-band correlation | Power left, 6–100 s |
+    |---|---|---|---|---|
+    | Raw | 13.7 mph | 7,271 ft | +0.48 | — |
+    | Moving avg | 12.5 mph | 6,381 ft | +0.66 | 26% |
+    | 2-pass avg | 11.3 mph | 6,048 ft | +0.74 | 12% |
+    | Low-pass | 12.6 mph | 6,359 ft | +0.68 | 19% |
+
+  - **Hearne** drogue: a clockwise circle at 6.8 s (160× local background, 15 ft RMS, GPS noise 4 ft). Raw band misses alternate (correlation **−0.45**); every smoothed variant turns that positive (+0.20 to +0.31) and roughly halves the sum of band misses (677 → 349–382 ft).
+  - **J270/J435**: every phase is under 64 fixes, so all variants equal raw; the UI says so.
+- Viewer:
+  - **Track** buttons switch every view together: summary, a new Track smoothing panel (detections plus a comparison table across variants, rows clickable), charts, band table, fixes, CSV (file name carries the variant) and 3D (smoothed track solid, raw faint under it).
+  - Chart axes and arrow scale are fixed across variants, so a change is the data, not the axis. The raw track shows dotted (velocity) and as ticks (miss) for comparison when a variant is applied.
+  - The summary stat is relabelled "net of per-band misses (vector sum)", to stop it being confused with the table's sum of sizes.
+- Bugs caught by the new tests before shipping:
+  - The low-pass padding was scipy's default 15 samples against a ~60 s filter response, which let edge transients run into the track (14 ft error on a synthetic circle; Pawhuska's low-pass showed 188 ft RMS moved, now 44 ft). Padding is now 6 periods.
+  - A single median background gave 7/20 false detections on white GPS noise, because the velocity spectrum rises with frequency; the per-octave background gives ≤ 1/20.
+  - Round-off on a perfect synthetic drift passed the ratio test; the size test now rejects it.
+- Tests: `test_descent_smoothing.py` (7: period and rotation direction, swing vs circle, white noise ≤ 1/20 false positives, short phase, each filter nulls a 30 s circle within 1–1.5 ft with end points exact, gap segmentation, jitter estimate within 0.15 ft) and 2 new in `test_flight_analysis.py` (a synthetic swing gives negative band correlation raw and < 35% of the raw sum of band misses smoothed; no oscillation means no smoothing). All existing tests pass. Checked in headless Chromium on Pawhuska, Hearne and Tripoli Houston South: no console errors.
+
+**Real-flight box: scrolls with the page and has a close (×) button**
+- It was `position: fixed`, so a pinned box stayed put while the page scrolled under it, covering other panels. Now absolute at the clicked spot, nudged up to fit the window, capped at window height with its own scroll (the partial-GPS note made it 600 px tall). Only `#real-flight-box` changed; the temp, cloud and ascent boxes share the class and still position against the viewport.
+- × in the title row when pinned; it closes and unpins through the existing click-away path. The Flight analysis button is re-added when the box re-renders.
+- Checked in headless Chromium: box moved 400 px with a 400 px scroll; × left it hidden with no pinned flight; no console errors.
+
+**Flight analysis (local only, branch `flight-analysis`): fix-by-fix descent misses per 250 ft band, opened from a real flight's box**
+- `pipeline/flight_analysis.py`, run with `analyze_real_flight.py {nmea,deluxe,aim_xtra} ... --analysis`. For every pair of consecutive GPS fixes it restarts `simulate()` from the real position and velocity and runs it for the measured time to the next fix. Misses are real minus sim, so a band shows error that entered there, not error carried down from above. The spans are split into 250 ft bands in proportion to altitude. A fix interval over 2.5 s flags its bands as a GPS gap (miss averaged across it).
+- Compared against the HRRR analysis ("actual") only, blended between the bracketing hours of the descent start (user: real flights are analysed after the fact; forecasts aren't compared here, for now).
+- Output goes to `site/data/<site>/real_flights/analysis/<stem>_analysis.json` and is **gitignored**: it carries the GPS track. Published summaries are untouched: Pawhuska's came out byte-identical when regenerated with `--analysis`. Hearne and the two Tripoli Houston South analyses were built from scratch summaries, because their published summaries predate the apogee-velocity change and re-publishing them is out of scope here.
+- Results:
+  - Pawhuska: 748 fixes, 41 bands, worst 4,250–4,000 ft at 13.7 mph toward SW; per-band misses sum to 572 ft against a 1,909 ft landing miss (the landing re-sim also carries velocity errors and the 16 s from apogee to the first good fix).
+  - Hearne: 166 fixes, 42 bands, two gap bands (7,000–6,500 ft, a 3.9 s gap); the worst band is that gap, at 8.5 mph.
+  - J270: worst 3.4 mph. J435: worst 18 mph in its 2-fix top band.
+- Fixed while checking: fixes reading below the pad (J270 at −30 ft) and ground-sitting fixes opened a "0 to −250 ft" band, which made J270's worst band 7.1 mph of noise. Altitudes and band keys are now floored at 0.
+- Viewer:
+  - The real-flight box gets a **Flight analysis** button only when that file exists (HEAD check), so the published site never shows it. The file is fetched only on click.
+  - Analysis mode switches to 3D, hides the weather grid and the forecast accuracy table, and shows collapsible panels:
+    - Summary, with the three largest misses.
+    - By altitude: E/N velocity real vs sim, miss per band on a validated one-hue ramp, and accumulated miss, all on a shared altitude axis with HRRR level ticks, the main deploy and gap bands marked.
+    - A band table that expands to fixes, with CSV download.
+  - 3D draws the solid GPS track plus one exaggerated miss arrow per band (scale labelled; dashed and faded across GPS gaps).
+  - Hover is linked across the charts, the table and the 3D arrows. Close restores the page.
+- Picking a real flight now sets the time to its launch rounded to 15 min (10:41 → 10:45), not the closest whole hour.
+- Colours: the error ramp passed the dataviz validator (`--ordinal`) in light and dark. The sim line is a darker gold (`#a88700` light, `#b89400` dark), because the HRRR-actual yellow is 1.96:1 on the light surface.
+- Checked in headless Chromium, light and dark, on Pawhuska and Hearne: no console errors. `test_flight_analysis.py` has 5 tests: a descent drifting with a uniform wind shows < 0.3 mph in every band, band sums equal the track, gap flags, and the ground floor. Existing tests unchanged: 8 NMEA, 12 physics, 23/23 JS/Python parity.
+
 **Real flights: baro apogee when GPS misses it; apogee velocity only with GPS fixes on both sides of apogee. Pawhuska re-published on that basis**
 - GPS commonly loses lock under boost and only comes back on the way down (user). Pawhuska: liftoff 10:41:40, baro apogee 10:42:05 (T+24.85), first good GPS fix 10:42:21. Boost was 12 g to 1,069 ft/s (~630 kn), under the 1,000-knot export limit, so this blackout is receiver tracking dynamics, not the anti-missile cutoff. The effect is the same.
 - `gps_horizontal_velocity(..., require_both_sides=True)` at apogee in `analyze()`: no fixes before *and* after apogee means no apogee velocity, and the re-sim starts from rest, as the summary says. J270/J435/Hearne unchanged (22.7/49.5/20.9 ft/s); Pawhuska's GPS-only run now 0, not the 22.5 ft/s measured 16 s after apogee.
