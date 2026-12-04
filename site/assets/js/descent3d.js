@@ -1678,26 +1678,27 @@ function faArrowHitAt(mx, my) {
 // shift, from path3dDrawScene()'s own call site) is used only for a
 // GPS-measured apogee, matching how every other apogee marker in this
 // scene is plotted.
+// Symbols match the 2D map (2026-12-04, user): pink ring for the real
+// landing, a small pink ring for the rail (and a descent anchor); apogee
+// (green triangle) and the sim landing (blue star) are drawn with the sim
+// path in path3dDrawPath(), whichever the apogee's source.
 function path3dDrawRealFlightMarkers(toScreen, toScreenPath, flight) {
   const ctx = path3dCtx;
-  function solidTarget(sx, sy) {
-    ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+  function solidTarget(sx, sy, r = 6) {
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2);
     ctx.lineWidth = 2; ctx.strokeStyle = REAL_FLIGHT_COLOR; ctx.stroke();
-    ctx.beginPath(); ctx.arc(sx, sy, 2.4, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(sx, sy, r * 0.4, 0, Math.PI * 2);
     ctx.fillStyle = REAL_FLIGHT_COLOR; ctx.fill();
   }
   ctx.save();
   const rail = flight.launch.offset_from_pad_ft;
-  if (rail) solidTarget(...toScreen(rail.x, rail.y, 0));
+  if (rail) solidTarget(...toScreen(rail.x, rail.y, 0), 4);
   const anchor = flight.descent_anchor;
-  if (anchor) solidTarget(...toScreen(anchor.offset_from_pad_ft.x, anchor.offset_from_pad_ft.y, anchor.altitude_agl_ft));
+  if (anchor) solidTarget(...toScreen(anchor.offset_from_pad_ft.x, anchor.offset_from_pad_ft.y, anchor.altitude_agl_ft), 4);
   const landing = flight.landing.offset_from_pad_ft;
   const [lx, ly] = toScreen(landing.x, landing.y, 0);
   solidTarget(lx, ly);
   path3dLandingHits.push({ kind: 'real', sx: lx, sy: ly });
-  if (flight.apogee.position_source === 'gps_measured') {
-    solidTarget(...toScreenPath(0, 0, flight.apogee.altitude_agl_ft));
-  }
   ctx.restore();
 }
 
@@ -1948,18 +1949,33 @@ function path3dDrawPath(p, toScreen, altFt, railShift) {
   // instead of SVG. path3dShapePath() (below) shares the actual point
   // geometry with app.js's shapePolygonPoints() directly, only the last
   // "draw these points" step differs by API.
+  // A real flight's sim uses the 2D map's symbols (2026-12-04, user): blue
+  // star for the sim landing, green triangle for apogee (pink rings for the
+  // real rail and landing come from path3dDrawRealFlightMarkers()).
+  const isReal = p.model === 'real_flight';
+  ctx.setLineDash([]);
   ctx.beginPath();
-  path3dShapePath(ctx, MODEL_SHAPES[p.model] || 'circle', lx, ly, 7);
-  ctx.fillStyle = color;
+  path3dShapePath(ctx, isReal ? 'star' : (MODEL_SHAPES[p.model] || 'circle'), lx, ly, isReal ? 9 : 7);
+  ctx.fillStyle = isReal ? PREDICTED_LANDING_COLOR : color;
   ctx.fill();
-  ctx.lineWidth = 2; ctx.strokeStyle = path3dCssVar('--point-stroke'); ctx.stroke();
+  ctx.lineWidth = isReal ? 1.5 : 2; ctx.strokeStyle = isReal ? PREDICTED_LANDING_STROKE : path3dCssVar('--point-stroke'); ctx.stroke();
 
   // Apogee marker -- small hollow circle at the top of the path,
   // distinguishes "start" from "landing" at a glance without a legend.
-  const top = toScreen(0, 0, altFt);
-  ctx.beginPath(); ctx.arc(top[0], top[1], 3, 0, Math.PI * 2);
-  ctx.fillStyle = path3dCssVar('--surface-1'); ctx.fill();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = color; ctx.stroke();
+  // A real flight's apogee is the 2D map's green triangle instead, whether
+  // measured or estimated (the box says which).
+  // A real flight's path starts at its own apogee, not the selected altitude.
+  const top = isReal ? toScreen(p.path[0].x_ft, p.path[0].y_ft, p.path[0].alt_ft) : toScreen(0, 0, altFt);
+  ctx.beginPath();
+  if (isReal) {
+    path3dShapePath(ctx, 'triangle-up', top[0], top[1], 7);
+    ctx.fillStyle = APOGEE_MARKER_COLOR; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = APOGEE_MARKER_STROKE; ctx.stroke();
+  } else {
+    ctx.arc(top[0], top[1], 3, 0, Math.PI * 2);
+    ctx.fillStyle = path3dCssVar('--surface-1'); ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = color; ctx.stroke();
+  }
 
   ctx.restore();
 }

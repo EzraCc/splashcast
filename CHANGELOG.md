@@ -4,6 +4,9 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**3D real-flight symbols match the 2D map: green triangle apogee, pink ring real landing, blue star sim landing**
+- User request. The sim path's end was a pink diamond (the `real_flight` model shape) and its top a hollow pink circle, and a GPS-measured apogee got a pink ring. Now the sim landing is the blue `PREDICTED_LANDING_COLOR` star and the apogee is the green `APOGEE_MARKER_COLOR` triangle, at the sim path's own first point (the flight's apogee altitude, not the selected altitude), shown whether the apogee is measured or estimated. The real landing stays a pink ring; the rail and descent anchor are smaller pink rings (radius 4 vs 6). Checked in Top and oblique views at Houston South 13:50 and Pawhuska: the dashed path runs from the triangle to the star, the real landing ring is beside it, no page errors.
+
 **Picking a flight whose launch time has no "Final projection" star no longer hides its apogee and sim star**
 - Bug (user report, Houston South 2026-07-25): picking 13:50 (from 11:30 or directly) left its apogee triangle, predicted-landing star and rail hidden. Picking a flight jumps the slider to its launch time (13:45), which has no "Final projection" star, and `setRealFlightComparing()` returned early unless all four elements existed. Each element is now shown or hidden on its own. Checked in 2D and 3D: after 11:30 → 13:50, all three are visible (before: `display: none`) and stay visible after the mouse leaves the row.
 
