@@ -1852,7 +1852,7 @@
     background: var(--text-primary); opacity: 0.09; border-top: 1px solid var(--text-secondary); border-bottom: 1px solid var(--text-secondary);
   }
   .fa-tooltip {
-    display: none; position: absolute; z-index: 5; pointer-events: none; min-width: 240px; max-width: 320px;
+    display: none; position: absolute; z-index: 5; pointer-events: none; min-width: 240px; width: max-content; max-width: calc(100vw - 16px);
     background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
     padding: 8px 10px; font-size: 0.8rem; line-height: 1.45; color: var(--text-primary);
     box-shadow: 0 4px 14px rgba(0,0,0,0.12); font-variant-numeric: tabular-nums;

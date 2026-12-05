@@ -998,11 +998,20 @@ function faChartHover(evt, cell) {
   faSetHoverBand(i);
   const tip = document.getElementById('fa-tooltip');
   tip.innerHTML = faBandDetailHTML(i);
-  const host = cell.parentElement.getBoundingClientRect();
   tip.style.display = 'block';
-  const tx = evt.clientX - host.left + 14, maxX = host.width - 250;
-  tip.style.left = Math.min(tx, maxX) + 'px';
-  tip.style.top = (evt.clientY - host.top + 10) + 'px';
+  // Placed from its measured size, inside the window: right of and below the
+  // cursor, flipped left / above when it would run off. Hanging past the
+  // page bottom (band table closed) grew the page, the scrollbar shifted the
+  // layout and the box chased the cursor; the charts' bottom couldn't be
+  // hovered (2026-12-05).
+  const origin = (tip.offsetParent || document.body).getBoundingClientRect();
+  const tw = tip.offsetWidth, th = tip.offsetHeight, pad = 8;
+  let x = evt.clientX + 14, y = evt.clientY + 12;
+  if (x + tw > window.innerWidth - pad) x = evt.clientX - 14 - tw;
+  if (y + th > window.innerHeight - pad) y = evt.clientY - 12 - th;
+  x = Math.max(pad, x); y = Math.max(pad, y);
+  tip.style.left = (x - origin.left) + 'px';
+  tip.style.top = (y - origin.top) + 'px';
 }
 
 function faDrawCrosshair() {

@@ -4,6 +4,10 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**Fix: By altitude hover box overflowed and chased the cursor at the page bottom**
+- User: text ran past the box's right edge, and with the band table closed the box jittered at the bottom of the screen and the lowest bands couldn't be hovered. Causes: the box was capped at 320 px but its rows don't wrap (the field names, e.g. "T+1 minus GFS T-2", made them ~400 px); and it always opened below the cursor, so near the bottom it hung past the page end, grew the page, the scrollbar shifted the layout and the box moved again.
+- Now `width: max-content` (capped to the window), placed from its measured size inside the window: right of / below the cursor, flipped left / above when it would run off. Checked at 1400x900, table closed, scrolled to the bottom: box inside the window at every tested point, no text overflow, page height steady at 2,070 px, bands 3 through 15 (250–0 ft) hoverable; no page errors.
+
 **T+1 is the same lime on the panels as on the map (no more olive stand-in)**
 - Follow-up to "T+1 is lime, not yellow" below. User: the analysis's olive (#545a10) didn't match the map's lime, so the two couldn't be mapped by eye. It was a contrast stand-in (lime is 1.13:1 on white). Now one lime (#e1ff00) everywhere, with the contrast coming from a dark outline (#1a1a19), as on the map star and 3D path: chart lines and airgram arrows get a drop-shadow outline (`seriesOutlineStyle()`), swatches a 1 px ring (`seriesSwatchStyle()`), the chart legend's line sample a drawn casing (a filter is clipped to a horizontal line's zero-height box), and names as text a lime highlighter behind dark ink (`seriesNameStyle()`: tooltips, the 3D landing tooltip). `PROJECTION_INK_LIGHT`/`projectionInk()` and `FA_SIM_LIGHT`/`FA_SIM_DARK` removed.
 - Checked light and dark: legend, field swatches, table heads, charts, tooltip markup; no page errors.
