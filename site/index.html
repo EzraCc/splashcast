@@ -442,7 +442,7 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
 
     <div class="accuracy-section" id="accuracy-section" style="display:none;">
       <div class="alt-list-title">
-        Accuracy vs. final projection <button class="info-btn" type="button" data-hint="accuracy-hint" title="Show details">i</button>
+        <span id="accuracy-title">Accuracy vs. final projection</span> <button class="info-btn" type="button" data-hint="accuracy-hint" title="Show details">i</button>
       </div>
       <div class="alt-hint" id="accuracy-hint">How far each forecast lands from the final projection: the after-launch HRRR analysis, run through the same sim. &harr; is the total distance apart; then how the final projection differs from that forecast: + farther or &minus; shorter from the pad, and degrees clockwise (cw) or counter-clockwise (ccw). Green is close. Colour by &harr; Total grades the distance apart against how far the wind carried the rocket that day; &plusmn; and &deg; grades farther/shorter on that same scale and the turn in degrees, and the worse of the two sets the colour, so a big turn on a short drift is flagged too. <button type="button" class="spec-btn" data-spec="accuracy" aria-expanded="false">How it works</button></div>
       <div class="toggle-group accuracy-colour"><span class="group-label">Colour by</span>
@@ -451,6 +451,13 @@ writeLocalBustedTag('<link rel="stylesheet" href="', 'assets/css/app.css', '">')
           <button type="button" data-acc="split" title="Grade farther/shorter and the turn separately; the worse sets the colour">&plusmn; and &deg;</button>
         </div>
       </div>
+      <div class="toggle-group accuracy-colour" id="accuracy-ref" style="display:none;"><span class="group-label">Compared to</span>
+        <div class="toggle-btns" id="accuracy-ref-toggle">
+          <button type="button" data-ref="actual" title="The final projection: the HRRR analysis at this altitude and rate">T+1</button>
+          <button type="button" data-ref="real" title="The pinned flight's real landing; every forecast simmed from its own start at its measured rates">Flight</button>
+        </div>
+      </div>
+      <div class="accuracy-ref-note alt-hint-inline" id="accuracy-ref-note" style="display:none;"></div>
       <div class="accuracy-legend" id="accuracy-legend"></div>
       <div class="accuracy-table-wrap">
         <table class="accuracy-table" id="accuracy-table"></table>

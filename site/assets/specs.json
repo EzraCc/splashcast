@@ -118,6 +118,7 @@
       "summary": "How far each forecast lands from the final projection. Green is close; colours are graded against that day's drift.",
       "body": [
         "The final projection is HRRR's own post-launch analysis (not a forecast) run through the same descent sim. It isn't a real GPS landing: see Real flights for those.",
+        "Compared to: Flight (shown while a real flight is pinned) measures every forecast against that flight's real landing instead. Each forecast, and T+1, is simulated from the flight's own sim start (or apogee) at its measured descent rates and launch time, and distances and turns are measured from there, so the table's altitude and rate don't enter it. T+1 then gets one cell spanning every row: the sim's own error with the best wind available. The forecast cells add the forecast's error to that. The model analysis's field 1 sets this choice (Real flight or T+1).",
         "Each cell is the total distance (↔) from the forecast's point to the final projection, then the same split real flights use: how much farther (+) or shorter (−) from the pad the final projection landed than that forecast, and how many degrees clockwise (cw) or counter-clockwise (ccw) of the forecast's bearing (n/a when either is within 100 ft of the pad), for the selected hour, deploy, rate and altitude.",
         {"terms": [
           ["Green", "Under 200 ft, always, or under 25% of how far the wind carried the rocket that day."],

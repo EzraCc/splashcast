@@ -31,7 +31,8 @@ real − T-x = (real − T+1) [sim/physics error] + (T+1 − T-x) [forecast erro
       forces the HRRR analysis). Swap button; f1 == f2 not allowed. "Flight analysis" becomes
       "Model analysis, compared to [field 1]". 3D per-band delta arrows hidden until a model
       path is clicked.
-- [ ] 5. Accuracy table reference column follows field 1 (real flight when chosen).
+- [x] 5. Accuracy table reference column follows field 1 (real flight when chosen): a Compared to
+      T+1 | Flight switch while a flight is pinned; forecasts re-simmed from the flight's start.
 
 ## Decisions
 - The downloadable KML keeps its T+1 sim, built server-side as now (user, 2026-12-05). The
@@ -57,6 +58,10 @@ real − T-x = (real − T+1) [sim/physics error] + (T+1 − T-x) [forecast erro
 - Model analysis 3D: paths drawn from the analysis's shared start (not the ladder altitude); the
   track-smoothing table stays T+1-based (pipeline output); two-sim landings come from the band run so
   bands and summary agree (2026-12-05).
+
+- Accuracy table vs a real flight: forecasts re-simmed from the flight's own start and rates (as the
+  analysis), not its ladder points; T+1 one spanning cell. The switch shows only with a flight pinned,
+  since closing an analysis unpins the flight (existing behaviour) (2026-12-05).
 
 ## Detours
 - 2026-12-05: before starting, merged page-text-specs, burn-ban-popup-flag, hrrr-from-repo to

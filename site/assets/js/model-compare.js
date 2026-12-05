@@ -79,6 +79,37 @@ function mcAnalysisMinutes(data) {
   return mcClockMinutes(data.descent_start_local);
 }
 
+// The start every sim compared against a real flight uses: the flight's sim
+// start (end of the coast) or apogee, its measured ground-equivalent rates,
+// its start velocity and descent time. data = its analysis file, when loaded
+// (exact blend time); otherwise the summary's start time. null when the
+// summary has no measured rate to sim with.
+function mcFlightCtx(flight, data) {
+  const sp = flight.sim && flight.sim.start_point;
+  const startFt = sp ? sp.altitude_agl_ft : flight.apogee.altitude_agl_ft;
+  const origin = sp ? sp.offset_from_pad_ft : flight.apogee.offset_from_pad_ft;
+  const rates = flight.descent_rates_ground_equivalent_fps || {};
+  const mainFt = flight.main_deploy && flight.main_deploy.altitude_agl_ft;
+  const drogue = rates.drogue && rates.drogue.mean, main = rates.main && rates.main.mean;
+  if (!startFt || !origin || !(drogue || main)) return null;
+  const phases = drogue && main && mainFt
+    ? [[drogue, startFt, mainFt], [main, mainFt, 0]]
+    : [[main || drogue, startFt, 0]];
+  const afterCoast = flight.sim && flight.sim.start === 'after_coast';
+  const av = flight.apogee.horizontal_velocity_ftps;
+  // As the pipeline's own sim (analyze_real_flight.analyze()): past a coast
+  // the rocket moves with the wind there; at apogee, its measured velocity.
+  const velFor = profile => afterCoast ? interpWindUV(profile, startFt) : av ? [av.east, av.north] : [0, 0];
+  const t = (sp && sp.time_local) || flight.apogee.time_local;
+  const timeMinutes = data ? mcAnalysisMinutes(data) : t ? mcClockMinutes(t) : mcClockMinutes(flight.launch.time_local);
+  return { startFt, origin: { x: origin.x, y: origin.y }, phases, velFor, timeMinutes, from: sp ? 'sim start' : 'apogee' };
+}
+// A sim's landing from ctx's start, in the configured-pad frame.
+function mcLandingFrom(ctx, profile) {
+  const [x, y] = simulateDrift(profile, ctx.startFt, ctx.phases, mcSiteElevFt(), MC_STEP_FT, ctx.velFor(profile), mcLat());
+  return { x: ctx.origin.x + x, y: ctx.origin.y + y };
+}
+
 // A wind source, as the comparison fields name it:
 //   {kind: 'actual'}                            the T+1 HRRR analysis
 //   {kind: 'forecast', capture: 'YYYY-MM-DD', model: 'gfs'}

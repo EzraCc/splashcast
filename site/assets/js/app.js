@@ -6323,6 +6323,20 @@ function accuracyCellHTML(c, drivers = []) {
 // floor), so a big turn still counts on a short drift; n/a near the pad
 // doesn't count.
 let accuracyColourMode = URL_PARAMS.get('acc') === 'split' ? 'split' : 'total';
+// What the accuracy table measures forecasts against: 'actual' (T+1, the
+// HRRR analysis at the ladder altitude) or 'real' (the pinned real flight,
+// every forecast re-simmed from its own start at its measured rates). Field
+// 1 of an open model analysis sets it (flight-analysis.js faOnRender()).
+let accuracyRef = URL_PARAMS.get('ref') === 'real' ? 'real' : 'actual';
+// The real flight the table can be measured against: the pinned one, if its
+// summary has a measured rate to sim with. -> {flight, ctx} or null.
+function accuracyRealFlight() {
+  if (pinnedRealFlightIndex === null || typeof mcFlightCtx !== 'function') return null;
+  const flight = REAL_FLIGHTS[pinnedRealFlightIndex];
+  const fa = typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && FLIGHT_ANALYSIS.flightIdx === pinnedRealFlightIndex ? FLIGHT_ANALYSIS.data : null;
+  const ctx = flight && flight.landing && flight.landing.offset_from_pad_ft ? mcFlightCtx(flight, fa) : null;
+  return ctx ? { flight, ctx } : null;
+}
 const ACCURACY_DIR_BANDS_DEG = [15, 30, 60];
 function accuracyDirGrade(dirDeg) {
   if (dirDeg === null) return 0;
@@ -6365,6 +6379,15 @@ document.querySelectorAll('#accuracy-colour-toggle button').forEach(b => b.addEv
   renderAccuracyTable();
   syncUrl();
 }));
+// Clicks inside the table don't count as click-away from the pinned flight
+// (it may be what the table is measured against).
+document.getElementById('accuracy-section').addEventListener('click', evt => evt.stopPropagation());
+document.querySelectorAll('#accuracy-ref-toggle button').forEach(b => b.addEventListener('click', () => {
+  if (accuracyRef === b.dataset.ref) return;
+  accuracyRef = b.dataset.ref;
+  renderAccuracyTable();
+  syncUrl();
+}));
 
 function renderAccuracyTable() {
   const section = document.getElementById('accuracy-section');
@@ -6378,7 +6401,27 @@ function renderAccuracyTable() {
   const altitude = state.customAlt !== null ? state.customAlt : state.compareAlt;
   const key = `${nearestPublishedHour(state.timeMinutes)}_${state.deploy}_${rate}_${altitude}`;
   const actual = HISTORY && HISTORY.actuals[key];
-  if (!actual) return; // stays hidden -- render() already set display:none
+  // Measured against the pinned real flight (accuracyRef 'real'): each
+  // forecast re-simmed from the flight's own start at its measured rates,
+  // landings from that start, so the ladder altitude doesn't enter it.
+  const rf = accuracyRealFlight();
+  const vsReal = accuracyRef === 'real' && !!rf;
+  const refRow = document.getElementById('accuracy-ref');
+  if (refRow) {
+    refRow.style.display = rf ? '' : 'none';
+    if (rf) {
+      const t = rf.flight.launch.time_local.slice(0, 5);
+      refRow.querySelector('[data-ref="real"]').textContent = `Flight ${t}`;
+      refRow.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.ref === (vsReal ? 'real' : 'actual')));
+    }
+  }
+  document.getElementById('accuracy-title').textContent = vsReal ? 'Accuracy vs. the real flight' : 'Accuracy vs. final projection';
+  const note = document.getElementById('accuracy-ref-note');
+  if (note) {
+    note.style.display = vsReal ? '' : 'none';
+    if (vsReal) note.textContent = `Against the ${rf.flight.launch.time_local.slice(0, 5)} flight's landing: every forecast (and T+1) simulated from its ${rf.ctx.from}, ${Math.round(rf.ctx.startFt).toLocaleString()} ft, at its measured rates; distances and turns from there.`;
+  }
+  if (!actual && !vsReal) return; // stays hidden -- render() already set display:none
   buildAccuracyLegend();
 
   // Respects the same model-checkbox selection and isolate/pin forecast-age
@@ -6406,7 +6449,14 @@ function renderAccuracyTable() {
   // actual point's own distance from it is just its own magnitude -- this is
   // accuracyColor()'s scale reference, computed once per table since it
   // doesn't vary per model/capture.
-  const actualDistFt = Math.hypot(actual.x_ft, actual.y_ft);
+  const realLand = vsReal ? rf.flight.landing.offset_from_pad_ft : null;
+  const actualDistFt = vsReal ? Math.hypot(realLand.x - rf.ctx.origin.x, realLand.y - rf.ctx.origin.y) : Math.hypot(actual.x_ft, actual.y_ft);
+  const refLand = vsReal ? { x: realLand.x, y: realLand.y } : { x: actual.x_ft, y: actual.y_ft };
+  const cmpCell = (pt, model) => {
+    if (!vsReal) return landingCompare(refLand, { x: pt.x_ft, y: pt.y_ft });
+    const prof = mcProfileFor({ kind: 'forecast', capture: pt.capture_date, model }, rf.ctx.timeMinutes);
+    return prof ? landingCompare(refLand, mcLandingFrom(rf.ctx, prof), rf.ctx.origin, rf.ctx.from) : null;
+  };
 
   // Direction + distance, the same as real flights (landingCompare()): the
   // final projection told against each forecast, both from the pad --
@@ -6419,7 +6469,9 @@ function renderAccuracyTable() {
     cellData[model] = {};
     seriesByModel[model].forEach(pt => {
       if (activeCapture && pt.capture_date !== activeCapture) return;
-      cellData[model][pt.capture_date] = landingCompare({ x: actual.x_ft, y: actual.y_ft }, { x: pt.x_ft, y: pt.y_ft });
+      const cell = cmpCell(pt, model);
+      if (!cell) return;
+      cellData[model][pt.capture_date] = cell;
       hasAnyCell = true;
     });
   });
@@ -6433,6 +6485,13 @@ function renderAccuracyTable() {
   // actual_wind_profile are always populated together by the same pipeline
   // step -- see compute_actual_points()).
   const hasActualColumn = !!HISTORY.actual_wind_profile;
+  // Against a real flight, T+1 is a forecast like the rest: its one sim,
+  // told against the flight, spans every row (the physics error alone).
+  let actualCell = null;
+  if (vsReal && hasActualColumn) {
+    const prof = mcProfileFor({ kind: 'actual' }, rf.ctx.timeMinutes);
+    if (prof) actualCell = landingCompare(refLand, mcLandingFrom(rf.ctx, prof), rf.ctx.origin, rf.ctx.from);
+  }
 
   const table = document.getElementById('accuracy-table');
   let html = '<thead><tr><th>Model</th>';
@@ -6460,7 +6519,14 @@ function renderAccuracyTable() {
     // No meaningful "distance from actual" figure for the actual column
     // itself -- kept as an empty cell (not omitted) so every row stays the
     // same width as the header.
-    if (hasActualColumn) html += '<td class="accuracy-empty">&mdash;</td>';
+    if (hasActualColumn) {
+      if (actualCell) {
+        if (model === models[0]) {
+          const { grade, drivers } = accuracyCellGrade(actualCell, actualDistFt);
+          html += `<td rowspan="${models.length}" style="background:${ACCURACY_COLORS[grade]}" title="T+1's one sim against the flight (no forecast error, the sim's own)">${accuracyCellHTML(actualCell, drivers)}</td>`;
+        }
+      } else html += '<td class="accuracy-empty">&mdash;</td>';
+    }
     html += '</tr>';
   });
   html += '</tbody>';
@@ -6601,6 +6667,7 @@ function buildPermalinkParams(includeDate) {
   p.set('mode', state.mode);
   p.set('layer', mapLayer);
   if (accuracyColourMode === 'split') p.set('acc', 'split');
+  if (accuracyRef === 'real' && pinnedRealFlightIndex !== null) p.set('ref', 'real');
   // Explicit-only, unlike mode/layer just above -- 2D is the fixed default
   // (no stored-preference fallback to override the way layer's is), so
   // there's nothing for an unconditional write to protect against; only

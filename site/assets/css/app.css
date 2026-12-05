@@ -1542,6 +1542,7 @@
   .accuracy-table thead th.accuracy-selected { background: var(--accent); color: #fff; }
   .accuracy-colour { margin-top: var(--sp-2); }
   .accuracy-colour .toggle-btns button { font-size: var(--fs-sm); padding: 3px 10px; }
+  .accuracy-ref-note { color: var(--text-secondary); font-size: var(--fs-sm); margin-top: var(--sp-2); }
 
   .tooltip {
     position: fixed;

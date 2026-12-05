@@ -4,6 +4,11 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**Accuracy table: "Compared to" T+1 or the pinned real flight (field 1 sets it)**
+- Phase 5 of `.claude/plans/model-comparison.md`. With a flight pinned, a **Compared to: T+1 | Flight HH:MM** switch appears. Flight mode re-sims every forecast (and T+1) from the flight's own sim start/apogee at its measured rates and start time (`mcFlightCtx()`, shared with the analysis's `faCtx()`; `mcLandingFrom()`), and grades the gap against the flight's own drift from there. The ladder altitude/rate don't enter it, and a note under the switch says so. The title reads "Accuracy vs. the real flight".
+- T+1 becomes one cell spanning every row (the sim's own error); the forecast cells are sim + forecast error. Hutto 11-07 from 4,439 ft: T+1 19 ft (+1 ft, 2° ccw) and GFS T-2 308 ft (−214 ft, 23° ccw). Both match the model analysis (19 ft / 307 ft; the 1 ft is the summary's whole-second start time against the analysis file's blend time).
+- An open analysis's field 1 (Real flight / T+1) sets the reference; a forecast as field 1 leaves it unchanged. `ref=real` in links. Clicks inside the accuracy section no longer count as click-away from the pinned flight (the colour toggle used to unpin it). Unpinning returns the table to T+1. Playwright: toggle, link reload, colour toggle keeps the pin, click-away; no page errors.
+
 **Flight analysis becomes Model analysis: field 2 "compared to" field 1, any of real flight / T+1 / a forecast**
 - Phase 4 of `.claude/plans/model-comparison.md`. Field 1: Real flight (only as field 1), T+1 or a forecast age + model; field 2: T+1 or a forecast, following the Forecast age row (picking a row moves field 2 to it, and back) and the model path clicked in 3D. ⇄ swaps two sims (off when field 1 is the flight). Same views as before for every pair: summary, airgrams, by-altitude charts, band table, CSV, 3D Δ arrows; all labels and colours follow the two fields.
 - Real vs sim from `mcRealVsModel()`, sim vs sim from `mcSimVsSim()` (phase 3). Opened from a flight, every sim uses the flight's sim-start altitude, measured rates and descent time; opened from the new History-panel **Model analysis** button (dates with no flight too), the current altitude/rate/deploy/time, and it follows those controls (09:00 → 12:00 re-ran it).

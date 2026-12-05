@@ -96,24 +96,8 @@ function faCtx() {
   const fa = FLIGHT_ANALYSIS;
   const flight = faFlight();
   const elev = DATA.descent_params.site_elev_ft;
-  if (flight && fa.data) {
-    const sp = flight.sim && flight.sim.start_point;
-    const startFt = sp ? sp.altitude_agl_ft : flight.apogee.altitude_agl_ft;
-    const origin = sp ? sp.offset_from_pad_ft : flight.apogee.offset_from_pad_ft;
-    const rates = flight.descent_rates_ground_equivalent_fps || {};
-    const mainFt = flight.main_deploy && flight.main_deploy.altitude_agl_ft;
-    const drogue = rates.drogue && rates.drogue.mean, main = rates.main && rates.main.mean;
-    const phases = drogue && main && mainFt
-      ? [[drogue, startFt, mainFt], [main, mainFt, 0]]
-      : [[main || drogue, startFt, 0]];
-    const afterCoast = flight.sim && flight.sim.start === 'after_coast';
-    const av = flight.apogee.horizontal_velocity_ftps;
-    // As the pipeline's own sim (analyze_real_flight.analyze()): past a coast
-    // the rocket moves with the wind there; at apogee, its measured velocity.
-    const velFor = profile => afterCoast ? interpWindUV(profile, startFt) : av ? [av.east, av.north] : [0, 0];
-    return { startFt, origin: { x: origin.x, y: origin.y }, phases, velFor, timeMinutes: mcAnalysisMinutes(fa.data),
-             from: sp ? 'sim start' : 'apogee', sig: `flight${fa.flightIdx}` };
-  }
+  const fc = flight && fa.data ? mcFlightCtx(flight, fa.data) : null;
+  if (fc) return Object.assign(fc, { sig: `flight${fa.flightIdx}` });
   const altFt = resolveMapAltFt();
   const r = groundEquivalentRateFps(state.rateFps, elev);
   const mainFt = DATA.descent_params.main_deploy_altitude_ft;
@@ -151,11 +135,7 @@ function faViews() {
     }
   }
   // Landing of field 2's sim (and field 1's when it's a sim), from the start.
-  const land = prof => {
-    if (!prof) return null;
-    const [x, y] = simulateDrift(prof, ctx.startFt, ctx.phases, DATA.descent_params.site_elev_ft, MC_STEP_FT, ctx.velFor(prof), SITE_GEOMETRY.site_lat);
-    return { x: ctx.origin.x + x, y: ctx.origin.y + y };
-  };
+  const land = prof => prof ? mcLandingFrom(ctx, prof) : null;
   // Two sims: the landings from the band run itself, so the band deltas add
   // up to the gap exactly (a separate full sim slices the descent a little
   // differently). Real flight: field 2's full sim from the start.
@@ -417,6 +397,10 @@ function faOnRender() {
       else { faPinLegendToF2(); return; }
     }
   }
+  // The accuracy table's reference follows field 1 (T+1 or the real flight;
+  // a forecast as field 1 leaves it where it was).
+  if (fa.f1.kind === 'real') accuracyRef = 'real';
+  else if (fa.f1.kind === 'actual') accuracyRef = 'actual';
   const before = fa.cache && fa.cache.sig;
   faViews();
   if (!fa.cache || fa.cache.sig !== before || !document.getElementById('fa-fields')) faRenderPanels();
