@@ -125,7 +125,8 @@
           ["Orange", "50–100%."],
           ["Red", "Over 100%."]
         ]},
-        "Colours mean the same across every launch, so the same miss in feet reads worse on a calm, short flight than on a long, windy one."
+        "Colours mean the same across every launch, so the same miss in feet reads worse on a calm, short flight than on a long, windy one.",
+        "That's the ↔ Total colouring. The ± and ° toggle grades the two parts separately and takes the worse, shown in bold: farther/shorter on the same 25/50/100% scale, and the turn under 15°, 15–30°, 30–60° or over 60°. Those angles are the turns that move a landing by 25%, 50% and 100% of its drift (a turn of θ moves it 2·sin(θ/2) of the drift), so the two parts sit on one scale. The turn is graded in plain degrees, so a big turn on a short, calm flight is flagged even when the landings are close in feet; it isn't counted within 100 ft of the pad, where a bearing means nothing."
       ]
     },
     {

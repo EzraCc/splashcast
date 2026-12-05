@@ -4,6 +4,11 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**Accuracy table colour toggle: ↔ Total (as before) or ± and ° (each part graded, the worse wins)**
+- User: a toggle between absolute and direction+distance colouring, balanced so a big distance with a small turn is flagged, and so is no distance change with a big turn.
+- Balance: a turn θ moves a landing by a chord of 2·sin(θ/2) of its drift; the turns matching the distance bands (25/50/100% of the day's drift) are 14.4°/29°/60°, so direction bands are 15/30/60°. ± uses the same 25/50/100% (200 ft floor). The turn is graded in plain degrees with no floor, so a big turn on a short drift counts; n/a within 100 ft of the pad. The line that set the colour is bold. Legend, hint and "How it works" switch with it; `?acc=split` in the link.
+- Checked in Playwright on Hutto 11-07 (2,000 ft): toggling recolours with no page errors, the URL gains `acc=split`, and a reload keeps it. In this table split mode mostly reads one band milder than Total (e.g. ICON T-4 975 ft: red -> orange on its 55° turn), since it grades the worse part rather than the combined gap.
+
 **Accuracy cells: three short lines (↔ total, ± ft, degrees) so the columns narrow**
 - User: the absolute distance needs a symbol saying it's the total; farther/shorter as +/-; degrees on its own line. Cells now read `↔ 1,427 ft` / `+270 ft` / `178° cw` (`accuracyCellHTML()`), each line with a hover title. Supersedes the two-line "270 ft farther, 178° cw" cell from the entry below.
 - Checked in Playwright on Hutto 11-07: all 8 capture columns plus T+1 now fit at 1500 px with no sideways scroll (the two-line version scrolled). Colour still grades the ↔ total; the user is rethinking that, still open.

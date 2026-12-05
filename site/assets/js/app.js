@@ -6227,6 +6227,11 @@ const ACCURACY_COLORS = ['#0ca30c', '#fab219', '#ec835a', '#d03b3b']; // good ->
 const ACCURACY_GREEN_FLOOR_FT = 200;
 const ACCURACY_PCT_BANDS = [0.25, 0.50, 1.00]; // good/warning/serious cutoffs, as a fraction of the actual drift distance
 
+function accuracyGrade(errorFt, actualDistFt) {
+  const cutoffs = ACCURACY_PCT_BANDS.map(pct => Math.max(ACCURACY_GREEN_FLOOR_FT, pct * actualDistFt));
+  const i = cutoffs.findIndex(c => errorFt <= c);
+  return i === -1 ? 3 : i;
+}
 function accuracyColor(errorFt, actualDistFt) {
   // Monotonically non-decreasing by construction: ACCURACY_PCT_BANDS is
   // itself increasing, so pct*actualDistFt only grows across the array, and
@@ -6254,26 +6259,71 @@ const ACCURACY_BAND_DESCRIPTIONS = [
 // the gap between the two landings, not a distance from the pad), then the
 // farther/shorter part as +/- ft from the pad, then the turn in degrees
 // cw/ccw. c: landingCompare(), the final projection told against the forecast.
-function accuracyCellHTML(c) {
+function accuracyCellHTML(c, drivers = []) {
+  const cls = k => drivers.includes(k) ? 'accuracy-xy accuracy-driver' : 'accuracy-xy';
   const d = Math.round(c.dist);
   const radial = `${d > 0 ? '+' : d < 0 ? '&minus;' : '&plusmn;'}${Math.abs(d).toLocaleString()} ft`;
   const turn = c.dir === null ? 'dir n/a'
     : Math.round(Math.abs(c.dir)) === 0 ? '0&deg;'
     : `${Math.round(Math.abs(c.dir))}&deg; ${c.dir > 0 ? 'cw' : 'ccw'}`;
   return `<div class="accuracy-dist" title="Total distance apart">&harr; ${Math.round(c.pos).toLocaleString()} ft</div>`
-    + `<div class="accuracy-xy" title="Farther (+) or shorter (&minus;) from the pad">${radial}</div>`
-    + `<div class="accuracy-xy" title="Turned clockwise or counter-clockwise">${turn}</div>`;
+    + `<div class="${cls('dist')}" title="Farther (+) or shorter (&minus;) from the pad">${radial}</div>`
+    + `<div class="${cls('dir')}" title="Turned clockwise or counter-clockwise">${turn}</div>`;
 }
+
+// Colour toggle (user, 2026-12-05): 'total' grades the ↔ gap (above);
+// 'split' grades the two parts on their own and takes the worse, so a big
+// farther/shorter with a small turn is flagged, and so is a big turn with
+// no distance change (which 'total' calls close on a short drift).
+// Balance: a turn of D deg at drift R moves the landing by a chord of
+// 2R*sin(D/2). The distance bands are 25/50/100% of the day's drift, and
+// the turns making those same chords are 14.4/29/60 deg, so 15/30/60 puts
+// direction on the same scale as distance. Graded in plain degrees (no
+// floor), so a big turn still counts on a short drift; n/a near the pad
+// doesn't count.
+let accuracyColourMode = URL_PARAMS.get('acc') === 'split' ? 'split' : 'total';
+const ACCURACY_DIR_BANDS_DEG = [15, 30, 60];
+function accuracyDirGrade(dirDeg) {
+  if (dirDeg === null) return 0;
+  const i = ACCURACY_DIR_BANDS_DEG.findIndex(c => Math.abs(dirDeg) <= c);
+  return i === -1 ? 3 : i;
+}
+// {grade, drivers}: the cell's band and which lines set it ('total', or
+// 'dist'/'dir' -- both when they tie above Good).
+function accuracyCellGrade(c, actualDistFt) {
+  if (accuracyColourMode !== 'split') return { grade: accuracyGrade(c.pos, actualDistFt), drivers: [] };
+  const gd = accuracyGrade(Math.abs(c.dist), actualDistFt), ga = accuracyDirGrade(c.dir);
+  const grade = Math.max(gd, ga);
+  const drivers = grade === 0 ? [] : [gd === grade && 'dist', ga === grade && 'dir'].filter(Boolean);
+  return { grade, drivers };
+}
+const ACCURACY_SPLIT_DESCRIPTIONS = [
+  `within ${ACCURACY_GREEN_FLOOR_FT}ft or ${Math.round(ACCURACY_PCT_BANDS[0] * 100)}% of the day's drift, and under ${ACCURACY_DIR_BANDS_DEG[0]}&deg;`,
+  `up to ${Math.round(ACCURACY_PCT_BANDS[1] * 100)}%, or ${ACCURACY_DIR_BANDS_DEG[0]}-${ACCURACY_DIR_BANDS_DEG[1]}&deg;`,
+  `up to ${Math.round(ACCURACY_PCT_BANDS[2] * 100)}%, or ${ACCURACY_DIR_BANDS_DEG[1]}-${ACCURACY_DIR_BANDS_DEG[2]}&deg;`,
+  `over ${Math.round(ACCURACY_PCT_BANDS[2] * 100)}%, or over ${ACCURACY_DIR_BANDS_DEG[2]}&deg;`,
+];
 
 function buildAccuracyLegend() {
   const el = document.getElementById('accuracy-legend');
-  if (el.childElementCount) return; // static -- doesn't depend on data, build once
+  const split = accuracyColourMode === 'split';
+  if (el.dataset.mode === accuracyColourMode) return; // depends only on the mode
+  el.dataset.mode = accuracyColourMode;
+  const descs = split ? ACCURACY_SPLIT_DESCRIPTIONS : ACCURACY_BAND_DESCRIPTIONS;
   el.innerHTML = ACCURACY_COLORS.map((color, i) => `
     <span class="accuracy-legend-item">
       <span class="accuracy-legend-swatch" style="background:${color}"></span>
-      ${ACCURACY_BAND_LABELS[i]} <span class="accuracy-legend-desc">(${ACCURACY_BAND_DESCRIPTIONS[i]})</span>
-    </span>`).join('');
+      ${ACCURACY_BAND_LABELS[i]} <span class="accuracy-legend-desc">(${descs[i]})</span>
+    </span>`).join('')
+    + (split ? '<span class="accuracy-legend-item accuracy-legend-desc">The worse of &plusmn; and &deg; sets the colour; it\'s shown in bold.</span>' : '');
+  document.querySelectorAll('#accuracy-colour-toggle button').forEach(b => b.classList.toggle('active', b.dataset.acc === accuracyColourMode));
 }
+document.querySelectorAll('#accuracy-colour-toggle button').forEach(b => b.addEventListener('click', () => {
+  if (accuracyColourMode === b.dataset.acc) return;
+  accuracyColourMode = b.dataset.acc;
+  renderAccuracyTable();
+  syncUrl();
+}));
 
 function renderAccuracyTable() {
   const section = document.getElementById('accuracy-section');
@@ -6360,8 +6410,8 @@ function renderAccuracyTable() {
         html += '<td class="accuracy-empty">&mdash;</td>';
         return;
       }
-      const color = accuracyColor(cell.pos, actualDistFt);
-      html += `<td style="background:${color}">${accuracyCellHTML(cell)}</td>`;
+      const { grade, drivers } = accuracyCellGrade(cell, actualDistFt);
+      html += `<td style="background:${ACCURACY_COLORS[grade]}">${accuracyCellHTML(cell, drivers)}</td>`;
     });
     // No meaningful "distance from actual" figure for the actual column
     // itself -- kept as an empty cell (not omitted) so every row stays the
@@ -6506,6 +6556,7 @@ function buildPermalinkParams(includeDate) {
   if (includeDate && dateSelect.value) p.set('date', dateSelect.value);
   p.set('mode', state.mode);
   p.set('layer', mapLayer);
+  if (accuracyColourMode === 'split') p.set('acc', 'split');
   // Explicit-only, unlike mode/layer just above -- 2D is the fixed default
   // (no stored-preference fallback to override the way layer's is), so
   // there's nothing for an unconditional write to protect against; only
