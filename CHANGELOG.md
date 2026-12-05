@@ -4,6 +4,16 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**Only GPS "went": sims "predict", "are", or have "simmed drift"**
+- User: a T-1 model (or T+1, itself a model's best guess) didn't go anywhere; only GPS data does. Reworded every user-facing movement verb that could land on a sim, keeping the shortest accurate phrase:
+  - band tooltip: "Flight went NW of T+1" (GPS) / "T+1 is NE of GFS T-2" (sims);
+  - 3D landing tooltip: "Flight went …" / "T+1 predicts 119 ft farther (23%), 37° ccw; 378 ft apart";
+  - summary: "of the flight's 1,816 ft GPS drift" / "of T+1's 1,140 ft simmed drift" (was "ft T+1 travelled"), the tooltip's "% of … so far" and the Accum. Δ % title the same (`faDriftOf()`);
+  - table: "Drift = speed and bearing (toward)" (was "the bearing it travelled toward"). The Δ ft / Speed Δ / Direction Δ titles now name the two fields instead of "flight"/"sim" (they still did after the field 1/2 change);
+  - real-flight box: "sim: predicts …" (was "sim: lands"); "flight: landed" / "flight went" kept;
+  - accuracy spec/hint: "the final projection is … than that forecast" (was "landed"), and "that day's drift" (was "how far the wind carried the rocket").
+- Checked in the browser for a real-flight analysis and a two-sim one; no page errors.
+
 **T+1 is lime, not yellow; field pickers in time order**
 - User: T+1's yellow (#e0b400) was too close to ICON's amber (#eda100). Scored in OKLab (dE x100, Machado CVD sims; Node isn't installed, so the dataviz validator was ported to Python): yellow vs ICON 5.0 normal / 4.1 protan / 2.1 deutan / 5.0 tritan. Cyan (#22c3e6) cleared the models but clashed with the analysis's blue arrow ramp (deutan 1.9); a grid search over all colours against models + real-flight pink + both arrow ramps put highlighter lime **#e1ff00** on top among usable hues: worst 23.5 / 22.3 / 16.8 / 11.3.
 - Lime is 1.13:1 on white, so it's always drawn with a dark outline (2D star as before; 3D path gets a dark casing and outlined level dots), and T+1 text or thin panel lines on the light theme use dark olive **#545a10** (`PROJECTION_INK_LIGHT`, 7.4:1, worst dE 8.2). Replaces the analysis's old gold stand-ins (#a88700/#b89400). The moved-pad marker keeps its own yellow (not T+1). "gold star path" → "lime star path" in the 3D hint, specs, README.

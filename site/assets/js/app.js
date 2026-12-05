@@ -4598,13 +4598,13 @@ function realFlightBoxHTML() {
     const cp = polar(so.x - ap.x, so.y - ap.y);
     simLines = `<span class="rf-sim-scope">Sim: descent from ${Math.round(sp.altitude_agl_ft).toLocaleString()} ft, ${Math.round(coast.seconds_after_apogee)} s after apogee. ` +
       `Before that the rocket coasted ${Math.round(cp.ft).toLocaleString()} ft ${compassDir(cp.brg)} on its boost speed, which the sim doesn't model. Ascent not simulated.</span><br>` +
-      `sim: lands ${landingPolarText(lc.sim, 'sim start')}<br>flight: landed ${landingPolarText(lc.real, 'sim start')}<br>`;
+      `sim: predicts ${landingPolarText(lc.sim, 'sim start')}<br>flight: landed ${landingPolarText(lc.real, 'sim start')}<br>`;
   } else if (lc.sim && lc.from === 'apogee') {
     simLines = `<span class="rf-sim-scope">Sim: descent from apogee (${apogeeSrc}). Ascent not simulated.</span><br>` +
-      (solved ? '' : `sim: lands ${landingPolarText(lc.sim, 'apogee')}<br>flight: landed ${landingPolarText(lc.real, 'apogee')}<br>`);
+      (solved ? '' : `sim: predicts ${landingPolarText(lc.sim, 'apogee')}<br>flight: landed ${landingPolarText(lc.real, 'apogee')}<br>`);
   } else if (lc.sim) {
     simLines = `<span class="rf-sim-scope">Sim: rail to landing.</span><br>` +
-      `sim: lands ${landingPolarText(lc.sim)}<br>flight: landed ${landingPolarText(lc.real)}<br>`;
+      `sim: predicts ${landingPolarText(lc.sim)}<br>flight: landed ${landingPolarText(lc.real)}<br>`;
   }
   const deltaLine = d && lc.sim
     ? `<b>flight went ${landingSplitText(lc, true)}</b>${boostAdjusted ? '' : ' (wind-only sim, no boost data)'}<br>` +
@@ -6477,7 +6477,7 @@ function renderAccuracyTable() {
 
   // Direction + distance, the same as real flights (landingCompare()): the
   // final projection told against each forecast, both from the pad --
-  // "120 ft farther, 15 deg cw" = it went 120 ft farther than that forecast
+  // "120 ft farther, 15 deg cw" = it's 120 ft farther than that forecast
   // said, turned 15 deg clockwise from its bearing. The total gap (pos)
   // stays the headline and what the colour grades.
   const cellData = {}; // model -> capture_date -> landingCompare() result

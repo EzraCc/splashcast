@@ -462,6 +462,12 @@ function faSetHoverBand(i) {
 }
 
 function faFmt(v, d = 0) { return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d); }
+// Field 1's drift, worded for what it is: only GPS goes anywhere; a sim
+// (T+1 included, a best guess from analysed data) is simmed drift.
+function faDriftOf(ft) {
+  const f1 = FLIGHT_ANALYSIS.f1, n = ft === undefined ? '' : `${ft.toLocaleString()} ft `;
+  return f1.kind === 'real' ? `the flight's ${n}GPS drift` : `${faFieldLabel(f1)}'s ${n}simmed drift`;
+}
 function faDir(dx, dy) {
   // Compass bearing the error points TOWARD (real relative to sim), N/E/S/W letters.
   const deg = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
@@ -563,7 +569,7 @@ function faRenderPanels() {
         <div class="fa-stats">
           ${real ? `<div class="fa-stat"><div class="fa-stat-v">${d.track.length}</div><div class="fa-stat-l">GPS fixes, ${d.descent_start_local}&ndash;${d.landed_local}</div></div>` : ''}
           <div class="fa-stat"><div class="fa-stat-v">${bands.length}</div><div class="fa-stat-l">${MC_BAND_FT} ft bands${gapBands ? `, ${gapBands} across GPS gaps` : ''}</div></div>
-          <div class="fa-stat"><div class="fa-stat-v">${faAccPctOfDistance().slice(-1)[0].toFixed(1)}%</div><div class="fa-stat-l">accumulated &Delta; at landing, of ${Math.round(bands.reduce((t, b) => t + Math.hypot(...b.real), 0)).toLocaleString()} ft ${n1} travelled</div></div>
+          <div class="fa-stat"><div class="fa-stat-v">${faAccPctOfDistance().slice(-1)[0].toFixed(1)}%</div><div class="fa-stat-l">accumulated &Delta; at landing, of ${faDriftOf(Math.round(bands.reduce((t, b) => t + Math.hypot(...b.real), 0)))}</div></div>
           <div class="fa-stat"><div class="fa-stat-v">${tot.ft.toFixed(0)} ft</div><div class="fa-stat-l">${real ? 'net of per-band deltas (vector sum; they partly cancel)' : 'net of per-band deltas (= the gap between the two landings)'}</div></div>
           ${landingStat}
         </div>
@@ -598,7 +604,7 @@ function faRenderPanels() {
     <details class="fa-panel" data-panel="table"${isOpen('table', false)}>
       <summary>Band table</summary>
       <div class="fa-body">
-        <div class="fa-table-actions"><button type="button" class="fa-csv" id="fa-csv">Download CSV</button><span class="fa-hint">${real ? 'Click a band to list its GPS fixes. ' : ''}Drift = speed and the bearing it travelled toward; &Delta; = ${n1} minus ${n2}. Speed &Delta; and direction &Delta; are the two parts of it; &Delta; ft is the distance they combine into. Hover a band on the map or charts for its airgram. East/north components are in the tooltip and CSV.</span></div>
+        <div class="fa-table-actions"><button type="button" class="fa-csv" id="fa-csv">Download CSV</button><span class="fa-hint">${real ? 'Click a band to list its GPS fixes. ' : ''}Drift = speed and bearing (toward); &Delta; = ${n1} minus ${n2}. Speed &Delta; and direction &Delta; are the two parts of it; &Delta; ft is the distance they combine into. Hover a band on the map or charts for its airgram. East/north components are in the tooltip and CSV.</span></div>
         <div class="fa-table-wrap"><table class="fa-table" id="fa-table"></table></div>
       </div>
     </details>`;
@@ -648,11 +654,11 @@ function faBandDetailHTML(i) {
       ${pr(n2 + ' E / N', `${faFmt(mm.sim[0])} / ${faFmt(mm.sim[1])} ft`)}
       ${pr(n1 + ' E / N', `${faFmt(b.real[0])} / ${faFmt(b.real[1])} ft`)}
       ${pr('&Delta; E / N', `<b>${faFmt(mm.delta[0])} / ${faFmt(mm.delta[1])} ft</b> <span class="fa-muted">(${n1} &minus; ${n2})</span>`)}
-      ${pr('&Delta; ft', `<b>${Math.hypot(...mm.delta).toFixed(0)}</b>: ${n1} went ${faDir(...mm.delta)} of ${n2}`)}
+      ${pr('&Delta; ft', `<b>${Math.hypot(...mm.delta).toFixed(0)}</b>: ${n1} ${faHasReal() ? 'went' : 'is'} ${faDir(...mm.delta)} of ${n2}`)}
       ${pr('Speed &Delta;', `<b>${faSpeedDeltaText(sdd.speed)}</b>`)}
       ${pr('Direction &Delta;', `<b>${faDirDeltaText(sdd.dir)}</b>`)}
       ${pr('Vector &Delta;', `${mm.err_mph.toFixed(1)} mph <span class="fa-muted">(speed + direction)</span>`)}
-      ${pr('Accum. &Delta;', `${Math.hypot(...mm.acc).toFixed(0)} ft &middot; ${accPct.toFixed(1)}% of distance travelled`)}
+      ${pr('Accum. &Delta;', `${Math.hypot(...mm.acc).toFixed(0)} ft &middot; ${accPct.toFixed(1)}% of ${faDriftOf()} so far`)}
     </table></div>${edge}`;
 }
 
@@ -1011,14 +1017,15 @@ function faRenderTable() {
   if (!t || !FLIGHT_ANALYSIS) return;
   const V = faVariant();
   const accPct = faAccPctOfDistance();
+  const n1 = faFieldLabel(FLIGHT_ANALYSIS.f1), n2 = faFieldLabel(FLIGHT_ANALYSIS.f2);
   const head = `<thead><tr><th>Band (ft)</th><th>s</th><th>Fixes</th>
-    <th title="${faFieldLabel(FLIGHT_ANALYSIS.f2)}'s drift across the band: speed and the bearing it travelled toward"><span class="fa-key" style="background:${faFieldColor(FLIGHT_ANALYSIS.f2)}"></span>${faFieldLabel(FLIGHT_ANALYSIS.f2)} drift</th>
-    <th title="${faFieldLabel(FLIGHT_ANALYSIS.f1)}'s drift across the band: speed and bearing"><span class="fa-key" style="background:${faFieldColor(FLIGHT_ANALYSIS.f1)}"></span>${faFieldLabel(FLIGHT_ANALYSIS.f1)} drift</th>
-    <th title="How far the flight ended up from where the sim put it across the band (flight minus sim), ft. Combines the speed and direction differences (colour: that ft per band time, mph)">&Delta; ft</th>
-    <th title="Flight minus sim drift speed, mph (+ = flight drifted faster than the sim)">Speed &Delta;</th>
-    <th title="How far the flight's drift is turned from the sim's, degrees; cw = flight clockwise of the sim (veered). 'light' = flight or sim under 6 kt (6.9 mph), direction variable as in METAR">Direction &Delta;</th>
+    <th title="${faFieldLabel(FLIGHT_ANALYSIS.f2)}'s simmed drift across the band: speed and bearing (toward)"><span class="fa-key" style="background:${faFieldColor(FLIGHT_ANALYSIS.f2)}"></span>${faFieldLabel(FLIGHT_ANALYSIS.f2)} drift</th>
+    <th title="${faFieldLabel(FLIGHT_ANALYSIS.f1)}'s ${faHasReal() ? 'GPS' : 'simmed'} drift across the band: speed and bearing (toward)"><span class="fa-key" style="background:${faFieldColor(FLIGHT_ANALYSIS.f1)}"></span>${faFieldLabel(FLIGHT_ANALYSIS.f1)} drift</th>
+    <th title="${n1} minus ${n2} drift across the band, ft. Combines the speed and direction differences (colour: that ft per band time, mph)">&Delta; ft</th>
+    <th title="${n1} minus ${n2} drift speed, mph (+ = ${n1} faster)">Speed &Delta;</th>
+    <th title="How far ${n1}'s drift is turned from ${n2}'s, degrees; cw = ${n1} clockwise of ${n2}. 'light' = either under 6 kt (6.9 mph), direction variable as in METAR">Direction &Delta;</th>
     <th title="Running total of the band deltas from the top, ft">Accum. &Delta; ft</th>
-    <th title="Accumulated delta as a share of the distance travelled so far (sum of each band's flight drift length)">Accum. &Delta; %</th><th></th></tr></thead>`;
+    <th title="Accumulated delta as a share of ${faDriftOf()} so far (sum of each band's drift length)">Accum. &Delta; %</th><th></th></tr></thead>`;
   const body = V.bands.map((b, i) => {
     const mm = b.models.cmp;
     const sdd = faSpeedDirDelta(b.real, mm.sim, b.seconds);
