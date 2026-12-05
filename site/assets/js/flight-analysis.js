@@ -41,10 +41,8 @@ const FA_ERR_BREAKS = [2, 5, 8, 12];
 const FA_ERR_LABELS = ['< 2', '2-5', '5-8', '8-12', '12+'];
 const FA_RAMP_LIGHT = ['#84b9f3', '#519ced', '#2370cd', '#1757ac', '#0e3d7e'];
 const FA_RAMP_DARK = ['#1757ac', '#2370cd', '#338ced', '#6aabf1', '#b6d5f8'];
-// T+1 on the panels: the marker lime (app.js PROJECTION_MARKER_COLOR) on the
-// dark surface; on the light one (lime is 1.13:1 there) its dark olive ink.
-const FA_SIM_LIGHT = '#545a10';
-const FA_SIM_DARK = '#e1ff00';
+// T+1 on the panels: the map's own lime (app.js PROJECTION_MARKER_COLOR),
+// outlined (seriesOutlineStyle()/seriesSwatchStyle()) for contrast.
 
 // --- fields ------------------------------------------------------------------
 // A field is {kind: 'real'} | {kind: 'actual'} | {kind: 'forecast', capture, model}.
@@ -177,7 +175,16 @@ function faCss(name, fallback) {
   return getComputedStyle(root).getPropertyValue(name).trim() || fallback;
 }
 function faRamp() { return faIsDark() ? FA_RAMP_DARK : FA_RAMP_LIGHT; }
-function faSimColor() { return faIsDark() ? FA_SIM_DARK : FA_SIM_LIGHT; }
+function faSimColor() { return PROJECTION_MARKER_COLOR; }
+// style="" attribute for an SVG mark in a field colour (outline for lime).
+// A legend's line sample. Lime gets a drawn casing: a drop-shadow filter is
+// clipped to a horizontal line's zero-height box.
+function faLegendLine(col, dash) {
+  const d = dash ? ` stroke-dasharray="${dash}"` : '';
+  const cas = col === PROJECTION_MARKER_COLOR ? `<line x1="0.5" y1="5" x2="25.5" y2="5" stroke="${PROJECTION_MARKER_STROKE}" stroke-width="4"${d}/>` : '';
+  return `${cas}<line x1="1" y1="5" x2="25" y2="5" stroke="${col}" stroke-width="2"${d}/>`;
+}
+function faOutlineAttr(col) { const st = seriesOutlineStyle(col); return st ? ` style="${st}"` : ''; }
 function faErrClass(mph) {
   let k = 0;
   while (k < FA_ERR_BREAKS.length && mph >= FA_ERR_BREAKS[k]) k++;
@@ -491,10 +498,10 @@ function faFieldsHTML() {
     `<select id="${id}" class="fa-field-model" aria-label="Model">${faCaptureModels(f.capture).map(m => `<option value="${m}"${m === f.model ? ' selected' : ''}>${MODEL_LABELS[m] || m}</option>`).join('')}</select>`;
   const sel = f => f.kind === 'forecast' ? f.capture : f.kind;
   return `<div class="fa-fields" id="fa-fields">
-      <span class="fa-field"><span class="fa-field-swatch" style="background:${faFieldColor(fa.f2)}"></span>
+      <span class="fa-field"><span class="fa-field-swatch" style="${seriesSwatchStyle(faFieldColor(fa.f2))}"></span>
         <select id="fa-f2-age" aria-label="Forecast being judged">${ageOpts(sel(fa.f2), false)}</select>${modelSel('fa-f2-model', fa.f2)}</span>
       <span class="fa-field-l">compared to</span>
-      <span class="fa-field"><span class="fa-field-swatch" style="background:${faFieldColor(fa.f1)}"></span>
+      <span class="fa-field"><span class="fa-field-swatch" style="${seriesSwatchStyle(faFieldColor(fa.f1))}"></span>
         <select id="fa-f1-age" aria-label="Compared to">${ageOpts(sel(fa.f1), true)}</select>${modelSel('fa-f1-model', fa.f1)}</span>
       <button type="button" class="fa-swap" id="fa-swap" title="${fa.f1.kind === 'real' ? 'The real flight is always compared against, not judged' : 'Swap the two'}"${fa.f1.kind === 'real' ? ' disabled' : ''}>&#8644;</button>
     </div>`;
@@ -590,8 +597,8 @@ function faRenderPanels() {
       <summary>By altitude</summary>
       <div class="fa-body">
         <div class="fa-legend">
-          <span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="${c1}" stroke-width="2"/></svg>${n1}${real ? ' (GPS)' : ''}</span>
-          <span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="${c2}" stroke-width="2" stroke-dasharray="5 3"/></svg>${n2}</span>
+          <span><svg width="26" height="10">${faLegendLine(c1, '')}</svg>${n1}${real ? ' (GPS)' : ''}</span>
+          <span><svg width="26" height="10">${faLegendLine(c2, '5 3')}</svg>${n2}</span>
           <span class="fa-legend-ramp" title="Vector delta per band time: speed and direction errors combined">&Delta; ft per band time, mph${faRamp().map((c, k) => `<span class="fa-swatch" style="background:${c}"></span>${FA_ERR_LABELS[k]}`).join('')}</span>
           ${gapBands ? '<span><span class="fa-swatch fa-swatch-gap"></span>GPS gap (average across it)</span>' : ''}
           ${real && V.key !== 'raw' && V.phases.some(p => p.applied) ? '<span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="currentColor" stroke-width="1.5" stroke-dasharray="1 3" opacity="0.6"/></svg>Flight, raw track (for comparison)</span>' : ''}
@@ -649,8 +656,8 @@ function faBandDetailHTML(i) {
   return `<div class="fa-tt-head"><b>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft</b> &middot; ${b.seconds.toFixed(1)} s${faHasReal() ? ` &middot; ${b.fixes} fixes` : ''}${b.gap ? ' &middot; <i>GPS gap: average across it</i>' : ''}</div>
     <div class="fa-tt-body">${faAirgramSVG(b.real, mm.sim, b.seconds, faAirgramMaxMph(), 110)}<div class="fa-tt-note">rings every 10 mph &middot; feathers 5 / 10 / 50 mph</div>
     <table class="fa-tt-table">
-      ${pr('<span class="fa-key" style="background:' + faFieldColor(fa.f2) + '"></span>' + n2 + ' drift', faDriftText(mm.sim, b.seconds))}
-      ${pr('<span class="fa-key" style="background:' + faFieldColor(fa.f1) + '"></span>' + n1 + ' drift', faDriftText(b.real, b.seconds))}
+      ${pr('<span class="fa-key" style="' + seriesSwatchStyle(faFieldColor(fa.f2)) + '"></span>' + n2 + ' drift', faDriftText(mm.sim, b.seconds))}
+      ${pr('<span class="fa-key" style="' + seriesSwatchStyle(faFieldColor(fa.f1)) + '"></span>' + n1 + ' drift', faDriftText(b.real, b.seconds))}
       ${pr(n2 + ' E / N', `${faFmt(mm.sim[0])} / ${faFmt(mm.sim[1])} ft`)}
       ${pr(n1 + ' E / N', `${faFmt(b.real[0])} / ${faFmt(b.real[1])} ft`)}
       ${pr('&Delta; E / N', `<b>${faFmt(mm.delta[0])} / ${faFmt(mm.delta[1])} ft</b> <span class="fa-muted">(${n1} &minus; ${n2})</span>`)}
@@ -761,7 +768,7 @@ function faAirgramSVG(real, sim, seconds, maxMph, size = 76) {
   return `<svg class="fa-airgram" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${label}"><title>${label}</title>` +
     [10, 20, 30, 40, 50].filter(r => r <= maxMph).map(r =>
       `<circle cx="${c}" cy="${c}" r="${(r / maxMph * R).toFixed(1)}" fill="none" stroke="currentColor" stroke-width="0.7" stroke-dasharray="${r === ring ? 'none' : '2 2'}" opacity="${r === ring ? 0.3 : 0.22}"/>`).join('') +
-    arrow(sm, sd, simCol, -realSide) + arrow(rm, rd, realCol, realSide) +
+    `<g${faOutlineAttr(simCol)}>${arrow(sm, sd, simCol, -realSide)}</g><g${faOutlineAttr(realCol)}>${arrow(rm, rd, realCol, realSide)}</g>` +
     `<circle cx="${c}" cy="${c}" r="1.6" fill="currentColor" opacity="0.6"/></svg>`;
 }
 
@@ -930,8 +937,8 @@ function faRenderCharts() {
       [...rows].reverse().map(r => `${f.x(r[simKey]).toFixed(1)},${y(r.mid).toFixed(1)}`)).join(' ');
     let s = f.s + `<polygon points="${poly}" class="fa-missfill"/>`;
     if (rawRows) s += `<polyline points="${pts(rawRows, f.x, realKey)}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-dasharray="1 3" opacity="0.6"/>`;
-    s += `<polyline points="${pts(rows, f.x, simKey)}" fill="none" stroke="${sim}" stroke-width="2" stroke-dasharray="5 3"/>`;
-    s += `<polyline points="${pts(rows, f.x, realKey)}" fill="none" stroke="${refCol}" stroke-width="2"/>`;
+    s += `<polyline points="${pts(rows, f.x, simKey)}" fill="none" stroke="${sim}" stroke-width="2" stroke-dasharray="5 3"${faOutlineAttr(sim)}/>`;
+    s += `<polyline points="${pts(rows, f.x, realKey)}" fill="none" stroke="${refCol}" stroke-width="2"${faOutlineAttr(refCol)}/>`;
     return s + '</svg>';
   }
   function errPanel() {
@@ -1019,8 +1026,8 @@ function faRenderTable() {
   const accPct = faAccPctOfDistance();
   const n1 = faFieldLabel(FLIGHT_ANALYSIS.f1), n2 = faFieldLabel(FLIGHT_ANALYSIS.f2);
   const head = `<thead><tr><th>Band (ft)</th><th>s</th><th>Fixes</th>
-    <th title="${faFieldLabel(FLIGHT_ANALYSIS.f2)}'s simmed drift across the band: speed and bearing (toward)"><span class="fa-key" style="background:${faFieldColor(FLIGHT_ANALYSIS.f2)}"></span>${faFieldLabel(FLIGHT_ANALYSIS.f2)} drift</th>
-    <th title="${faFieldLabel(FLIGHT_ANALYSIS.f1)}'s ${faHasReal() ? 'GPS' : 'simmed'} drift across the band: speed and bearing (toward)"><span class="fa-key" style="background:${faFieldColor(FLIGHT_ANALYSIS.f1)}"></span>${faFieldLabel(FLIGHT_ANALYSIS.f1)} drift</th>
+    <th title="${faFieldLabel(FLIGHT_ANALYSIS.f2)}'s simmed drift across the band: speed and bearing (toward)"><span class="fa-key" style="${seriesSwatchStyle(faFieldColor(FLIGHT_ANALYSIS.f2))}"></span>${faFieldLabel(FLIGHT_ANALYSIS.f2)} drift</th>
+    <th title="${faFieldLabel(FLIGHT_ANALYSIS.f1)}'s ${faHasReal() ? 'GPS' : 'simmed'} drift across the band: speed and bearing (toward)"><span class="fa-key" style="${seriesSwatchStyle(faFieldColor(FLIGHT_ANALYSIS.f1))}"></span>${faFieldLabel(FLIGHT_ANALYSIS.f1)} drift</th>
     <th title="${n1} minus ${n2} drift across the band, ft. Combines the speed and direction differences (colour: that ft per band time, mph)">&Delta; ft</th>
     <th title="${n1} minus ${n2} drift speed, mph (+ = ${n1} faster)">Speed &Delta;</th>
     <th title="How far ${n1}'s drift is turned from ${n2}'s, degrees; cw = ${n1} clockwise of ${n2}. 'light' = either under 6 kt (6.9 mph), direction variable as in METAR">Direction &Delta;</th>

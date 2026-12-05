@@ -977,8 +977,8 @@ function path3dLandingTooltipHTML() {
     if (!lc || !lc.sim) return '';
     const n1 = faFieldLabel(fa.f1), n2 = faFieldLabel(fa.f2);
     return [`<div class="tt-row"><b>Landing</b> (from the ${ctx.from})</div>`,
-      `<div class="tt-row"><b style="color:${faFieldColor(fa.f2)}">${n2}</b> ${landingPolarText(lc.sim, ctx.from)}</div>`,
-      `<div class="tt-row"><b style="color:${faFieldColor(fa.f1)}">${n1}</b> ${landingPolarText(lc.real, ctx.from)}</div>`,
+      `<div class="tt-row"><b style="${seriesNameStyle(faFieldColor(fa.f2))}">${n2}</b> ${landingPolarText(lc.sim, ctx.from)}</div>`,
+      `<div class="tt-row"><b style="${seriesNameStyle(faFieldColor(fa.f1))}">${n1}</b> ${landingPolarText(lc.real, ctx.from)}</div>`,
       `<div class="tt-row">${n1} ${faHasReal() ? 'went' : 'predicts'} ${landingSplitText(lc, true)}; ${Math.round(lc.pos).toLocaleString()} ft apart</div>`].join('');
   }
   const rf = activeRealFlight();
