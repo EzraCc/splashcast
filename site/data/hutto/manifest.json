@@ -42,7 +42,9 @@
       "label": "Sat, Nov 7 (T-0)",
       "data_path": "data/hutto/live/2026-11-07/splash_zones_captured_2026-11-07.json",
       "history_path": "data/hutto/live/2026-11-07/points_history.json",
-      "real_flight_paths": []
+      "real_flight_paths": [
+        "data/hutto/real_flights/2026-11-07_J450_summary.json"
+      ]
     },
     {
       "target_date": "2026-10-18",

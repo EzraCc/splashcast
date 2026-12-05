@@ -16,8 +16,8 @@
     "altitude_agl_ft": 8625.3,
     "offset_from_pad_ft": {
       "x": -991.2,
-      "y": 1476.0,
-      "dist": 1778.0
+      "y": 1475.9,
+      "dist": 1777.9
     },
     "boost_angle_from_vertical_deg": 11.65,
     "configured_boost_angle_deg": 10,
@@ -92,12 +92,16 @@
     "note": "This altimeter's own real GPS fix closest to its firmware-tagged Touchdown event (10 satellites, matching the barometer's own return to ~ground level) -- not a hand-recorded pin."
   },
   "predicted_landing_offset_from_pad_ft": {
-    "x": -59.2,
-    "y": 145.8
+    "x": -59.0,
+    "y": 146.0
+  },
+  "sim": {
+    "start": "apogee",
+    "ascent_simulated": false
   },
   "delta_from_predictions": {
     "self_simulated_boost_adjusted": {
-      "ft": 879.3,
+      "ft": 879.2,
       "pct_of_descent_drift": 38.1
     },
     "altitude_bucket_used_ft": 8000,
@@ -230,5 +234,6 @@
       "11": false,
       "13": false
     }
-  }
+  },
+  "track_kml": "tracks/2026-08-01/1126_fluctus.kml"
 }

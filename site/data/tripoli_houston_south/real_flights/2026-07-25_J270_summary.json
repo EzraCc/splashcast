@@ -36,9 +36,9 @@
   },
   "descent_rates_ground_equivalent_fps": {
     "drogue": {
-      "mean": 43.8,
+      "mean": 44.6,
       "range": [
-        8.5,
+        27.8,
         63.7
       ]
     },
@@ -74,18 +74,18 @@
       "n_samples": 36
     },
     "late_drogue": {
-      "mean_ground_equivalent_fps": 43.7,
+      "mean_ground_equivalent_fps": 44.7,
       "range": [
-        8.5,
+        27.8,
         63.7
       ],
       "altitude_range_agl_ft": [
         795,
-        2478
+        2469
       ],
-      "n_samples": 38
+      "n_samples": 37
     },
-    "pct_difference": 1.5
+    "pct_difference": 0.7
   },
   "landing": {
     "lat": 29.225301,
@@ -98,17 +98,37 @@
     "note": "extrapolated -0.2s past the last real GPS fix (-4ft on the tracker's own AGL scale, vs a measured ~0ft ground-level baseline on that same scale) using its own heading/horizontal speed"
   },
   "predicted_landing_offset_from_pad_ft": {
-    "x": -7.9,
-    "y": 656.8
+    "x": -6.6,
+    "y": 661.2
+  },
+  "sim": {
+    "start": "after_coast",
+    "ascent_simulated": false,
+    "start_point": {
+      "time_local": "11:30:58",
+      "altitude_agl_ft": 2468.9,
+      "offset_from_pad_ft": {
+        "x": 265.1,
+        "y": -25.6
+      }
+    },
+    "coast": {
+      "excess_at_apogee_fps": 31.3,
+      "threshold_fps": 15.0,
+      "boost_bearing_deg": 176.3,
+      "seconds_after_apogee": 1.0,
+      "altitude_drop_ft": 9.0,
+      "horizontal_ft": 24.4
+    }
   },
   "delta_from_predictions": {
     "self_simulated_descent_only": {
-      "ft": 202.9,
-      "pct_of_actual_drift": 26.2
+      "ft": 189.5,
+      "pct_of_actual_drift": 24.5
     },
     "self_simulated_boost_adjusted": {
-      "ft": 143.8,
-      "pct_of_descent_drift": 16.9
+      "ft": 141.3,
+      "pct_of_descent_drift": 16.2
     },
     "altitude_bucket_used_ft": 2000,
     "forecast_capture_date_used": "2026-07-25",
@@ -240,5 +260,6 @@
       "11": false,
       "13": false
     }
-  }
+  },
+  "track_kml": "tracks/2026-07-25/1130_j270.kml"
 }

@@ -15,9 +15,9 @@
     "time_local": "11:54:12.443",
     "altitude_agl_ft": 4952.8,
     "offset_from_pad_ft": {
-      "x": 1356.0,
-      "y": -98.3,
-      "dist": 1359.6
+      "x": 1355.9,
+      "y": -98.4,
+      "dist": 1359.5
     },
     "boost_angle_from_vertical_deg": 15.35,
     "configured_boost_angle_deg": 10,
@@ -94,6 +94,10 @@
   "predicted_landing_offset_from_pad_ft": {
     "x": 2263.1,
     "y": -972.6
+  },
+  "sim": {
+    "start": "apogee",
+    "ascent_simulated": false
   },
   "delta_from_predictions": {
     "altitude_bucket_used_ft": 4000,
@@ -226,5 +230,6 @@
       "11": false,
       "13": false
     }
-  }
+  },
+  "track_kml": "tracks/2026-08-01/1153_h128w.kml"
 }

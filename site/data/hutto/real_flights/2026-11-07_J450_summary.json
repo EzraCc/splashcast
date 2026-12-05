@@ -1,0 +1,265 @@
+{
+  "site_id": "hutto",
+  "target_date": "2026-11-07",
+  "deploy": "dual",
+  "closest_hour": 9,
+  "launch": {
+    "time_local": "09:08:47.000",
+    "offset_from_pad_ft": {
+      "x": -595.4,
+      "y": 154.4,
+      "dist": 615.1
+    }
+  },
+  "apogee": {
+    "time_local": "09:09:02.000",
+    "altitude_agl_ft": 4701.0,
+    "horizontal_velocity_ftps": {
+      "east": -4.0,
+      "north": 42.2,
+      "speed": 42.4,
+      "heading_deg": 354.6,
+      "source": "GPS position slope over the 2 fixes from apogee to +4 s (GPS came back from a boost blackout at apogee, so none before it); the re-simulation starts with it"
+    },
+    "offset_from_pad_ft": {
+      "x": -999.8,
+      "y": 1153.5,
+      "dist": 1526.5
+    },
+    "boost_angle_from_vertical_deg": 17.99,
+    "configured_boost_angle_deg": 10,
+    "position_source": "gps_measured"
+  },
+  "main_deploy": {
+    "time_local": "09:10:31.000",
+    "altitude_agl_ft": 597.5
+  },
+  "descent_rates_ground_equivalent_fps": {
+    "drogue": {
+      "mean": 45.1,
+      "range": [
+        19.3,
+        70.1
+      ]
+    },
+    "main": {
+      "mean": 23.8,
+      "range": [
+        19.3,
+        27.4
+      ]
+    },
+    "configured_dual_deploy_fps": {
+      "slow": [
+        50.0,
+        15.0
+      ],
+      "fast": [
+        80.0,
+        20.0
+      ]
+    }
+  },
+  "density_scaling_check": {
+    "early_drogue": {
+      "mean_ground_equivalent_fps": 45.3,
+      "range": [
+        26.1,
+        65.1
+      ],
+      "altitude_range_agl_ft": [
+        2144,
+        4090
+      ],
+      "n_samples": 42
+    },
+    "late_drogue": {
+      "mean_ground_equivalent_fps": 45.3,
+      "range": [
+        26.1,
+        70.1
+      ],
+      "altitude_range_agl_ft": [
+        858,
+        2812
+      ],
+      "n_samples": 43
+    },
+    "pct_difference": 0.1
+  },
+  "landing": {
+    "lat": 30.618532,
+    "lon": -97.501291,
+    "offset_from_pad_ft": {
+      "x": -1533.1,
+      "y": 1419.0,
+      "dist": 2089.0
+    },
+    "note": "extrapolated 0.0s past the last real GPS fix (0ft on the tracker's own AGL scale, vs a measured ~0ft ground-level baseline on that same scale) using its own heading/horizontal speed"
+  },
+  "predicted_landing_offset_from_pad_ft": {
+    "x": -1534.9,
+    "y": 1437.3
+  },
+  "sim": {
+    "start": "after_coast",
+    "ascent_simulated": false,
+    "start_point": {
+      "time_local": "09:09:09",
+      "altitude_agl_ft": 4438.5,
+      "offset_from_pad_ft": {
+        "x": -1078.7,
+        "y": 1470.2
+      }
+    },
+    "coast": {
+      "excess_at_apogee_fps": 28.5,
+      "threshold_fps": 15.0,
+      "boost_bearing_deg": 338.0,
+      "seconds_after_apogee": 7.0,
+      "altitude_drop_ft": 262.5,
+      "horizontal_ft": 326.3
+    }
+  },
+  "delta_from_predictions": {
+    "self_simulated_descent_only": {
+      "ft": 1807.7,
+      "pct_of_actual_drift": 86.5
+    },
+    "self_simulated_boost_adjusted": {
+      "ft": 18.3,
+      "pct_of_descent_drift": 4.0
+    },
+    "altitude_bucket_used_ft": 4000,
+    "forecast_capture_date_used": "2026-11-07",
+    "model_forecasts": {
+      "9_dual_slow_4000": {
+        "gfs": {
+          "ft": 2389.4,
+          "pct_of_actual_drift": 114.4
+        },
+        "ecmwf": {
+          "ft": 2227.9,
+          "pct_of_actual_drift": 106.6
+        },
+        "gem": {
+          "ft": 2508.2,
+          "pct_of_actual_drift": 120.1
+        },
+        "icon": {
+          "ft": 2227.9,
+          "pct_of_actual_drift": 106.6
+        },
+        "arpege": {
+          "ft": 2543.6,
+          "pct_of_actual_drift": 121.8
+        },
+        "hrrr": {
+          "ft": 2660.3,
+          "pct_of_actual_drift": 127.3
+        }
+      },
+      "9_dual_fast_4000": {
+        "gfs": {
+          "ft": 2298.7,
+          "pct_of_actual_drift": 110.0
+        },
+        "ecmwf": {
+          "ft": 2174.1,
+          "pct_of_actual_drift": 104.1
+        },
+        "gem": {
+          "ft": 2351.7,
+          "pct_of_actual_drift": 112.6
+        },
+        "icon": {
+          "ft": 2148.3,
+          "pct_of_actual_drift": 102.8
+        },
+        "arpege": {
+          "ft": 2413.2,
+          "pct_of_actual_drift": 115.5
+        },
+        "hrrr": {
+          "ft": 2456.1,
+          "pct_of_actual_drift": 117.6
+        }
+      },
+      "10_dual_slow_4000": {
+        "gfs": {
+          "ft": 2237.2,
+          "pct_of_actual_drift": 107.1
+        },
+        "ecmwf": {
+          "ft": 2226.0,
+          "pct_of_actual_drift": 106.6
+        },
+        "gem": {
+          "ft": 2512.4,
+          "pct_of_actual_drift": 120.3
+        },
+        "icon": {
+          "ft": 2101.1,
+          "pct_of_actual_drift": 100.6
+        },
+        "arpege": {
+          "ft": 2537.7,
+          "pct_of_actual_drift": 121.5
+        },
+        "hrrr": {
+          "ft": 2597.3,
+          "pct_of_actual_drift": 124.3
+        }
+      },
+      "10_dual_fast_4000": {
+        "gfs": {
+          "ft": 2195.3,
+          "pct_of_actual_drift": 105.1
+        },
+        "ecmwf": {
+          "ft": 2180.8,
+          "pct_of_actual_drift": 104.4
+        },
+        "gem": {
+          "ft": 2359.8,
+          "pct_of_actual_drift": 113.0
+        },
+        "icon": {
+          "ft": 2064.0,
+          "pct_of_actual_drift": 98.8
+        },
+        "arpege": {
+          "ft": 2416.6,
+          "pct_of_actual_drift": 115.7
+        },
+        "hrrr": {
+          "ft": 2421.1,
+          "pct_of_actual_drift": 115.9
+        }
+      }
+    },
+    "hrrr_analysis_actual_proxy": {
+      "9_dual_slow_4000": {
+        "ft": 2290.1,
+        "pct_of_actual_drift": 109.6
+      },
+      "9_dual_fast_4000": {
+        "ft": 2259.2,
+        "pct_of_actual_drift": 108.1
+      },
+      "10_dual_slow_4000": {
+        "ft": 2104.3,
+        "pct_of_actual_drift": 100.7
+      },
+      "10_dual_fast_4000": {
+        "ft": 2144.4,
+        "pct_of_actual_drift": 102.7
+      }
+    },
+    "within_published_core_hull": {
+      "9": false,
+      "10": false
+    }
+  },
+  "track_kml": "tracks/2026-11-07/0908_j450.kml"
+}

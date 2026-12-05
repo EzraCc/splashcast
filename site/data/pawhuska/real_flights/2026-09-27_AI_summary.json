@@ -15,11 +15,11 @@
     "time_local": "10:42:04.850",
     "altitude_agl_ft": 11120.0,
     "offset_from_pad_ft": {
-      "x": 1991.6,
-      "y": -4614.7,
-      "dist": 5026.2
+      "x": 1983.3,
+      "y": -4634.9,
+      "dist": 5041.4
     },
-    "boost_angle_from_vertical_deg": 24.32,
+    "boost_angle_from_vertical_deg": 24.39,
     "configured_boost_angle_deg": 10,
     "position_source": "estimated_from_descent_anchor_and_wind_model",
     "position_estimation_note": "No usable GPS fix at apogee on this flight -- this position is *inferred*, not measured: it assumes the descent-only wind simulation (real derived drogue rate + the real wind profile for this flight's actual time of day) is accurate from apogee down to 10204ft AGL (10:42:21), then backs the boost-phase offset out of the difference between that simulation and a real GPS fix at that altitude -- not the real landing point, which is farther away (in both time and additional GPS gaps) and would need a longer, less locally-accurate extrapolation to bridge. Because apogee isn't solved to match the landing point here, predicted_landing_offset_from_pad_ft is a genuine independent prediction, scored below (self_simulated_boost_adjusted) -- unlike analyze_no_gps(), where it's a tautology by construction."
@@ -92,17 +92,73 @@
     "note": "Last GPS fix once the tracker sat still on the ground (load_nmea())."
   },
   "predicted_landing_offset_from_pad_ft": {
-    "x": 5912.2,
-    "y": 236.1
+    "x": 5890.0,
+    "y": 1087.4
+  },
+  "sim": {
+    "start": "apogee",
+    "ascent_simulated": false
   },
   "delta_from_predictions": {
     "self_simulated_boost_adjusted": {
-      "ft": 1908.8,
-      "pct_of_descent_drift": 24.5
+      "ft": 1057.3,
+      "pct_of_descent_drift": 13.5
     },
     "altitude_bucket_used_ft": 10000,
     "forecast_capture_date_used": "2026-09-27",
     "model_forecasts": {
+      "10_dual_slow_10000": {
+        "gfs": {
+          "ft": 3740.7,
+          "pct_of_actual_drift": 59.7
+        },
+        "ecmwf": {
+          "ft": 4422.4,
+          "pct_of_actual_drift": 70.6
+        },
+        "gem": {
+          "ft": 4645.7,
+          "pct_of_actual_drift": 74.2
+        },
+        "icon": {
+          "ft": 3842.8,
+          "pct_of_actual_drift": 61.3
+        },
+        "arpege": {
+          "ft": 5404.7,
+          "pct_of_actual_drift": 86.3
+        },
+        "hrrr": {
+          "ft": 3991.6,
+          "pct_of_actual_drift": 63.7
+        }
+      },
+      "10_dual_fast_10000": {
+        "gfs": {
+          "ft": 4571.1,
+          "pct_of_actual_drift": 73.0
+        },
+        "ecmwf": {
+          "ft": 5146.1,
+          "pct_of_actual_drift": 82.1
+        },
+        "gem": {
+          "ft": 5302.5,
+          "pct_of_actual_drift": 84.6
+        },
+        "icon": {
+          "ft": 4709.5,
+          "pct_of_actual_drift": 75.2
+        },
+        "arpege": {
+          "ft": 5744.3,
+          "pct_of_actual_drift": 91.7
+        },
+        "hrrr": {
+          "ft": 4566.6,
+          "pct_of_actual_drift": 72.9
+        }
+      },
       "11_dual_slow_10000": {
         "gfs": {
           "ft": 4323.5,
@@ -154,61 +210,17 @@
           "ft": 4770.4,
           "pct_of_actual_drift": 76.1
         }
-      },
-      "13_dual_slow_10000": {
-        "gfs": {
-          "ft": 4952.7,
-          "pct_of_actual_drift": 79.1
-        },
-        "ecmwf": {
-          "ft": 6742.5,
-          "pct_of_actual_drift": 107.6
-        },
-        "gem": {
-          "ft": 5243.0,
-          "pct_of_actual_drift": 83.7
-        },
-        "icon": {
-          "ft": 5821.1,
-          "pct_of_actual_drift": 92.9
-        },
-        "arpege": {
-          "ft": 6408.8,
-          "pct_of_actual_drift": 102.3
-        },
-        "hrrr": {
-          "ft": 5773.9,
-          "pct_of_actual_drift": 92.2
-        }
-      },
-      "13_dual_fast_10000": {
-        "gfs": {
-          "ft": 5373.6,
-          "pct_of_actual_drift": 85.8
-        },
-        "ecmwf": {
-          "ft": 6543.1,
-          "pct_of_actual_drift": 104.4
-        },
-        "gem": {
-          "ft": 5633.4,
-          "pct_of_actual_drift": 89.9
-        },
-        "icon": {
-          "ft": 5963.1,
-          "pct_of_actual_drift": 95.2
-        },
-        "arpege": {
-          "ft": 6364.2,
-          "pct_of_actual_drift": 101.6
-        },
-        "hrrr": {
-          "ft": 5892.7,
-          "pct_of_actual_drift": 94.1
-        }
       }
     },
     "hrrr_analysis_actual_proxy": {
+      "10_dual_slow_10000": {
+        "ft": 5452.2,
+        "pct_of_actual_drift": 87.0
+      },
+      "10_dual_fast_10000": {
+        "ft": 5716.3,
+        "pct_of_actual_drift": 91.2
+      },
       "11_dual_slow_10000": {
         "ft": 5350.2,
         "pct_of_actual_drift": 85.4
@@ -216,19 +228,11 @@
       "11_dual_fast_10000": {
         "ft": 5706.6,
         "pct_of_actual_drift": 91.1
-      },
-      "13_dual_slow_10000": {
-        "ft": 6810.9,
-        "pct_of_actual_drift": 108.7
-      },
-      "13_dual_fast_10000": {
-        "ft": 6646.0,
-        "pct_of_actual_drift": 106.1
       }
     },
     "within_published_core_hull": {
-      "11": false,
-      "13": false
+      "10": false,
+      "11": false
     }
   },
   "source_data": {
@@ -289,5 +293,6 @@
       "gps_agl_ft": 10551.8
     },
     "method": "GPS lost lock under boost and missed apogee: apogee altitude/time and all altitudes from baro; apogee position back-solved from the first good GPS fix (analyze_partial_gps); no apogee velocity, re-sim starts from rest"
-  }
+  },
+  "track_kml": "tracks/2026-09-27/1041_98mm-alien-interceptor.kml"
 }

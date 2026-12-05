@@ -17,7 +17,7 @@
     "offset_from_pad_ft": {
       "x": -1962.9,
       "y": -1083.7,
-      "dist": 2242.1
+      "dist": 2242.2
     },
     "boost_angle_from_vertical_deg": 21.4,
     "configured_boost_angle_deg": 10,
@@ -94,6 +94,10 @@
   "predicted_landing_offset_from_pad_ft": {
     "x": -1330.8,
     "y": 714.7
+  },
+  "sim": {
+    "start": "apogee",
+    "ascent_simulated": false
   },
   "delta_from_predictions": {
     "altitude_bucket_used_ft": 6000,
@@ -210,5 +214,6 @@
       "11": false,
       "13": false
     }
-  }
+  },
+  "track_kml": "tracks/2026-07-04/1139_h210r.kml"
 }

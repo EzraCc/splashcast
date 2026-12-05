@@ -36,9 +36,9 @@
   },
   "descent_rates_ground_equivalent_fps": {
     "drogue": {
-      "mean": 46.7,
+      "mean": 48.1,
       "range": [
-        6.7,
+        34.9,
         59.4
       ]
     },
@@ -62,30 +62,30 @@
   },
   "density_scaling_check": {
     "early_drogue": {
-      "mean_ground_equivalent_fps": 48.2,
+      "mean_ground_equivalent_fps": 47.9,
       "range": [
         40.6,
         59.4
       ],
       "altitude_range_agl_ft": [
         546,
-        2241
+        2183
       ],
-      "n_samples": 35
+      "n_samples": 34
     },
     "late_drogue": {
-      "mean_ground_equivalent_fps": 46.6,
+      "mean_ground_equivalent_fps": 48.3,
       "range": [
-        6.7,
+        34.9,
         59.4
       ],
       "altitude_range_agl_ft": [
         837,
-        2582
+        2494
       ],
-      "n_samples": 37
+      "n_samples": 34
     },
-    "pct_difference": 3.3
+    "pct_difference": 0.8
   },
   "landing": {
     "lat": 29.224708,
@@ -98,73 +98,41 @@
     "note": "extrapolated -0.2s past the last real GPS fix (-2ft on the tracker's own AGL scale, vs a measured ~1ft ground-level baseline on that same scale) using its own heading/horizontal speed"
   },
   "predicted_landing_offset_from_pad_ft": {
-    "x": -442.1,
-    "y": 489.3
+    "x": -370.9,
+    "y": 423.8
+  },
+  "sim": {
+    "start": "after_coast",
+    "ascent_simulated": false,
+    "start_point": {
+      "time_local": "13:50:56",
+      "altitude_agl_ft": 2493.9,
+      "offset_from_pad_ft": {
+        "x": 23.7,
+        "y": -425.9
+      }
+    },
+    "coast": {
+      "excess_at_apogee_fps": 60.1,
+      "threshold_fps": 15.0,
+      "boost_bearing_deg": 196.9,
+      "seconds_after_apogee": 3.0,
+      "altitude_drop_ft": 88.6,
+      "horizontal_ft": 102.3
+    }
   },
   "delta_from_predictions": {
     "self_simulated_descent_only": {
-      "ft": 543.9,
-      "pct_of_actual_drift": 98.7
+      "ft": 486.5,
+      "pct_of_actual_drift": 88.3
     },
     "self_simulated_boost_adjusted": {
-      "ft": 435.6,
-      "pct_of_descent_drift": 49.6
+      "ft": 381.8,
+      "pct_of_descent_drift": 39.1
     },
     "altitude_bucket_used_ft": 2000,
     "forecast_capture_date_used": "2026-07-25",
     "model_forecasts": {
-      "11_dual_slow_2000": {
-        "gfs": {
-          "ft": 454.2,
-          "pct_of_actual_drift": 82.5
-        },
-        "ecmwf": {
-          "ft": 224.4,
-          "pct_of_actual_drift": 40.7
-        },
-        "gem": {
-          "ft": 263.1,
-          "pct_of_actual_drift": 47.8
-        },
-        "icon": {
-          "ft": 207.1,
-          "pct_of_actual_drift": 37.6
-        },
-        "arpege": {
-          "ft": 258.3,
-          "pct_of_actual_drift": 46.9
-        },
-        "hrrr": {
-          "ft": 316.9,
-          "pct_of_actual_drift": 57.5
-        }
-      },
-      "11_dual_fast_2000": {
-        "gfs": {
-          "ft": 259.1,
-          "pct_of_actual_drift": 47.0
-        },
-        "ecmwf": {
-          "ft": 136.7,
-          "pct_of_actual_drift": 24.8
-        },
-        "gem": {
-          "ft": 165.1,
-          "pct_of_actual_drift": 30.0
-        },
-        "icon": {
-          "ft": 181.7,
-          "pct_of_actual_drift": 33.0
-        },
-        "arpege": {
-          "ft": 172.7,
-          "pct_of_actual_drift": 31.3
-        },
-        "hrrr": {
-          "ft": 176.6,
-          "pct_of_actual_drift": 32.1
-        }
-      },
       "13_dual_slow_2000": {
         "gfs": {
           "ft": 606.1,
@@ -216,17 +184,61 @@
           "ft": 307.0,
           "pct_of_actual_drift": 55.7
         }
+      },
+      "15_dual_slow_2000": {
+        "gfs": {
+          "ft": 622.6,
+          "pct_of_actual_drift": 113.0
+        },
+        "ecmwf": {
+          "ft": 520.4,
+          "pct_of_actual_drift": 94.5
+        },
+        "gem": {
+          "ft": 578.8,
+          "pct_of_actual_drift": 105.1
+        },
+        "icon": {
+          "ft": 433.5,
+          "pct_of_actual_drift": 78.7
+        },
+        "arpege": {
+          "ft": 473.1,
+          "pct_of_actual_drift": 85.9
+        },
+        "hrrr": {
+          "ft": 687.0,
+          "pct_of_actual_drift": 124.7
+        }
+      },
+      "15_dual_fast_2000": {
+        "gfs": {
+          "ft": 374.0,
+          "pct_of_actual_drift": 67.9
+        },
+        "ecmwf": {
+          "ft": 289.4,
+          "pct_of_actual_drift": 52.5
+        },
+        "gem": {
+          "ft": 361.3,
+          "pct_of_actual_drift": 65.6
+        },
+        "icon": {
+          "ft": 243.3,
+          "pct_of_actual_drift": 44.2
+        },
+        "arpege": {
+          "ft": 296.7,
+          "pct_of_actual_drift": 53.9
+        },
+        "hrrr": {
+          "ft": 379.9,
+          "pct_of_actual_drift": 69.0
+        }
       }
     },
     "hrrr_analysis_actual_proxy": {
-      "11_dual_slow_2000": {
-        "ft": 313.9,
-        "pct_of_actual_drift": 57.0
-      },
-      "11_dual_fast_2000": {
-        "ft": 173.6,
-        "pct_of_actual_drift": 31.5
-      },
       "13_dual_slow_2000": {
         "ft": 587.1,
         "pct_of_actual_drift": 106.6
@@ -234,11 +246,20 @@
       "13_dual_fast_2000": {
         "ft": 353.6,
         "pct_of_actual_drift": 64.2
+      },
+      "15_dual_slow_2000": {
+        "ft": 471.8,
+        "pct_of_actual_drift": 85.7
+      },
+      "15_dual_fast_2000": {
+        "ft": 243.4,
+        "pct_of_actual_drift": 44.2
       }
     },
     "within_published_core_hull": {
-      "11": false,
-      "13": false
+      "13": false,
+      "15": false
     }
-  }
+  },
+  "track_kml": "tracks/2026-07-25/1350_j435.kml"
 }

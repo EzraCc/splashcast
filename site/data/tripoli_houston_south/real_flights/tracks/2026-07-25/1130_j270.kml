@@ -4,11 +4,11 @@
   <name>J270 · 11:30</name>
   <description>Launch 11:30:44
 Apogee 2,478 ft (GPS, AIM XTRA AGL)
-Drogue 44 fps · main 522 ft, 18 fps
+Drogue 45 fps · main 522 ft, 18 fps
 Landing (GPS): 578 ft 324° NW from rail
-Sim landing: 434 ft 325° NW from rail
-Δ 144 ft apart: 143 ft farther, 1° ccw
-Sim starts at the measured apogee (GPS). Ascent not simulated.
+Sim landing: 437 ft 325° NW from rail
+Δ 141 ft apart: 141 ft farther, 2° ccw
+Sim starts at the end of the post-apogee coast, 2,469 ft, 1 s after apogee (GPS). Ascent not simulated.
 Track altitude: AIM XTRA AGL + site elevation</description>
   <Style id="gps">
    <LineStyle>
@@ -481,11 +481,11 @@ Track altitude: AIM XTRA AGL + site elevation</description>
   </Placemark>
   <Placemark>
    <name>Sim (HRRR analysis)</name>
-   <description>Apogee 2,478 ft: measured apogee (GPS)
-Drogue 44 fps, main 522 ft at 18 fps
+   <description>Apogee 2,478 ft: end of the post-apogee coast, 2,469 ft, 1 s after apogee (GPS)
+Drogue 45 fps, main 522 ft at 18 fps
 Wind: HRRR analysis 11:00/13:00 at 11:30
-Sim landing: 434 ft 325° NW from rail
-Δ 144 ft apart: 143 ft farther, 1° ccw</description>
+Sim landing: 437 ft 325° NW from rail
+Δ 141 ft apart: 141 ft farther, 2° ccw</description>
    <styleUrl>#sim</styleUrl>
    <ExtendedData>
     <Data name="splashcast:kind">
@@ -494,60 +494,60 @@ Sim landing: 434 ft 325° NW from rail
    </ExtendedData>
    <gx:Track>
     <altitudeMode>absolute</altitudeMode>
-    <when>1900-01-01T11:30:56.997-06:00</when>
-    <when>1900-01-01T11:30:58.717-06:00</when>
-    <when>1900-01-01T11:31:00.917-06:00</when>
-    <when>1900-01-01T11:31:03.127-06:00</when>
-    <when>1900-01-01T11:31:05.337-06:00</when>
-    <when>1900-01-01T11:31:07.557-06:00</when>
-    <when>1900-01-01T11:31:09.777-06:00</when>
-    <when>1900-01-01T11:31:11.997-06:00</when>
-    <when>1900-01-01T11:31:14.227-06:00</when>
-    <when>1900-01-01T11:31:16.457-06:00</when>
-    <when>1900-01-01T11:31:18.687-06:00</when>
-    <when>1900-01-01T11:31:20.917-06:00</when>
-    <when>1900-01-01T11:31:23.157-06:00</when>
-    <when>1900-01-01T11:31:25.397-06:00</when>
-    <when>1900-01-01T11:31:27.647-06:00</when>
-    <when>1900-01-01T11:31:29.897-06:00</when>
-    <when>1900-01-01T11:31:32.147-06:00</when>
-    <when>1900-01-01T11:31:34.407-06:00</when>
-    <when>1900-01-01T11:31:36.667-06:00</when>
-    <when>1900-01-01T11:31:38.927-06:00</when>
-    <when>1900-01-01T11:31:40.697-06:00</when>
-    <when>1900-01-01T11:31:41.907-06:00</when>
-    <when>1900-01-01T11:31:47.487-06:00</when>
-    <when>1900-01-01T11:31:53.077-06:00</when>
-    <when>1900-01-01T11:31:58.677-06:00</when>
-    <when>1900-01-01T11:32:04.287-06:00</when>
-    <when>1900-01-01T11:32:09.907-06:00</when>
-    <gx:coord>-95.09643430 29.22319660 756.27</gx:coord>
-    <gx:coord>-95.09643344 29.22315663 732.53</gx:coord>
-    <gx:coord>-95.09644034 29.22317832 702.05</gx:coord>
-    <gx:coord>-95.09645016 29.22321839 671.57</gx:coord>
-    <gx:coord>-95.09646159 29.22326332 641.09</gx:coord>
-    <gx:coord>-95.09647437 29.22331013 610.61</gx:coord>
-    <gx:coord>-95.09648844 29.22335822 580.13</gx:coord>
-    <gx:coord>-95.09650377 29.22340743 549.65</gx:coord>
-    <gx:coord>-95.09652039 29.22345775 519.17</gx:coord>
-    <gx:coord>-95.09653828 29.22350916 488.69</gx:coord>
-    <gx:coord>-95.09655746 29.22356167 458.21</gx:coord>
-    <gx:coord>-95.09657792 29.22361527 427.73</gx:coord>
-    <gx:coord>-95.09659967 29.22366998 397.25</gx:coord>
-    <gx:coord>-95.09662272 29.22372578 366.77</gx:coord>
-    <gx:coord>-95.09664706 29.22378269 336.29</gx:coord>
-    <gx:coord>-95.09667270 29.22384070 305.81</gx:coord>
-    <gx:coord>-95.09669965 29.22389983 275.33</gx:coord>
-    <gx:coord>-95.09672790 29.22396006 244.85</gx:coord>
-    <gx:coord>-95.09675747 29.22402142 214.37</gx:coord>
-    <gx:coord>-95.09678835 29.22408389 183.89</gx:coord>
-    <gx:coord>-95.09681348 29.22413359 159.99</gx:coord>
-    <gx:coord>-95.09683109 29.22416780 153.41</gx:coord>
-    <gx:coord>-95.09691534 29.22432838 122.93</gx:coord>
-    <gx:coord>-95.09700281 29.22449171 92.45</gx:coord>
-    <gx:coord>-95.09709355 29.22465782 61.97</gx:coord>
-    <gx:coord>-95.09718758 29.22482671 31.49</gx:coord>
-    <gx:coord>-95.09728490 29.22499841 1.01</gx:coord>
+    <when>1900-01-01T11:30:58.013-06:00</when>
+    <when>1900-01-01T11:30:59.503-06:00</when>
+    <when>1900-01-01T11:31:01.663-06:00</when>
+    <when>1900-01-01T11:31:03.833-06:00</when>
+    <when>1900-01-01T11:31:06.003-06:00</when>
+    <when>1900-01-01T11:31:08.183-06:00</when>
+    <when>1900-01-01T11:31:10.353-06:00</when>
+    <when>1900-01-01T11:31:12.533-06:00</when>
+    <when>1900-01-01T11:31:14.723-06:00</when>
+    <when>1900-01-01T11:31:16.913-06:00</when>
+    <when>1900-01-01T11:31:19.103-06:00</when>
+    <when>1900-01-01T11:31:21.293-06:00</when>
+    <when>1900-01-01T11:31:23.493-06:00</when>
+    <when>1900-01-01T11:31:25.693-06:00</when>
+    <when>1900-01-01T11:31:27.893-06:00</when>
+    <when>1900-01-01T11:31:30.103-06:00</when>
+    <when>1900-01-01T11:31:32.313-06:00</when>
+    <when>1900-01-01T11:31:34.523-06:00</when>
+    <when>1900-01-01T11:31:36.733-06:00</when>
+    <when>1900-01-01T11:31:38.953-06:00</when>
+    <when>1900-01-01T11:31:40.703-06:00</when>
+    <when>1900-01-01T11:31:41.903-06:00</when>
+    <when>1900-01-01T11:31:47.493-06:00</when>
+    <when>1900-01-01T11:31:53.083-06:00</when>
+    <when>1900-01-01T11:31:58.683-06:00</when>
+    <when>1900-01-01T11:32:04.293-06:00</when>
+    <when>1900-01-01T11:32:09.903-06:00</when>
+    <gx:coord>-95.09642820 29.22312990 753.53</gx:coord>
+    <gx:coord>-95.09643397 29.22315923 732.53</gx:coord>
+    <gx:coord>-95.09644295 29.22320236 702.05</gx:coord>
+    <gx:coord>-95.09645305 29.22324645 671.57</gx:coord>
+    <gx:coord>-95.09646435 29.22329157 641.09</gx:coord>
+    <gx:coord>-95.09647688 29.22333774 610.61</gx:coord>
+    <gx:coord>-95.09649066 29.22338497 580.13</gx:coord>
+    <gx:coord>-95.09650568 29.22343326 549.65</gx:coord>
+    <gx:coord>-95.09652195 29.22348262 519.17</gx:coord>
+    <gx:coord>-95.09653948 29.22353304 488.69</gx:coord>
+    <gx:coord>-95.09655827 29.22358454 458.21</gx:coord>
+    <gx:coord>-95.09657831 29.22363711 427.73</gx:coord>
+    <gx:coord>-95.09659962 29.22369076 397.25</gx:coord>
+    <gx:coord>-95.09662221 29.22374549 366.77</gx:coord>
+    <gx:coord>-95.09664606 29.22380130 336.29</gx:coord>
+    <gx:coord>-95.09667119 29.22385820 305.81</gx:coord>
+    <gx:coord>-95.09669760 29.22391619 275.33</gx:coord>
+    <gx:coord>-95.09672529 29.22397527 244.85</gx:coord>
+    <gx:coord>-95.09675427 29.22403545 214.37</gx:coord>
+    <gx:coord>-95.09678454 29.22409672 183.89</gx:coord>
+    <gx:coord>-95.09680918 29.22414553 159.99</gx:coord>
+    <gx:coord>-95.09682679 29.22417973 153.41</gx:coord>
+    <gx:coord>-95.09691104 29.22434032 122.93</gx:coord>
+    <gx:coord>-95.09699851 29.22450365 92.45</gx:coord>
+    <gx:coord>-95.09708926 29.22466977 61.97</gx:coord>
+    <gx:coord>-95.09718329 29.22483869 31.49</gx:coord>
+    <gx:coord>-95.09728062 29.22501040 1.01</gx:coord>
    </gx:Track>
   </Placemark>
   <Folder>

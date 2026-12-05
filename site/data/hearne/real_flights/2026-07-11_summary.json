@@ -99,11 +99,15 @@
   },
   "predicted_landing_offset_from_pad_ft": {
     "x": 127.5,
-    "y": 3705.8
+    "y": 3705.6
+  },
+  "sim": {
+    "start": "apogee",
+    "ascent_simulated": false
   },
   "delta_from_predictions": {
     "self_simulated_descent_only": {
-      "ft": 514.6,
+      "ft": 514.7,
       "pct_of_actual_drift": 13.9
     },
     "self_simulated_boost_adjusted": {
@@ -224,5 +228,6 @@
       "11": true,
       "13": false
     }
-  }
+  },
+  "track_kml": "tracks/2026-07-11/1212_k1103x.kml"
 }
