@@ -1693,10 +1693,15 @@ function path3dDrawRealFlightMarkers(toScreen, toScreenPath, flight) {
     ctx.fillStyle = REAL_FLIGHT_COLOR; ctx.fill();
   }
   ctx.save();
+  // toScreen() returns [sx, sy, depth]: take only sx/sy. Spreading all three
+  // put depth in the radius slot, negative for points toward the viewer in
+  // the N-S view (Hutto 11-07's rail, N of the pad), and the canvas threw,
+  // which stopped the rest of the scene (the flight track) drawing.
+  const at = (x, y, z) => toScreen(x, y, z).slice(0, 2);
   const rail = flight.launch.offset_from_pad_ft;
-  if (rail) solidTarget(...toScreen(rail.x, rail.y, 0), 4);
+  if (rail) solidTarget(...at(rail.x, rail.y, 0), 4);
   const anchor = flight.descent_anchor;
-  if (anchor) solidTarget(...toScreen(anchor.offset_from_pad_ft.x, anchor.offset_from_pad_ft.y, anchor.altitude_agl_ft), 4);
+  if (anchor) solidTarget(...at(anchor.offset_from_pad_ft.x, anchor.offset_from_pad_ft.y, anchor.altitude_agl_ft), 4);
   const landing = flight.landing.offset_from_pad_ft;
   const [lx, ly] = toScreen(landing.x, landing.y, 0);
   solidTarget(lx, ly);

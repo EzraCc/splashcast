@@ -4,6 +4,10 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**3D N-S view drew no flight track for Hutto 11-07: the rail marker's radius came from the point's depth**
+- User: Hutto 11-07's analysis showed no actual path in the 3D N-S view (Top and W-E were fine). `path3dDrawRealFlightMarkers()` spread `toScreen()`'s whole `[sx, sy, depth]` into `solidTarget(sx, sy, r)`, so depth went in as the radius and the intended 4 px came after it, ignored. In the N-S view a point N of the pad has negative depth (Hutto's rail: r = -0.15), the canvas threw "radius is negative", and nothing drawn after the markers appeared: the GPS track, the delta arrows and the forecast paths. Houston South's rails are S of their pads, so they never hit it.
+- Fix: pass only sx/sy. No other call spreads a `toScreen` result. Checked in Playwright: all four views (3D, Top, W-E, N-S) on Hutto 11-07, Houston J270 and J435, and Hearne, no page errors; Hutto N-S now shows the track and deltas.
+
 **Sim starts after a post-apogee coast instead of at apogee (Hutto 11-07 miss 197 to 18 ft)**
 - User: start the sim where the data isn't an outlier. A big first-band delta along the rail-to-apogee direction is horizontal velocity still bleeding off; with unclean GPS, too many things affect stopping distance to use apogee.
 - New `find_sim_start()`: in the fix interval leaving apogee, GPS ground velocity minus the blended HRRR wind, along rail-to-apogee. Over 15 fps (and apogee at least 100 ft from the rail) is a coast; the sim starts at the first fix with two intervals in a row under 15 fps, from that real position and altitude, moving with the wind. The drogue rate is measured from there too (the coast is still speeding up from 0 fps). Never settling within 60 s or before main falls back to apogee.
