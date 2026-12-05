@@ -1539,6 +1539,7 @@
   .accuracy-dist { font-weight: 700; color: #1a1a19; }
   .accuracy-xy { font-size: var(--fs-xs); color: #1a1a19; opacity: 0.75; }
   .accuracy-xy.accuracy-driver { font-weight: 700; opacity: 1; }
+  .accuracy-table thead th.accuracy-selected { background: var(--accent); color: #fff; }
   .accuracy-colour { margin-top: var(--sp-2); }
   .accuracy-colour .toggle-btns button { font-size: var(--fs-sm); padding: 3px 10px; }
 

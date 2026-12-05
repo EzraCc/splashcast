@@ -18,7 +18,7 @@ real − T-x = (real − T+1) [sim/physics error] + (T+1 − T-x) [forecast erro
 ## Tasks
 - [x] 1. Accuracy table (heat map): cells read total miss + "N ft farther/shorter, D° cw/ccw"
       (`landingSplitText()`), measured from the pad, colour still graded on the total miss.
-- [ ] 2. T+1 as a selectable Forecast age row (after T-0, only when the analysis is published);
+- [x] 2. T+1 as a selectable Forecast age row (after T-0, only when the analysis is published);
       selecting it isolates the HRRR-analysis path/star like any T-x row.
 - [ ] 3. Client-side comparison calculator:
       - sim vs sim (T-x/T+1 vs T-x/T+1): per-250 ft band delta = difference of the two sims'

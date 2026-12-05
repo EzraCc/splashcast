@@ -551,7 +551,7 @@ function freshState() {
     const compare = Number(URL_PARAMS.get('compare'));
     if (DATA.altitudes.includes(compare)) base.compareAlt = compare;
     const capture = URL_PARAMS.get('capture');
-    if (HISTORY && HISTORY.captures.includes(capture)) base.pinnedCapture = capture;
+    if (HISTORY && (HISTORY.captures.includes(capture) || (capture === ACTUAL_CAPTURE && hasActualCapture()))) base.pinnedCapture = capture;
     // customalt=<ft> -- real value, not restricted to DATA.altitudes (that's
     // the whole point of it), just bounded to (0, site waiver].
     const customAlt = Number(URL_PARAMS.get('customalt'));
@@ -1599,8 +1599,23 @@ function buildTimeLegend() {
       el.appendChild(row);
     });
     const projectionRow = document.createElement('div');
-    projectionRow.className = 'alt-row static';
-    projectionRow.innerHTML = `${shapeSwatchSVG('star', PROJECTION_MARKER_COLOR)}<span>Final projection (once recorded)</span>`;
+    if (hasActualCapture()) {
+      // Selectable, after T-0: same hover-isolate / click-pin as the rows above.
+      projectionRow.className = 'alt-row';
+      projectionRow.innerHTML = `${shapeSwatchSVG('star', PROJECTION_MARKER_COLOR)}<span>T+1 (HRRR analysis)</span>`;
+      projectionRow.addEventListener('mouseenter', () => { state.isolatedCapture = ACTUAL_CAPTURE; render(); });
+      projectionRow.addEventListener('mouseleave', () => { state.isolatedCapture = null; render(); });
+      projectionRow.addEventListener('click', () => {
+        state.pinnedCapture = (state.pinnedCapture === ACTUAL_CAPTURE) ? null : ACTUAL_CAPTURE;
+        [...el.children].forEach(r => r.classList.remove('pinned'));
+        if (state.pinnedCapture === ACTUAL_CAPTURE) projectionRow.classList.add('pinned');
+        render();
+      });
+      if (state.pinnedCapture === ACTUAL_CAPTURE) projectionRow.classList.add('pinned');
+    } else {
+      projectionRow.className = 'alt-row static';
+      projectionRow.innerHTML = `${shapeSwatchSVG('star', PROJECTION_MARKER_COLOR)}<span>Final projection (once recorded)</span>`;
+    }
     el.appendChild(projectionRow);
     if (REAL_FLIGHTS.length) {
       const label = REAL_FLIGHTS.length > 1 ? `Real flights (${REAL_FLIGHTS.length})` : 'Real flight';
@@ -5736,6 +5751,16 @@ function downloadJSON(filename, dataObj) {
   URL.revokeObjectURL(url);
 }
 
+// T+1 as a Forecast age (user, 2026-12-05): the HRRR analysis ("final
+// projection") is selectable like a capture date, under this sentinel in
+// state.pinnedCapture/isolatedCapture and the link (?capture=actual). It
+// has no capture_date of its own, so every capture filter simply matches no
+// forecast point or path while it's selected, leaving the star, its path
+// and any real flight. Only offered once the analysis is published.
+const ACTUAL_CAPTURE = 'actual';
+function hasActualCapture() {
+  return !!(HISTORY && HISTORY.actual_wind_profile && Object.keys(HISTORY.actual_wind_profile).length);
+}
 function leadDaysLabel(captureDateStr, targetDateStr) {
   const leadDays = Math.round((new Date(targetDateStr) - new Date(captureDateStr)) / 86400000);
   return leadDays > 0 ? `T-${leadDays}` : 'T-0';
@@ -6343,8 +6368,11 @@ function renderAccuracyTable() {
   // Respects the same model-checkbox selection and isolate/pin forecast-age
   // filters as the map so the table always matches what's plotted --
   // deselecting models narrows the rows, isolating one forecast age narrows
-  // the columns.
-  const activeCapture = state.isolatedCapture ?? state.pinnedCapture;
+  // the columns. T+1 is this table's reference column, so selecting it
+  // keeps every forecast column and highlights T+1's header instead.
+  const selectedCapture = state.isolatedCapture ?? state.pinnedCapture;
+  const actualSelected = selectedCapture === ACTUAL_CAPTURE;
+  const activeCapture = actualSelected ? null : selectedCapture;
 
   const seriesByModel = {};
   (HISTORY.points_by_key[key] || []).forEach(pt => {
@@ -6399,7 +6427,7 @@ function renderAccuracyTable() {
   // after every forecast column to its left, continuing the same T-axis
   // rather than inventing a separate label scheme for it.
   if (hasActualColumn) {
-    html += `<th>T+1 (actual) <button class="download-btn" type="button" data-actual="1" title="Download the real post-launch wind profile (JSON)">&#8595;</button></th>`;
+    html += `<th${actualSelected ? ' class="accuracy-selected"' : ''}>T+1 (actual) <button class="download-btn" type="button" data-actual="1" title="Download the real post-launch wind profile (JSON)">&#8595;</button></th>`;
   }
   html += '</tr></thead><tbody>';
   models.forEach(model => {

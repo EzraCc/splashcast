@@ -4,6 +4,11 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**T+1 (the HRRR analysis) is a selectable Forecast age, after T-0**
+- User: add T+1 to Forecast age so it's selectable. Once a date's analysis is published, the legend's static "Final projection" row becomes a "T+1 (HRRR analysis)" row with the same hover-isolate / click-pin as the T-x rows; before that the static row stays.
+- Selected, it's the `actual` sentinel in `state.pinnedCapture`/`isolatedCapture` (`ACTUAL_CAPTURE`) and in the link (`?capture=actual`; a literal `+` would decode as a space). No forecast has that capture, so every existing capture filter hides the forecast points, hulls and 3D paths and leaves the star, its 3D path and any real flight, with no per-view special cases. The accuracy table treats T+1 as its reference column: all forecast columns stay and the T+1 header highlights.
+- Checked in Playwright: Hutto 11-07 pin -> 0 forecast markers in 2D, the T+1 path alone in 3D, 10 table columns with T+1 highlighted, and the pin survives a reload. Hutto 12-05 (no analysis yet) keeps the static row and ignores `?capture=actual`. No page errors. Phase 2 of `.claude/plans/model-comparison.md`.
+
 **Accuracy table colour toggle: ↔ Total (as before) or ± and ° (each part graded, the worse wins)**
 - User: a toggle between absolute and direction+distance colouring, balanced so a big distance with a small turn is flagged, and so is no distance change with a big turn.
 - Balance: a turn θ moves a landing by a chord of 2·sin(θ/2) of its drift; the turns matching the distance bands (25/50/100% of the day's drift) are 14.4°/29°/60°, so direction bands are 15/30/60°. ± uses the same 25/50/100% (200 ft floor). The turn is graded in plain degrees with no floor, so a big turn on a short drift counts; n/a within 100 ft of the pad. The line that set the colour is bold. Legend, hint and "How it works" switch with it; `?acc=split` in the link.
