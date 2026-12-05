@@ -897,7 +897,13 @@ function path3dEndDrag(evt) {
     // only hover path below could ever show it.
     if (!ascentHit) {
       const hit = path3dFindDescentHit(mx, my, PATH3D_TAP_PROXIMITY_PX);
-      if (hit) {
+      // History: clicking a forecast model's path compares it (model
+      // analysis, flight-analysis.js) -- its delta arrows show only then.
+      if (hit && state.mode === 'byHistory' && MODEL_LABELS[hit.model] && hit.faRole !== 'f1' && typeof faPickModel === 'function') {
+        hideTooltip();
+        path3dTapTooltipKey = null;
+        faPickModel(hit.model);
+      } else if (hit) {
         const key = `${hit.model}|${Math.round(hit.sx)}|${Math.round(hit.sy)}`;
         if (path3dTapTooltipKey === key) { hideTooltip(); path3dTapTooltipKey = null; }
         else { path3dShowDescentTooltip(evt, hit); path3dTapTooltipKey = key; }
@@ -963,6 +969,18 @@ function path3dLandingHitAt(mx, my, maxDist) {
   return path3dLandingHits.some(h => Math.hypot(h.sx - mx, h.sy - my) <= maxDist);
 }
 function path3dLandingTooltipHTML() {
+  // Model analysis open: field 1's landing told against field 2's.
+  if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && FLIGHT_ANALYSIS.cache) {
+    const fa = FLIGHT_ANALYSIS, c = fa.cache, ctx = c.ctx;
+    const ref = faHasReal() ? faFlight().landing.offset_from_pad_ft : c.landing1;
+    const lc = ref && c.landing2 ? landingCompare(ref, c.landing2, ctx.origin, ctx.from) : null;
+    if (!lc || !lc.sim) return '';
+    const n1 = faFieldLabel(fa.f1), n2 = faFieldLabel(fa.f2);
+    return [`<div class="tt-row"><b>Landing</b> (from the ${ctx.from})</div>`,
+      `<div class="tt-row"><b style="color:${faFieldColor(fa.f2)}">${n2}</b> ${landingPolarText(lc.sim, ctx.from)}</div>`,
+      `<div class="tt-row"><b style="color:${faFieldColor(fa.f1)}">${n1}</b> ${landingPolarText(lc.real, ctx.from)}</div>`,
+      `<div class="tt-row">${n1} went ${landingSplitText(lc, true)}; ${Math.round(lc.pos).toLocaleString()} ft apart</div>`].join('');
+  }
   const rf = activeRealFlight();
   if (!rf) return '';
   const lc = realFlightLandingCompare(rf);
@@ -1252,6 +1270,16 @@ function renderDescent3D() {
       render();
       return;
     }
+    // Model analysis open (flight-analysis.js): the comparison's own paths,
+    // from its shared start, in place of the capture's ladder-altitude ones.
+    if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && typeof faPaths3D === 'function' && faVariant()) {
+      const faPaths = faPaths3D();
+      if (faPaths.length) {
+        path3dShowCanvas();
+        path3dDrawScene(faPaths, FLIGHT_ANALYSIS.cache.ctx.startFt, null);
+        return;
+      }
+    }
     const activeCapture = state.isolatedCapture ?? state.pinnedCapture;
     const pathsRaw = historyPathsForCapture(activeCapture, state.timeMinutes, state.deploy, altFt);
     paths = pathsRaw.filter(p => state.selectedModels === null || state.selectedModels.has(p.model));
@@ -1351,7 +1379,9 @@ function path3dDrawScene(paths, altFt, ascentMean) {
   // ascentMeanApogeeFt()'s own comment for why a mean rather than picking
   // one model arbitrarily.
   const railShift = ascentMean || railShiftFt(altFt);
+  const faOpen3D = typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && FLIGHT_ANALYSIS.cache && state.mode === 'byHistory';
   function shiftForModel(model) {
+    if (faOpen3D) return faShift3D(); // every analysis path starts at its shared start
     // 'real_flight' shifts by THIS flight's own real/estimated apogee
     // offset (app.js's activeRealFlight()) -- a real rocket's own boost
     // drift, not the generic rail-angle dial or any forecast model's sim
@@ -1375,7 +1405,7 @@ function path3dDrawScene(paths, altFt, ascentMean) {
   const maxZ = Math.max(1, altFt);
   // Flight analysis (flight-analysis.js): the real GPS track is drawn too,
   // in the unshifted pad-relative frame, so it counts toward the bounds.
-  const faTrack = (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && state.mode === 'byHistory') ? FLIGHT_ANALYSIS.data.track : null;
+  const faTrack = (faOpen3D && faHasReal()) ? FLIGHT_ANALYSIS.data.track : null;
   if (faTrack) faTrack.forEach(p => { maxXY = Math.max(maxXY, Math.abs(p[2]), Math.abs(p[3])); }); // configured-pad ft: see toScreenAbs()
   paths.forEach(p => {
     const shift = shiftForModel(p.model);
@@ -1513,7 +1543,7 @@ function path3dDrawScene(paths, altFt, ascentMean) {
         path3dDrawGroundApogeeMarker(toScreen, p.model, ascentApogeeFt(ascentPath));
       }
     });
-  } else {
+  } else if (!(faOpen3D && faFlight())) {
     path3dDrawBoostLine(toScreen, toScreenPath, altFt);
   }
 
@@ -1550,12 +1580,25 @@ function path3dDrawScene(paths, altFt, ascentMean) {
     }
   });
 
-  if (faTrack) path3dDrawFlightAnalysis(toScreenAbs, maxXY, rect.width, rect.height);
+  if (faOpen3D) {
+    const flight = faFlight();
+    if (flight) path3dDrawRealFlightMarkers(toScreenAbs, null, flight);
+    const f2 = paths.find(p => p.faRole === 'f2');
+    const end = f2 && f2.path[f2.path.length - 1];
+    const sh = faShift3D();
+    if (end) { const [sx, sy] = toScreen(end.x_ft + sh.x, end.y_ft + sh.y, end.alt_ft); path3dLandingHits.push({ kind: 'sim', sx, sy }); }
+    const f1 = paths.find(p => p.faRole === 'f1');
+    const end1 = f1 && f1.path[f1.path.length - 1];
+    if (end1) { const [sx, sy] = toScreen(end1.x_ft + sh.x, end1.y_ft + sh.y, end1.alt_ft); path3dLandingHits.push({ kind: 'sim', sx, sy }); }
+    path3dDrawFlightAnalysis(toScreenAbs, maxXY, rect.width, rect.height);
+  }
 
   // Drawn LAST -- on top of the ground plane, axes, and every model's own
   // path/apogee marker, so it's never occluded by any of them regardless
   // of orbit angle.
-  path3dDrawApogeeLabel(toScreenPath, altFt);
+  // Model analysis: at the analysis's shared start (past a coast, not apogee).
+  if (faOpen3D) path3dDrawApogeeLabel(toScreenPathFor(faShift3D()), altFt, FLIGHT_ANALYSIS.cache.ctx.from === 'sim start' ? 'Sim start' : 'Apogee');
+  else path3dDrawApogeeLabel(toScreenPath, altFt);
 }
 
 // Flight analysis overlay: the real GPS track (solid, real-flight pink) and
@@ -1573,30 +1616,33 @@ function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
   const V = faVariant();
   const hover = FLIGHT_ANALYSIS.hoverBand;
   faArrowHits = [];
+  if (!V) return;
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  // With a smoothed variant selected, the raw fixes stay visible as a thin
-  // faint line under the smoothed track, so the removed swing is visible.
-  if (V.xy) {
-    ctx.strokeStyle = REAL_FLIGHT_COLOR; ctx.lineWidth = 1; ctx.globalAlpha = 0.35;
+  if (faHasReal()) {
+    // With a smoothed variant selected, the raw fixes stay visible as a thin
+    // faint line under the smoothed track, so the removed swing is visible.
+    if (V.xy) {
+      ctx.strokeStyle = REAL_FLIGHT_COLOR; ctx.lineWidth = 1; ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      d.track.forEach((p, k) => {
+        const [sx, sy] = toScreen(p[2], p[3], p[1]);
+        if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      });
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = REAL_FLIGHT_COLOR; ctx.lineWidth = 2;
     ctx.beginPath();
     d.track.forEach((p, k) => {
-      const [sx, sy] = toScreen(p[2], p[3], p[1]);
+      const [x, y] = faXY(k);
+      const [sx, sy] = toScreen(x, y, p[1]);
       if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      // Hover label for the GPS track itself (it had none, even between arrows).
+      path3dHitPoints.push({ sx, sy, model: 'gps_track', alt_ft: p[1], x_ft: x, y_ft: y, t_s: p[0] - d.track[0][0], sats: p[4] });
     });
     ctx.stroke();
-    ctx.globalAlpha = 1;
   }
-  ctx.strokeStyle = REAL_FLIGHT_COLOR; ctx.lineWidth = 2;
-  ctx.beginPath();
-  d.track.forEach((p, k) => {
-    const [x, y] = faXY(k);
-    const [sx, sy] = toScreen(x, y, p[1]);
-    if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
-    // Hover label for the GPS track itself (it had none, even between arrows).
-    path3dHitPoints.push({ sx, sy, model: 'gps_track', alt_ft: p[1], x_ft: x, y_ft: y, t_s: p[0] - d.track[0][0], sats: p[4] });
-  });
-  ctx.stroke();
   if (FLIGHT_ANALYSIS.showDeltas === false) { ctx.restore(); return; }
   // True map scale (user, 2026-12-04): an arrow is the band's delta in feet,
   // in the same frame as the track and the sim path, even when that makes it
@@ -1605,7 +1651,7 @@ function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
   const scale = 1;
   const pin = FLIGHT_ANALYSIS.pinBand;
   V.bands.forEach((b, i) => {
-    const [dx, dy] = b.models.actual.delta;
+    const [dx, dy] = b.models.cmp.delta;
     const [ax, ay] = b.anchor;
     const [x0, y0] = toScreen(ax, ay, b.bottom);
     const [x1, y1] = toScreen(ax + dx * scale, ay + dy * scale, b.bottom);
@@ -1613,7 +1659,7 @@ function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
     const on = i === hover || i === pin;
     const pinned = i === pin;
     ctx.globalAlpha = b.gap ? 0.5 : 1;
-    ctx.strokeStyle = ctx.fillStyle = faErrColor(b.models.actual.err_mph);
+    ctx.strokeStyle = ctx.fillStyle = faErrColor(b.models.cmp.err_mph);
     ctx.lineWidth = on ? 4 : 2;
     ctx.setLineDash(b.gap ? [4, 3] : []);
     // Halo under every arrow (light, or dark in dark mode to match the
@@ -1642,7 +1688,8 @@ function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
   ctx.globalAlpha = 1;
   ctx.font = '12px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  const label = `\u0394 arrows to map scale (flight minus sim per ${d.band_ft} ft; dashed = GPS gap; click to pin) \u00b7 track: ${V.label}`;
+  const fa = FLIGHT_ANALYSIS;
+  const label = `\u0394 arrows to map scale (${faFieldLabel(fa.f1)} minus ${faFieldLabel(fa.f2)} per ${MC_BAND_FT} ft${faHasReal() ? '; dashed = GPS gap' : ''}; click to pin)${faHasReal() ? ` \u00b7 track: ${V.label}` : ''}`;
   // Top left, under the view buttons: the bottom-left corner holds the
   // compass.
   const tw = ctx.measureText(label).width;
@@ -1719,7 +1766,7 @@ function path3dDrawRealFlightMarkers(toScreen, toScreenPath, flight) {
 // ascentMeanApogeeFt()'s own comment), since real per-model apogees sit
 // close enough together that per-model labels would just stack
 // unreadably on top of each other for little real information gained.
-function path3dDrawApogeeLabel(toScreenPath, altFt) {
+function path3dDrawApogeeLabel(toScreenPath, altFt, word = 'Apogee') {
   const ctx = path3dCtx;
   const [ax, ay] = toScreenPath(0, 0, altFt);
   // Nearest 10ft, not nearest 1ft -- requested directly ("~5,280', round
@@ -1732,7 +1779,7 @@ function path3dDrawApogeeLabel(toScreenPath, altFt) {
   // precision of an average that's already smoothing over that spread.
   // Position (toScreenPath above) stays exact -- only the printed number
   // rounds, so the label still lands visually on the real marker point.
-  const text = `Apogee ${(Math.round(altFt / 10) * 10).toLocaleString()} ft`;
+  const text = `${word} ${(Math.round(altFt / 10) * 10).toLocaleString()} ft`;
 
   ctx.save();
   ctx.font = `600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
@@ -1883,6 +1930,13 @@ function path3dDrawPath(p, toScreen, altFt, railShift) {
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = 1.75;
+  // Model analysis: the compared pair heavy, the capture's other models faint
+  // (still clickable); field 1 dashed when it's the same model as field 2.
+  if (p.faRole === 'other') { ctx.globalAlpha = 0.4; ctx.lineWidth = 1.25; }
+  else if (p.faRole) {
+    ctx.lineWidth = 2.75;
+    if (p.faRole === 'f1' && FLIGHT_ANALYSIS.f2.kind === 'forecast' && FLIGHT_ANALYSIS.f2.model === p.model) ctx.setLineDash([7, 4]);
+  }
   // Dashed, deliberately, for 'real_flight' only: this line is a wind-drift
   // simulation end to end, same physics as every other model's own path,
   // but unlike a forecast/'actual' path (where that IS the real point, a
@@ -1912,7 +1966,7 @@ function path3dDrawPath(p, toScreen, altFt, railShift) {
     // comment), so it cancels out of a PAD-relative distance by
     // construction, same as it cancels out of the boost line's own start-
     // to-end geometry.
-    path3dHitPoints.push({ sx, sy, model: p.model, alt_ft: pt.alt_ft, x_ft: pt.x_ft + railShift.x, y_ft: pt.y_ft + railShift.y });
+    path3dHitPoints.push({ sx, sy, model: p.model, faRole: p.faRole, alt_ft: pt.alt_ft, x_ft: pt.x_ft + railShift.x, y_ft: pt.y_ft + railShift.y });
   });
   ctx.stroke();
 

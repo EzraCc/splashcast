@@ -162,9 +162,10 @@
     },
     {
       "id": "fa-bands",
-      "title": "Flight analysis: bands",
-      "summary": "Real GPS drift vs the sim, band by band. Each band's Δ is error that started in that band.",
+      "title": "Model analysis: bands",
+      "summary": "Field 1 (real flight, T+1 or a forecast) vs field 2's sim, band by band. Each band's Δ is error that started in that band.",
       "body": [
+        "Two sims (T+1 vs a forecast, or two forecast ages): both run from the same start at the same rates, so each band's Δ is only the two winds' difference across it, and the band Δs add up exactly to the landing gap. The rest of this section is about a real flight against a sim.",
         "The descent is cut into 250 ft bands. In each band the sim restarts from the flight's GPS position and velocity at every fix and runs for the real time to the next fix, against the HRRR analysis wind blended to the launch time.",
         "So a band's Δ is error that entered there, not error carried down from above. That's why the band Δs don't add up to the landing Δ, which also carries forward position and velocity errors, plus the stretch from apogee to the first good GPS fix.",
         {"terms": [
@@ -180,7 +181,7 @@
     },
     {
       "id": "fa-smoothing",
-      "title": "Flight analysis: track smoothing",
+      "title": "Model analysis: track smoothing",
       "summary": "Swing under the canopy can be smoothed out of the track, but only where it's clearly there.",
       "body": [
         "Order: raw 1 Hz fixes → smoothed 1 Hz track → 250 ft bands. Smoothing works on the fixes; the bands are cut afterwards from whichever track is selected. Altitudes are never smoothed.",

@@ -1798,6 +1798,15 @@
   .fa-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
   .fa-title { font-size: 1.15rem; font-weight: 700; color: var(--text-primary); }
   .fa-sub { color: var(--text-secondary); font-size: 0.85rem; margin-top: 2px; }
+  /* Model analysis fields: field 2 "compared to" field 1, plus swap. */
+  .fa-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
+  .fa-field { display: inline-flex; align-items: center; gap: 4px; }
+  .fa-field-swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+  .fa-field select { border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); padding: 3px 6px; font: inherit; font-size: 0.85rem; }
+  .fa-field-l { color: var(--text-secondary); font-size: 0.85rem; }
+  .fa-swap { border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); padding: 2px 8px; cursor: pointer; font-size: 1rem; line-height: 1.2; }
+  .fa-swap:disabled { opacity: 0.4; cursor: not-allowed; }
+  .fa-open-history { margin-top: 10px; }
   .fa-close, .fa-csv, .fa-kml {
     font: inherit; font-size: 0.85rem; padding: 4px 10px; border-radius: 6px; cursor: pointer;
     border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary);

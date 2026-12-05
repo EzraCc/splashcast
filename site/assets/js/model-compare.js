@@ -180,14 +180,16 @@ function mcRealVsModel(data, variantKey, profile, elevFt = mcSiteElevFt(), lat =
 //   startFt   altitude the sims start at (AGL)
 //   phases    [[groundRateFtps, segTop, segBottom], ...] (dual: drogue then main)
 //   startVel  [vx, vy] ft/s at startFt (apogee / sim-start velocity)
+//   startVelCmp  the compared sim's, when it differs (past a coast each sim
+//             starts moving with its own wind there); default startVel
 //   origin    {x, y} ft from the pad where both start (the band anchors are
 //             the reference sim's position at each band's bottom edge)
 // Returns {bands, totals: {cmp}, landing: {ref, cmp}} with `real` = the
 // reference sim's drift per band and models.cmp.sim = the compared one's.
 function mcSimVsSim(refProfile, cmpProfile, params, elevFt = mcSiteElevFt(), lat = mcLat()) {
-  const { startFt, phases, startVel = [0, 0], origin = { x: 0, y: 0 } } = params;
+  const { startFt, phases, startVel = [0, 0], startVelCmp = startVel, origin = { x: 0, y: 0 } } = params;
   const groundRho = airDensityRatio(elevFt / FT_PER_M);
-  let vRef = startVel, vCmp = startVel;
+  let vRef = startVel, vCmp = startVelCmp;
   const pos = [origin.x, origin.y], posCmp = [origin.x, origin.y];
   const rows = [], simByBottom = new Map();
   for (const [pTop, pBot] of mcBandPieces(startFt, 0)) {

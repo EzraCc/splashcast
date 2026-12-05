@@ -26,7 +26,7 @@ real − T-x = (real − T+1) [sim/physics error] + (T+1 − T-x) [forecast erro
       - real vs sim: the per-fix restart method, ported from flight_analysis.py's span sim,
         using the analysis file's track/spans;
       - parity check: client real-vs-T+1 must match the pipeline's `actual` member.
-- [ ] 4. UI: field 1 ("compared to": Real flight | T+1 | T-x, same model as field 2 by default)
+- [x] 4. UI: field 1 ("compared to": Real flight | T+1 | T-x, same model as field 2 by default)
       plus field 2 driven by the existing controls (Forecast age row + clicked model path; T+1
       forces the HRRR analysis). Swap button; f1 == f2 not allowed. "Flight analysis" becomes
       "Model analysis, compared to [field 1]". 3D per-band delta arrows hidden until a model
@@ -53,6 +53,10 @@ real − T-x = (real − T+1) [sim/physics error] + (T+1 − T-x) [forecast erro
 - Analysis opened from a real flight: every sim in it (T+1, forecasts) uses that flight's sim-start
   altitude, measured rates, start velocity and descent time, even when neither field is the flight
   itself. Opened from the History panel (no flight): the current altitude/rate/time settings.
+
+- Model analysis 3D: paths drawn from the analysis's shared start (not the ladder altitude); the
+  track-smoothing table stays T+1-based (pipeline output); two-sim landings come from the band run so
+  bands and summary agree (2026-12-05).
 
 ## Detours
 - 2026-12-05: before starting, merged page-text-specs, burn-ban-popup-flag, hrrr-from-repo to

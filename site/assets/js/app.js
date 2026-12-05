@@ -1617,6 +1617,22 @@ function buildTimeLegend() {
       projectionRow.innerHTML = `${shapeSwatchSVG('star', PROJECTION_MARKER_COLOR)}<span>Final projection (once recorded)</span>`;
     }
     el.appendChild(projectionRow);
+    // Model analysis without a flight (or with the pinned one): compare a
+    // forecast against T+1 or another forecast age, band by band.
+    if (typeof faOpen === 'function' && (hasActualCapture() || HISTORY.captures.length > 1)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fa-open-btn fa-open-history';
+      btn.textContent = 'Model analysis';
+      btn.title = 'Compare the pinned forecast (or a model path clicked in 3D) with T+1 or another forecast age, band by band';
+      btn.addEventListener('click', evt => {
+        evt.stopPropagation();
+        const idx = pinnedRealFlightIndex;
+        if (idx !== null) faCheckAvailable(REAL_FLIGHTS[idx]).then(ok => faOpen(ok ? idx : null));
+        else faOpen(null);
+      });
+      el.appendChild(btn);
+    }
     if (REAL_FLIGHTS.length) {
       const label = REAL_FLIGHTS.length > 1 ? `Real flights (${REAL_FLIGHTS.length})` : 'Real flight';
       const realFlightRow = document.createElement('div');
@@ -6646,16 +6662,20 @@ function buildPermalinkParams(includeDate) {
   if (pinnedRealFlightIndex !== null && REAL_FLIGHTS[pinnedRealFlightIndex]) {
     if (dateSelect.value) p.set('date', dateSelect.value);
     p.set('flight', realFlightUrlKey(REAL_FLIGHTS[pinnedRealFlightIndex]));
-    if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS) {
-      p.set('analysis', '1');
-      const fa = FLIGHT_ANALYSIS;
-      if (fa.variant !== (fa.data.default_variant || 'raw')) p.set('track', fa.variant);
-      if (fa.showDeltas === false) p.set('deltas', '0');
-      if (fa.pinBand !== null) {
-        const b = fa.data.variants[fa.variant].bands[fa.pinBand];
-        if (b) p.set('band', b.top);
-      }
-    }
+  }
+  // An open model analysis: its two fields (f1=real|actual|<capture>:<model>),
+  // Track, pinned band and arrow toggle.
+  if (state.mode === 'byHistory' && typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS) {
+    const fa = FLIGHT_ANALYSIS;
+    if (dateSelect.value) p.set('date', dateSelect.value);
+    p.set('analysis', '1');
+    p.set('f1', faFieldKey(fa.f1));
+    p.set('f2', faFieldKey(fa.f2));
+    if (fa.data && fa.variant !== (fa.data.default_variant || 'raw')) p.set('track', fa.variant);
+    if (fa.showDeltas === false) p.set('deltas', '0');
+    const V = fa.pinBand !== null ? faVariant() : null;
+    const b = V && V.bands[fa.pinBand];
+    if (b) p.set('band', b.top);
   }
   // Editable rate (see buildRateEditor()) -- emitted only when it differs
   // from the 'fast' default, same convention as altmin/altmax above. Prefers
@@ -6688,7 +6708,14 @@ function applyUrlRealFlight() {
   if (urlFlightApplied) return;
   urlFlightApplied = true;
   const key = URL_PARAMS.get('flight');
-  if (!key) return;
+  const band = URL_PARAMS.has('band') ? Number(URL_PARAMS.get('band')) : null;
+  const faOpts = () => ({ variant: URL_PARAMS.get('track'), bandTop: Number.isFinite(band) ? band : null, showDeltas: URL_PARAMS.get('deltas') !== '0',
+                          f1: faParseField(URL_PARAMS.get('f1')), f2: faParseField(URL_PARAMS.get('f2')) });
+  if (!key) {
+    // A model analysis with no flight (two sims).
+    if (URL_PARAMS.get('analysis') === '1' && typeof faOpen === 'function' && state.mode === 'byHistory') faOpen(null, faOpts());
+    return;
+  }
   const i = REAL_FLIGHTS.findIndex(f => realFlightUrlKey(f) === key);
   if (i < 0) { console.warn(`?flight=${key}: no real flight with that launch time on this date`); return; }
   if (pinnedRealFlightIndex === i) return;
@@ -6697,12 +6724,14 @@ function applyUrlRealFlight() {
   const evt = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 3 };
   activateRealFlight(i, evt, realFlightAvoidPoints(REAL_FLIGHTS[i]));
   if (URL_PARAMS.get('analysis') === '1' && typeof faOpen === 'function') {
-    const band = URL_PARAMS.has('band') ? Number(URL_PARAMS.get('band')) : null;
     // Only flights with a descent GPS track have an analysis file (no-GPS and
     // Fluctus flights don't): check first, as the box's own button does.
+    // Without one, the fields still open as two sims from the flight's date.
     faCheckAvailable(REAL_FLIGHTS[i]).then(ok => {
-      if (ok) faOpen(i, { variant: URL_PARAMS.get('track'), bandTop: Number.isFinite(band) ? band : null, showDeltas: URL_PARAMS.get('deltas') !== '0' });
-      else console.warn(`?analysis=1: no analysis published for flight ${key}`);
+      const o = faOpts();
+      if (!ok && o.f1 && o.f1.kind === 'real') o.f1 = null;
+      faOpen(ok ? i : null, o);
+      if (!ok) console.warn(`?analysis=1: no analysis published for flight ${key}`);
     });
   }
 }
@@ -6894,6 +6923,9 @@ function render() {
     // anyway (showTooltip()'s whenPart is empty for byAltitude regardless).
     ordered.forEach(zone => drawZone(zone, ALT_COLORS_HEX[zone.altitude] || zoneBaseColor, nearestPublishedHour(state.timeMinutes)));
   } else if (state.mode === 'byHistory') {
+    // An open model analysis follows the Forecast age pin and (without a
+    // flight) the altitude/rate/time controls -- before 3D redraws from it.
+    if (typeof faOnRender === 'function') faOnRender();
     renderHistory();
     renderAccuracyTable();
   } else {

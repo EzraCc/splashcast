@@ -1,23 +1,36 @@
-// Flight analysis: fix-by-fix descent deltas for one real GPS-tracked
-// flight (pipeline/flight_analysis.py, built from the flight's standard KML
-// with `analyze_real_flight.py kml ... --analysis`). Each 250 ft band compares
-// the real GPS motion with the descent sim restarted from the real position
-// and velocity at each fix, against the HRRR analysis ("actual") wind. Only
-// flights with a descent GPS track have one: the "Flight analysis" button in
-// the real-flight box only appears when the file is there, and the file is
-// fetched only when someone asks for it.
+// Model analysis (was "Flight analysis"; .claude/plans/model-comparison.md):
+// per-250 ft band deltas between two fields --
+//   field 2: the forecast being judged, a capture (T-7..T-0, or T+1, the
+//            HRRR analysis) and a model; kept in step with the Forecast age
+//            legend (state.pinnedCapture) and with clicking a model path in 3D;
+//   field 1: what it's compared to -- the real flight (opened from one), T+1,
+//            or another T-x model.
+// Real flight vs a model: the per-fix restart (model-compare.js
+// mcRealVsModel(), a port of pipeline/flight_analysis.py) over the flight's
+// analysis file (built with `analyze_real_flight.py kml ... --analysis`,
+// fetched only when asked for). Two sims: mcSimVsSim() band by band.
 //
-// While open: the page switches to the 3D view, time is the flight's own,
-// the day-long weather panel and forecast accuracy table hide (they don't
-// apply to one flight), and this section shows collapsible panels in their
-// place. descent3d.js draws the GPS track and the per-band error arrows
-// from FLIGHT_ANALYSIS. Close returns everything to normal.
+// Every sim in one analysis shares a start (faCtx()): opened from a real
+// flight, that flight's sim start (apogee, or past a coast), measured rates,
+// start velocity and descent time, whichever fields are picked; opened from
+// the History panel, the current altitude, rate, deploy and time.
+//
+// While open: the page switches to the 3D view, the day-long weather panel
+// and forecast accuracy table hide, and this section shows collapsible
+// panels in their place. descent3d.js draws the comparison's paths (and the
+// GPS track) and the per-band arrows from FLIGHT_ANALYSIS. Close returns
+// everything to normal.
 //
 // Globals from app.js: REAL_FLIGHTS, pinnedRealFlightIndex, render(),
-// fetchData(), REAL_FLIGHT_COLOR, realFlightBox; from descent3d.js:
-// renderDescent3D().
+// REAL_FLIGHT_COLOR, realFlightBox, HISTORY, state, MODEL_LABELS,
+// MODEL_COLORS_HEX, MODEL_LEGEND_ORDER, ACTUAL_CAPTURE, leadDaysLabel(),
+// landingCompare(); from model-compare.js: mcProfileFor(), mcRealVsModel(),
+// mcSimVsSim(), mcAnalysisMinutes(); from descent3d.js: renderDescent3D().
 
-let FLIGHT_ANALYSIS = null; // { flightIdx, data, hoverBand } while open
+// { flightIdx (null without a flight), data (the analysis file, null
+//   without a flight), f1, f2, variant, hoverBand, pinBand, showDeltas,
+//   cache } while open
+let FLIGHT_ANALYSIS = null;
 const faAvailability = new Map(); // analysis path -> Promise<boolean>
 
 const FA_MPH_PER_FTPS = 3600 / 5280;
@@ -34,20 +47,138 @@ const FA_RAMP_DARK = ['#1757ac', '#2370cd', '#338ced', '#6aabf1', '#b6d5f8'];
 const FA_SIM_LIGHT = '#a88700';
 const FA_SIM_DARK = '#b89400';
 
-// The selected track version (raw or one of the smoothed variants from
-// descent_smoothing.py). Every display reads bands/spans/sims through this,
-// so switching the buttons changes all of them together.
-function faVariant() {
-  const fa = FLIGHT_ANALYSIS;
-  return fa ? fa.data.variants[fa.variant] : null;
+// --- fields ------------------------------------------------------------------
+// A field is {kind: 'real'} | {kind: 'actual'} | {kind: 'forecast', capture, model}.
+function faFieldKey(f) {
+  return !f ? '' : f.kind === 'forecast' ? `${f.capture}:${f.model}` : f.kind;
 }
+function faParseField(str) {
+  if (!str) return null;
+  if (str === 'real' || str === 'actual') return { kind: str };
+  const [capture, model] = str.split(':');
+  return capture && model ? { kind: 'forecast', capture, model } : null;
+}
+function faSameField(a, b) { return faFieldKey(a) === faFieldKey(b); }
+// Models with wind profiles in a capture, in Model-legend order.
+function faCaptureModels(capture) {
+  const byHour = HISTORY?.wind_profiles_by_capture?.[capture];
+  if (!byHour) return [];
+  const have = new Set(Object.values(byHour).flatMap(h => Object.keys(h)));
+  return MODEL_LEGEND_ORDER.filter(m => have.has(m));
+}
+function faFieldLabel(f) {
+  if (!f) return '';
+  if (f.kind === 'real') return 'Flight';
+  if (f.kind === 'actual') return 'T+1';
+  return `${MODEL_LABELS[f.model] || f.model.toUpperCase()} ${leadDaysLabel(f.capture, HISTORY.target_date)}`;
+}
+// Longer form for headings: what the field is.
+function faFieldLongLabel(f) {
+  if (!f) return '';
+  if (f.kind === 'real') return 'the real flight (GPS)';
+  if (f.kind === 'actual') return 'T+1, the HRRR analysis';
+  return `${faFieldLabel(f)} (captured ${f.capture})`;
+}
+// Line colour: the flight's pink, the HRRR-analysis gold, or the model's own.
+function faFieldColor(f) {
+  if (!f) return '#888';
+  if (f.kind === 'real') return REAL_FLIGHT_COLOR;
+  if (f.kind === 'actual') return faSimColor();
+  return MODEL_COLORS_HEX[f.model] || '#888';
+}
+function faHasReal() { return !!(FLIGHT_ANALYSIS && FLIGHT_ANALYSIS.data && FLIGHT_ANALYSIS.f1.kind === 'real'); }
+function faFlight() { return FLIGHT_ANALYSIS && FLIGHT_ANALYSIS.flightIdx !== null ? REAL_FLIGHTS[FLIGHT_ANALYSIS.flightIdx] : null; }
+
+// The shared start every sim in this analysis runs from (see the header).
+// origin: where the sims start, ft from the CONFIGURED pad (descent3d.js
+// draws it with toScreenAbs()). velFor(profile): start velocity.
+function faCtx() {
+  const fa = FLIGHT_ANALYSIS;
+  const flight = faFlight();
+  const elev = DATA.descent_params.site_elev_ft;
+  if (flight && fa.data) {
+    const sp = flight.sim && flight.sim.start_point;
+    const startFt = sp ? sp.altitude_agl_ft : flight.apogee.altitude_agl_ft;
+    const origin = sp ? sp.offset_from_pad_ft : flight.apogee.offset_from_pad_ft;
+    const rates = flight.descent_rates_ground_equivalent_fps || {};
+    const mainFt = flight.main_deploy && flight.main_deploy.altitude_agl_ft;
+    const drogue = rates.drogue && rates.drogue.mean, main = rates.main && rates.main.mean;
+    const phases = drogue && main && mainFt
+      ? [[drogue, startFt, mainFt], [main, mainFt, 0]]
+      : [[main || drogue, startFt, 0]];
+    const afterCoast = flight.sim && flight.sim.start === 'after_coast';
+    const av = flight.apogee.horizontal_velocity_ftps;
+    // As the pipeline's own sim (analyze_real_flight.analyze()): past a coast
+    // the rocket moves with the wind there; at apogee, its measured velocity.
+    const velFor = profile => afterCoast ? interpWindUV(profile, startFt) : av ? [av.east, av.north] : [0, 0];
+    return { startFt, origin: { x: origin.x, y: origin.y }, phases, velFor, timeMinutes: mcAnalysisMinutes(fa.data),
+             from: sp ? 'sim start' : 'apogee', sig: `flight${fa.flightIdx}` };
+  }
+  const altFt = resolveMapAltFt();
+  const r = groundEquivalentRateFps(state.rateFps, elev);
+  const mainFt = DATA.descent_params.main_deploy_altitude_ft;
+  const phases = state.deploy === 'dual' ? [[r.drogue, altFt, mainFt], [r.main, mainFt, 0]] : [[r.main, altFt, 0]];
+  const shift = railShiftFt(altFt);
+  return { startFt: altFt, origin: { x: shift.x + padOffsetFt.x, y: shift.y + padOffsetFt.y }, phases, velFor: () => [0, 0],
+           timeMinutes: state.timeMinutes, from: 'apogee',
+           sig: `none|${altFt}|${state.rateFps.drogue}|${state.rateFps.main}|${state.deploy}|${state.timeMinutes}|${shift.x}|${shift.y}|${padOffsetFt.x}|${padOffsetFt.y}` };
+}
+function faProfile(f, ctx) { return f.kind === 'real' ? null : mcProfileFor(f, ctx.timeMinutes); }
+
+// One view per track variant (real flight) or one 'sim' view (two sims):
+// the variant's own track data plus the calculator's bands for the current
+// fields. Cached on the fields + start; recomputed when either changes.
+function faViews() {
+  const fa = FLIGHT_ANALYSIS;
+  if (!fa) return null;
+  const ctx = faCtx();
+  const sig = `${faFieldKey(fa.f1)}|${faFieldKey(fa.f2)}|${ctx.sig}`;
+  if (fa.cache && fa.cache.sig === sig) return fa.cache.views;
+  const p2 = faProfile(fa.f2, ctx);
+  let views = null;
+  if (p2 && fa.f1.kind === 'real' && fa.data) {
+    views = {};
+    for (const [key, v] of Object.entries(fa.data.variants)) {
+      const r = mcRealVsModel(fa.data, key, p2);
+      views[key] = Object.assign({}, v, { bands: r.bands, fixes_sim: r.fixes_sim, totals: r.totals });
+    }
+  } else if (p2) {
+    const p1 = faProfile(fa.f1, ctx);
+    if (p1) {
+      // Each sim starts at its own wind (past a coast) or the shared velocity.
+      const r = mcSimVsSim(p1, p2, { startFt: ctx.startFt, phases: ctx.phases, startVel: ctx.velFor(p1), startVelCmp: ctx.velFor(p2), origin: ctx.origin });
+      views = { sim: { key: 'sim', label: 'Sims', description: '', phases: [], spans: [], bands: r.bands, totals: r.totals, landing: r.landing } };
+    }
+  }
+  // Landing of field 2's sim (and field 1's when it's a sim), from the start.
+  const land = prof => {
+    if (!prof) return null;
+    const [x, y] = simulateDrift(prof, ctx.startFt, ctx.phases, DATA.descent_params.site_elev_ft, MC_STEP_FT, ctx.velFor(prof), SITE_GEOMETRY.site_lat);
+    return { x: ctx.origin.x + x, y: ctx.origin.y + y };
+  };
+  // Two sims: the landings from the band run itself, so the band deltas add
+  // up to the gap exactly (a separate full sim slices the descent a little
+  // differently). Real flight: field 2's full sim from the start.
+  const simLand = views && views.sim ? views.sim.landing : null;
+  fa.cache = { sig, views, ctx, landing2: simLand ? simLand.cmp : land(p2), landing1: fa.f1.kind === 'real' ? null : simLand ? simLand.ref : null };
+  return views;
+}
+// The selected view: the chosen track variant (real flight) or the sim view.
+// Every display reads bands/spans/sims through this, so switching fields or
+// the Track buttons changes all of them together.
+function faVariant() {
+  const views = faViews();
+  if (!views) return null;
+  return views[FLIGHT_ANALYSIS.variant] || views.sim || null;
+}
+function faAllViews() { const v = faViews(); return v ? Object.values(v) : []; }
 // (x, y) of track fix k in the selected variant (raw x/y when unsmoothed).
 function faXY(k) {
   const v = faVariant(), tr = FLIGHT_ANALYSIS.data.track[k];
   return v && v.xy ? v.xy[k] : [tr[2], tr[3]];
 }
 function faSetVariant(key) {
-  if (!FLIGHT_ANALYSIS || FLIGHT_ANALYSIS.variant === key || !FLIGHT_ANALYSIS.data.variants[key]) return;
+  if (!FLIGHT_ANALYSIS || !FLIGHT_ANALYSIS.data || FLIGHT_ANALYSIS.variant === key || !FLIGHT_ANALYSIS.data.variants[key]) return;
   FLIGHT_ANALYSIS.variant = key;
   FLIGHT_ANALYSIS.hoverBand = null;
   faRenderPanels();
@@ -112,8 +243,8 @@ function faDecorateRealFlightBox() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'fa-open-btn';
-    btn.textContent = 'Flight analysis';
-    btn.title = 'Where along the descent the model differed from the real flight (local GPS analysis)';
+    btn.textContent = 'Model analysis';
+    btn.title = 'Where along the descent a forecast or the HRRR analysis differed from this flight, band by band';
     btn.addEventListener('click', evt => { evt.stopPropagation(); faOpen(idx); });
     // Right under the title: the box can be taller than the window (it's
     // fixed-position), so a button at the bottom could be out of reach.
@@ -122,22 +253,56 @@ function faDecorateRealFlightBox() {
   });
 }
 
-// opts (from a shared link, see applyUrlRealFlight() in app.js): variant =
-// Track key to select, bandTop = top ft of the band to pin.
-async function faOpen(idx, opts = {}) {
-  const flight = REAL_FLIGHTS[idx];
-  const path = faAnalysisPath(flight);
-  let data;
-  try {
-    data = await (await fetch(path, { cache: 'no-cache' })).json();
-  } catch (e) {
-    console.error('flight analysis load failed', e);
-    return;
+// Default field 2: the pinned forecast age (or T+1) and the first selected
+// model it has; else the latest capture.
+function faDefaultF2(modelHint) {
+  const pin = state.isolatedCapture ?? state.pinnedCapture;
+  if (pin === ACTUAL_CAPTURE && hasActualCapture()) return { kind: 'actual' };
+  const capture = (pin && HISTORY.captures.includes(pin)) ? pin : HISTORY.captures[HISTORY.captures.length - 1];
+  const models = faCaptureModels(capture);
+  const model = (modelHint && models.includes(modelHint)) ? modelHint
+    : models.find(m => state.selectedModels.has(m)) || models[0];
+  return model ? { kind: 'forecast', capture, model } : null;
+}
+// Default field 1: the flight, else T+1, else the same model one capture later.
+function faDefaultF1(f2, withFlight) {
+  if (withFlight) return { kind: 'real' };
+  if (hasActualCapture() && !(f2 && f2.kind === 'actual')) return { kind: 'actual' };
+  if (f2 && f2.kind === 'forecast') {
+    const later = HISTORY.captures.filter(c => c > f2.capture && faCaptureModels(c).includes(f2.model));
+    if (later.length) return { kind: 'forecast', capture: later[later.length - 1], model: f2.model };
   }
-  if (!data.variants) { console.error('flight analysis file predates smoothing variants: re-run analyze_real_flight.py --analysis'); return; }
-  const variant = opts.variant && data.variants[opts.variant] ? opts.variant : (data.default_variant || 'raw');
-  const pinIdx = opts.bandTop == null ? -1 : data.variants[variant].bands.findIndex(b => b.top === opts.bandTop);
-  FLIGHT_ANALYSIS = { flightIdx: idx, data, hoverBand: null, pinBand: pinIdx >= 0 ? pinIdx : null, variant, showDeltas: opts.showDeltas !== false };
+  return null;
+}
+
+// Opens the analysis. idx: a real flight with an analysis file (fetched), or
+// null for two sims with no flight (opened from the History panel or a 3D
+// path click). opts (also from a shared link, see applyUrlRealFlight()):
+// variant = Track key, bandTop = top ft of the band to pin, showDeltas,
+// f1/f2 = fields, model = field 2's model (a clicked path).
+async function faOpen(idx, opts = {}) {
+  if (!HISTORY) return;
+  let data = null;
+  if (idx !== null && idx !== undefined) {
+    try {
+      data = await (await fetch(faAnalysisPath(REAL_FLIGHTS[idx]), { cache: 'no-cache' })).json();
+    } catch (e) {
+      console.error('model analysis load failed', e);
+      return;
+    }
+    if (!data.variants) { console.error('analysis file predates smoothing variants: re-run analyze_real_flight.py --analysis'); return; }
+  } else idx = null;
+  // A real flight with no published T+1 yet compares with the latest forecast.
+  const f2 = opts.f2 || (data && hasActualCapture() && !opts.model ? { kind: 'actual' } : faDefaultF2(opts.model));
+  const f1 = opts.f1 || faDefaultF1(f2, !!data);
+  if (!f1 || !f2 || faSameField(f1, f2)) { console.warn('model analysis: nothing to compare on this date'); return; }
+  const variant = data ? (opts.variant && data.variants[opts.variant] ? opts.variant : (data.default_variant || 'raw')) : 'sim';
+  FLIGHT_ANALYSIS = { flightIdx: idx, data, f1, f2, hoverBand: null, pinBand: null, variant, showDeltas: opts.showDeltas !== false, cache: null };
+  const V = faVariant();
+  if (!V) { FLIGHT_ANALYSIS = null; console.warn('model analysis: no wind profile for one of the fields'); return; }
+  const pinIdx = opts.bandTop == null ? -1 : V.bands.findIndex(b => b.top === opts.bandTop);
+  FLIGHT_ANALYSIS.pinBand = pinIdx >= 0 ? pinIdx : null;
+  faPinLegendToF2();
   faSyncDeltaToggle();
   realFlightBox.style.display = 'none';
   document.body.classList.add('fa-active');
@@ -145,8 +310,116 @@ async function faOpen(idx, opts = {}) {
   if (btn3d && mapViewMode !== '3d') btn3d.click();
   faRenderPanels();
   render(); // also writes the analysis into the URL (syncUrl)
-  if (FLIGHT_ANALYSIS.pinBand !== null) faScrollTableToPin();
+  if (FLIGHT_ANALYSIS && FLIGHT_ANALYSIS.pinBand !== null) faScrollTableToPin();
   document.getElementById('flight-analysis').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// Field 2's capture drives the Forecast age pin, so the legend, the 2D view
+// and 3D agree on what's being judged.
+function faPinLegendToF2() {
+  const fa = FLIGHT_ANALYSIS;
+  if (!fa) return;
+  state.pinnedCapture = fa.f2.kind === 'actual' ? ACTUAL_CAPTURE : fa.f2.capture;
+  state.isolatedCapture = null;
+  if (typeof buildTimeLegend === 'function') buildTimeLegend();
+}
+// Sets a field and redraws everything. which: 'f1' | 'f2'.
+function faSetField(which, f) {
+  const fa = FLIGHT_ANALYSIS;
+  if (!fa || !f) return;
+  const other = which === 'f1' ? fa.f2 : fa.f1;
+  if (faSameField(f, other)) return;
+  if (which === 'f2' && f.kind === 'real') return; // the flight is only ever field 1
+  fa[which] = f;
+  fa.hoverBand = null; fa.pinBand = null;
+  if (fa.f1.kind !== 'real' && fa.data) fa.variant = fa.variant === 'sim' ? (fa.data.default_variant || 'raw') : fa.variant;
+  if (which === 'f2') faPinLegendToF2();
+  faRenderPanels();
+  render();
+}
+function faSwap() {
+  const fa = FLIGHT_ANALYSIS;
+  if (!fa || fa.f1.kind === 'real') return;
+  [fa.f1, fa.f2] = [fa.f2, fa.f1];
+  fa.hoverBand = null; fa.pinBand = null;
+  faPinLegendToF2();
+  faRenderPanels();
+  render();
+}
+// A model path clicked in 3D (descent3d.js): opens the analysis on it, or
+// makes it field 2 of the open one (same capture).
+function faPickModel(model) {
+  const fa = FLIGHT_ANALYSIS;
+  if (!fa) {
+    const idx = pinnedRealFlightIndex;
+    const open = withFlight => faOpen(withFlight ? idx : null, { model });
+    if (idx !== null) faCheckAvailable(REAL_FLIGHTS[idx]).then(ok => open(ok)); else open(false);
+    return;
+  }
+  const capture = fa.f2.kind === 'forecast' ? fa.f2.capture
+    : (state.pinnedCapture && state.pinnedCapture !== ACTUAL_CAPTURE ? state.pinnedCapture : HISTORY.captures[HISTORY.captures.length - 1]);
+  if (!faCaptureModels(capture).includes(model)) return;
+  faSetField('f2', { kind: 'forecast', capture, model });
+}
+// 3D paths while the analysis is open (descent3d.js renderDescent3D()), all
+// from the shared start: field 2 and every other selected model of its
+// capture (so another can be clicked; drawn faint), and field 1 when it's a
+// sim. Each carries faRole 'f1' | 'f2' | 'other'. Cached with the views.
+function faPaths3D() {
+  const fa = FLIGHT_ANALYSIS;
+  if (!fa || !faViews()) return [];
+  const key = [...state.selectedModels].sort().join(',');
+  if (fa.cache.paths3d && fa.cache.paths3dKey === key) return fa.cache.paths3d;
+  const ctx = fa.cache.ctx, elev = DATA.descent_params.site_elev_ft, lat = SITE_GEOMETRY.site_lat;
+  const mk = (f, role) => {
+    const prof = faProfile(f, ctx);
+    return prof ? { model: f.kind === 'actual' ? 'actual' : f.model, faRole: role,
+                    path: simulateDriftPath(prof, ctx.startFt, ctx.phases, elev, MC_STEP_FT, ctx.velFor(prof), lat) } : null;
+  };
+  const out = [];
+  if (fa.f2.kind === 'forecast') {
+    faCaptureModels(fa.f2.capture).forEach(m => {
+      if (m !== fa.f2.model && !state.selectedModels.has(m)) return;
+      out.push(mk({ kind: 'forecast', capture: fa.f2.capture, model: m }, m === fa.f2.model ? 'f2' : 'other'));
+    });
+  } else out.push(mk(fa.f2, 'f2'));
+  if (fa.f1.kind !== 'real') out.push(mk(fa.f1, 'f1'));
+  fa.cache.paths3d = out.filter(Boolean);
+  fa.cache.paths3dKey = key;
+  return fa.cache.paths3d;
+}
+// Where the 3D paths start, in the CURRENT-pad frame descent3d's toScreen()
+// takes (ctx.origin is from the configured pad).
+function faShift3D() {
+  const o = FLIGHT_ANALYSIS.cache.ctx.origin;
+  return { x: o.x - padOffsetFt.x, y: o.y - padOffsetFt.y };
+}
+
+// Called from app.js render(): a Forecast age row picked while the analysis
+// is open becomes field 2's capture (same model when it has one), and a
+// History-panel analysis follows the altitude/rate/time controls (its cache
+// signature changes, so the panels rebuild).
+function faOnRender() {
+  const fa = FLIGHT_ANALYSIS;
+  if (!fa || !HISTORY) return;
+  const pin = state.pinnedCapture;
+  if (pin !== null) {
+    const cur = fa.f2.kind === 'actual' ? ACTUAL_CAPTURE : fa.f2.capture;
+    if (pin !== cur) {
+      let f2 = null;
+      if (pin === ACTUAL_CAPTURE) f2 = hasActualCapture() ? { kind: 'actual' } : null;
+      else {
+        const models = faCaptureModels(pin);
+        const model = fa.f2.kind === 'forecast' && models.includes(fa.f2.model) ? fa.f2.model : models.find(m => state.selectedModels.has(m)) || models[0];
+        f2 = model ? { kind: 'forecast', capture: pin, model } : null;
+      }
+      if (f2 && !faSameField(f2, fa.f1)) { fa.f2 = f2; fa.hoverBand = null; fa.pinBand = null; fa.cache = null; }
+      else { faPinLegendToF2(); return; }
+    }
+  }
+  const before = fa.cache && fa.cache.sig;
+  faViews();
+  if (!fa.cache || fa.cache.sig !== before || !document.getElementById('fa-fields')) faRenderPanels();
 }
 
 // Drops analysis mode without touching the pin (callers are about to unpin
@@ -207,80 +480,124 @@ function faDir(dx, dy) {
   return names[Math.round(deg / 45) % 8];
 }
 
+// Field pickers: field 2 = forecast age + model; field 1 = Flight / T+1 /
+// forecast age + model. Options list only what this date has.
+function faFieldsHTML() {
+  const fa = FLIGHT_ANALYSIS;
+  const caps = [...HISTORY.captures].sort();
+  const ageOpts = (sel, withReal) => [
+    withReal && fa.data ? `<option value="real"${sel === 'real' ? ' selected' : ''}>Real flight</option>` : '',
+    hasActualCapture() ? `<option value="actual"${sel === 'actual' ? ' selected' : ''}>T+1 (HRRR analysis)</option>` : '',
+    ...caps.map(c => `<option value="${c}"${sel === c ? ' selected' : ''}>${leadDaysLabel(c, HISTORY.target_date)} (${c})</option>`),
+  ].join('');
+  const modelSel = (id, f) => f.kind !== 'forecast' ? '' :
+    `<select id="${id}" class="fa-field-model" aria-label="Model">${faCaptureModels(f.capture).map(m => `<option value="${m}"${m === f.model ? ' selected' : ''}>${MODEL_LABELS[m] || m}</option>`).join('')}</select>`;
+  const sel = f => f.kind === 'forecast' ? f.capture : f.kind;
+  return `<div class="fa-fields" id="fa-fields">
+      <span class="fa-field"><span class="fa-field-swatch" style="background:${faFieldColor(fa.f2)}"></span>
+        <select id="fa-f2-age" aria-label="Forecast being judged">${ageOpts(sel(fa.f2), false)}</select>${modelSel('fa-f2-model', fa.f2)}</span>
+      <span class="fa-field-l">compared to</span>
+      <span class="fa-field"><span class="fa-field-swatch" style="background:${faFieldColor(fa.f1)}"></span>
+        <select id="fa-f1-age" aria-label="Compared to">${ageOpts(sel(fa.f1), true)}</select>${modelSel('fa-f1-model', fa.f1)}</span>
+      <button type="button" class="fa-swap" id="fa-swap" title="${fa.f1.kind === 'real' ? 'The real flight is always compared against, not judged' : 'Swap the two'}"${fa.f1.kind === 'real' ? ' disabled' : ''}>&#8644;</button>
+    </div>`;
+}
+// A picked age (or Real/T+1) becomes a field, keeping the model when the
+// capture has it.
+function faFieldFromAge(age, prev) {
+  if (age === 'real' || age === 'actual') return { kind: age };
+  const models = faCaptureModels(age);
+  const model = prev && prev.kind === 'forecast' && models.includes(prev.model) ? prev.model
+    : (FLIGHT_ANALYSIS.f2.kind === 'forecast' && models.includes(FLIGHT_ANALYSIS.f2.model) ? FLIGHT_ANALYSIS.f2.model : models[0]);
+  return model ? { kind: 'forecast', capture: age, model } : null;
+}
+
 function faRenderPanels() {
   const fa = FLIGHT_ANALYSIS;
   const el = document.getElementById('flight-analysis');
   if (!fa) { el.style.display = 'none'; return; }
   const d = fa.data;
   const V = faVariant();
-  const flight = REAL_FLIGHTS[fa.flightIdx];
-  const bands = V.bands;
-  const m = 'actual';
-  // Re-rendering on a variant switch would otherwise snap every panel back
-  // to its default open/closed state.
+  const flight = faFlight();
+  const real = faHasReal();
   const openState = {};
   el.querySelectorAll('details.fa-panel').forEach(dt => { openState[dt.dataset.panel] = dt.open; });
   const isOpen = (key, dflt) => (key in openState ? openState[key] : dflt) ? ' open' : '';
+  el.style.display = 'block';
+  const head = `
+    <div class="fa-head">
+      <div>
+        <div class="fa-title">Model analysis</div>
+        ${faFieldsHTML()}
+      </div>
+      <div class="fa-head-actions">
+        ${flight && faKmlPath(flight) ? `<a class="fa-kml" href="${faKmlPath(flight)}" download title="Standard flight KML: GPS track, events and the T+1 sim path. Opens in Google Earth.">Download KML</a>` : ''}
+        <button type="button" class="fa-close" id="fa-close">Close analysis</button>
+      </div>
+    </div>`;
+  if (!V) {
+    el.innerHTML = head + '<p class="fa-note">No wind profile for one of these at this time. Pick another forecast age or model.</p>';
+    faBindHead(el);
+    return;
+  }
+  const bands = V.bands;
+  const m = 'cmp';
+  const ctx = fa.cache.ctx;
+  const n1 = faFieldLabel(fa.f1), n2 = faFieldLabel(fa.f2);
+  const c1 = faFieldColor(fa.f1), c2 = faFieldColor(fa.f2);
   const gapBands = bands.filter(b => b.gap).length;
   const worst = [...bands].sort((a, b) => Math.hypot(...b.models[m].delta) - Math.hypot(...a.models[m].delta)).slice(0, 3);
   const tot = V.totals[m];
-  const windHours = d.wind.hours.map(h => `${String(h).padStart(2, '0')}:00`).join('–');
-  const landingMiss = flight.delta_from_predictions.self_simulated_boost_adjusted || flight.delta_from_predictions.self_simulated_descent_only;
-  el.style.display = 'block';
-  el.innerHTML = `
-    <div class="fa-head">
-      <div>
-        <div class="fa-title">Flight analysis</div>
-        <div class="fa-sub">Launch ${flight.launch.time_local.split('.')[0]} &middot; compared with the HRRR analysis (${windHours}, blended to ${d.descent_start_local})</div>
-      </div>
-      <div class="fa-head-actions">
-        ${faKmlPath(flight) ? `<a class="fa-kml" href="${faKmlPath(flight)}" download title="Standard flight KML: GPS track, events and the sim path. Opens in Google Earth.">Download KML</a>` : ''}
-        <button type="button" class="fa-close" id="fa-close">Close analysis</button>
-      </div>
-    </div>
-    <div class="fa-variants" role="group" aria-label="GPS track version">
+  const clock = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(Math.floor(mins % 60)).padStart(2, '0')}`;
+  const startTxt = flight
+    ? `Launch ${flight.launch.time_local.split('.')[0]} &middot; every sim starts at the flight's ${ctx.from === 'sim start' ? 'sim start (end of the coast)' : 'apogee'}, ${Math.round(ctx.startFt).toLocaleString()} ft, at its measured rates; wind at ${clock(ctx.timeMinutes)}`
+    : `Both sims start at ${Math.round(ctx.startFt).toLocaleString()} ft with the current rates and deploy; wind at ${clock(ctx.timeMinutes)}`;
+  // Landing: field 1 told against field 2 (what happened, against the
+  // prediction), both from the shared start.
+  const ref = real ? flight.landing.offset_from_pad_ft : fa.cache.landing1;
+  const lc = ref && fa.cache.landing2 ? landingCompare(ref, fa.cache.landing2, ctx.origin, ctx.from) : null;
+  const landingStat = lc && lc.sim
+    ? `<div class="fa-stat"><div class="fa-stat-v">${landingSplitText(lc, true)}</div><div class="fa-stat-l">${n1}'s landing against ${n2}'s, from the ${ctx.from}<br>${Math.round(lc.pos).toLocaleString()} ft apart${landingMostlyDirection(lc) ? ', mostly the direction change' : ''}</div></div>` : '';
+  el.innerHTML = head + `
+    <div class="fa-sub">${startTxt}</div>
+    ${real ? `<div class="fa-variants" role="group" aria-label="GPS track version">
       <span class="fa-variants-l">Track</span>
       ${Object.values(d.variants).map(v => `<button type="button" class="fa-variant${v.key === fa.variant ? ' active' : ''}" data-variant="${v.key}" aria-pressed="${v.key === fa.variant}" title="${v.description}">${v.label}</button>`).join('')}
       <span class="fa-variant-desc">${V.description}${V.key !== 'raw' && !V.phases.some(p => p.applied) ? ' <b>Not applied on this flight: no phase had a significant oscillation, so this is the raw track.</b>' : ''}</span>
-    </div>
+    </div>` : ''}
 
     <details class="fa-panel" data-panel="summary"${isOpen('summary', true)}>
       <summary>Summary</summary>
       <div class="fa-body fa-summary">
         <div class="fa-stats">
-          <div class="fa-stat"><div class="fa-stat-v">${d.track.length}</div><div class="fa-stat-l">GPS fixes, ${d.descent_start_local}&ndash;${d.landed_local}</div></div>
-          <div class="fa-stat"><div class="fa-stat-v">${bands.length}</div><div class="fa-stat-l">${d.band_ft} ft bands${gapBands ? `, ${gapBands} across GPS gaps` : ''}</div></div>
-          <div class="fa-stat"><div class="fa-stat-v">${faAccPctOfDistance().slice(-1)[0].toFixed(1)}%</div><div class="fa-stat-l">accumulated &Delta; at landing, of ${Math.round(bands.reduce((t, b) => t + Math.hypot(...b.real), 0)).toLocaleString()} ft travelled</div></div>
-          <div class="fa-stat"><div class="fa-stat-v">${tot.ft.toFixed(0)} ft</div><div class="fa-stat-l">net of per-band deltas (vector sum; they partly cancel)</div></div>
-          ${landingMiss ? (() => {
-            const lc = realFlightLandingCompare(flight);
-            // The split leads, as in the real-flight box: points apart alone reads
-            // as a big miss when it's mostly a direction change.
-            return lc.sim
-              ? `<div class="fa-stat"><div class="fa-stat-v">${landingSplitText(lc, true)}</div><div class="fa-stat-l">the flight's landing vs the sim's (sim ${lc.from === 'apogee' ? 'from apogee' : lc.from === 'sim start' ? 'from the end of the coast' : 'from the rail'})<br>${Math.round(landingMiss.ft).toLocaleString()} ft apart${landingMostlyDirection(lc) ? ', mostly the direction change' : ''}</div></div>`
-              : `<div class="fa-stat"><div class="fa-stat-v">${landingMiss.ft.toFixed(0)} ft</div><div class="fa-stat-l">landing delta (points apart)</div></div>`;
-          })() : ''}
+          ${real ? `<div class="fa-stat"><div class="fa-stat-v">${d.track.length}</div><div class="fa-stat-l">GPS fixes, ${d.descent_start_local}&ndash;${d.landed_local}</div></div>` : ''}
+          <div class="fa-stat"><div class="fa-stat-v">${bands.length}</div><div class="fa-stat-l">${MC_BAND_FT} ft bands${gapBands ? `, ${gapBands} across GPS gaps` : ''}</div></div>
+          <div class="fa-stat"><div class="fa-stat-v">${faAccPctOfDistance().slice(-1)[0].toFixed(1)}%</div><div class="fa-stat-l">accumulated &Delta; at landing, of ${Math.round(bands.reduce((t, b) => t + Math.hypot(...b.real), 0)).toLocaleString()} ft ${n1} travelled</div></div>
+          <div class="fa-stat"><div class="fa-stat-v">${tot.ft.toFixed(0)} ft</div><div class="fa-stat-l">${real ? 'net of per-band deltas (vector sum; they partly cancel)' : 'net of per-band deltas (= the gap between the two landings)'}</div></div>
+          ${landingStat}
         </div>
-        <p class="fa-note">&Delta; is the flight minus the sim. Each band restarts the sim from the flight's GPS position, so a band's &Delta; is a difference that started there. Band &Delta;s don't add up to the landing &Delta;. Altitude: ${d.altitude_source}. ${specButtonHTML('fa-bands')}</p>
+        <p class="fa-note">&Delta; is ${n1} minus ${n2}. ${real
+          ? `Each band restarts ${n2}'s sim from the flight's GPS position, so a band's &Delta; is a difference that started there. Band &Delta;s don't add up to the landing &Delta;. Altitude: ${d.altitude_source}.`
+          : `Both sims run from the same start at the same rates, so each band's &Delta; is only the two winds' difference across it, and the band &Delta;s add up to the landing gap.`} ${specButtonHTML('fa-bands')}</p>
         <div class="fa-worst"><span class="fa-worst-l">Largest deltas</span>${worst.map(b =>
           `<button type="button" class="fa-chip" data-band="${bands.indexOf(b)}"><span class="fa-swatch" style="background:${faErrColor(b.models[m].err_mph)}"></span>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft &middot; ${Math.hypot(...b.models[m].delta).toFixed(0)} ft toward ${faDir(...b.models[m].delta)}</button>`).join('')}</div>
       </div>
     </details>
 
-    <details class="fa-panel" data-panel="smoothing"${isOpen('smoothing', true)}>
+    ${real ? `<details class="fa-panel" data-panel="smoothing"${isOpen('smoothing', true)}>
       <summary>Track smoothing</summary>
       <div class="fa-body">${faSmoothingHTML()}</div>
-    </details>
+    </details>` : ''}
 
     <details class="fa-panel" data-panel="altitude"${isOpen('altitude', true)}>
       <summary>By altitude</summary>
       <div class="fa-body">
         <div class="fa-legend">
-          <span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="${REAL_FLIGHT_COLOR}" stroke-width="2"/></svg>Flight (GPS)</span>
-          <span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="${faSimColor()}" stroke-width="2" stroke-dasharray="5 3"/></svg>Sim (HRRR analysis)</span>
+          <span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="${c1}" stroke-width="2"/></svg>${n1}${real ? ' (GPS)' : ''}</span>
+          <span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="${c2}" stroke-width="2" stroke-dasharray="5 3"/></svg>${n2}</span>
           <span class="fa-legend-ramp" title="Vector delta per band time: speed and direction errors combined">&Delta; ft per band time, mph${faRamp().map((c, k) => `<span class="fa-swatch" style="background:${c}"></span>${FA_ERR_LABELS[k]}`).join('')}</span>
           ${gapBands ? '<span><span class="fa-swatch fa-swatch-gap"></span>GPS gap (average across it)</span>' : ''}
-          ${V.key !== 'raw' && V.phases.some(p => p.applied) ? '<span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="currentColor" stroke-width="1.5" stroke-dasharray="1 3" opacity="0.6"/></svg>Flight, raw track (for comparison)</span>' : ''}
+          ${real && V.key !== 'raw' && V.phases.some(p => p.applied) ? '<span><svg width="26" height="10"><line x1="1" y1="5" x2="25" y2="5" stroke="currentColor" stroke-width="1.5" stroke-dasharray="1 3" opacity="0.6"/></svg>Flight, raw track (for comparison)</span>' : ''}
         </div>
         <div class="fa-charts" id="fa-charts"></div>
         <div class="fa-tooltip" id="fa-tooltip"></div>
@@ -290,11 +607,11 @@ function faRenderPanels() {
     <details class="fa-panel" data-panel="table"${isOpen('table', false)}>
       <summary>Band table</summary>
       <div class="fa-body">
-        <div class="fa-table-actions"><button type="button" class="fa-csv" id="fa-csv">Download CSV</button><span class="fa-hint">Click a band to list its GPS fixes. Drift = speed and the bearing it travelled toward; &Delta; = flight minus sim. Speed &Delta; and direction &Delta; are the two parts of it; &Delta; ft is the distance they combine into. Hover a band on the map or charts for its airgram. East/north components are in the tooltip and CSV.</span></div>
+        <div class="fa-table-actions"><button type="button" class="fa-csv" id="fa-csv">Download CSV</button><span class="fa-hint">${real ? 'Click a band to list its GPS fixes. ' : ''}Drift = speed and the bearing it travelled toward; &Delta; = ${n1} minus ${n2}. Speed &Delta; and direction &Delta; are the two parts of it; &Delta; ft is the distance they combine into. Hover a band on the map or charts for its airgram. East/north components are in the tooltip and CSV.</span></div>
         <div class="fa-table-wrap"><table class="fa-table" id="fa-table"></table></div>
       </div>
     </details>`;
-  document.getElementById('fa-close').addEventListener('click', evt => { evt.stopPropagation(); faClose(); });
+  faBindHead(el);
   el.querySelectorAll('.fa-variant, .fa-vrow').forEach(b => b.addEventListener('click', evt => {
     evt.stopPropagation();
     faSetVariant(b.dataset.variant);
@@ -306,30 +623,41 @@ function faRenderPanels() {
   document.getElementById('fa-csv').addEventListener('click', evt => { evt.stopPropagation(); faDownloadCsv(); });
   const tablePanel = el.querySelector('details[data-panel="table"]');
   tablePanel.addEventListener('toggle', () => { if (tablePanel.open) faScrollTableToPin(); });
-  el.addEventListener('click', evt => evt.stopPropagation());
   faRenderTable();
   faRenderCharts();
+}
+function faBindHead(el) {
+  const fa = FLIGHT_ANALYSIS;
+  document.getElementById('fa-close').addEventListener('click', evt => { evt.stopPropagation(); faClose(); });
+  document.getElementById('fa-swap').addEventListener('click', evt => { evt.stopPropagation(); faSwap(); });
+  const on = (id, fn) => { const x = document.getElementById(id); if (x) x.addEventListener('change', evt => { evt.stopPropagation(); fn(x.value); }); };
+  on('fa-f2-age', v => faSetField('f2', faFieldFromAge(v, fa.f2)));
+  on('fa-f1-age', v => faSetField('f1', faFieldFromAge(v, fa.f1)));
+  on('fa-f2-model', v => faSetField('f2', { kind: 'forecast', capture: fa.f2.capture, model: v }));
+  on('fa-f1-model', v => faSetField('f1', { kind: 'forecast', capture: fa.f1.capture, model: v }));
+  el.addEventListener('click', evt => evt.stopPropagation());
 }
 
 
 // One band's numbers, the same rows as the band table, for the chart and
-// 3D tooltips: sim then flight (the order of use), delta = flight minus sim.
+// 3D tooltips: field 2 (the prediction) then field 1, delta = field 1 minus field 2.
 function faBandDetailHTML(i) {
-  const V = faVariant(), b = V.bands[i], mm = b.models.actual;
+  const fa = FLIGHT_ANALYSIS, V = faVariant(), b = V.bands[i], mm = b.models.cmp;
+  const n1 = faFieldLabel(fa.f1), n2 = faFieldLabel(fa.f2);
   const pr = (label, v) => `<tr><th>${label}</th><td>${v}</td></tr>`;
-  const edge = b.coverage !== undefined && b.coverage < 0.999 && V.key !== 'raw' && V.phases.some(p => p.applied)
+  const edge = faHasReal() && b.coverage !== undefined && b.coverage < 0.999 && V.key !== 'raw' && V.phases.some(p => p.applied)
     ? `<div class="fa-tt-note">near a phase edge or gap: smoothing window ${Math.round(b.coverage * 100)}% of full</div>` : '';
   const accPct = faAccPctOfDistance()[i];
   const sdd = faSpeedDirDelta(b.real, mm.sim, b.seconds);
-  return `<div class="fa-tt-head"><b>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft</b> &middot; ${b.seconds.toFixed(1)} s &middot; ${b.fixes} fixes${b.gap ? ' &middot; <i>GPS gap: average across it</i>' : ''}</div>
+  return `<div class="fa-tt-head"><b>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft</b> &middot; ${b.seconds.toFixed(1)} s${faHasReal() ? ` &middot; ${b.fixes} fixes` : ''}${b.gap ? ' &middot; <i>GPS gap: average across it</i>' : ''}</div>
     <div class="fa-tt-body">${faAirgramSVG(b.real, mm.sim, b.seconds, faAirgramMaxMph(), 110)}<div class="fa-tt-note">rings every 10 mph &middot; feathers 5 / 10 / 50 mph</div>
     <table class="fa-tt-table">
-      ${pr('<span class="fa-key" style="background:' + faSimColor() + '"></span>Sim drift', faDriftText(mm.sim, b.seconds))}
-      ${pr('<span class="fa-key" style="background:' + REAL_FLIGHT_COLOR + '"></span>Flight drift', faDriftText(b.real, b.seconds))}
-      ${pr('Sim E / N', `${faFmt(mm.sim[0])} / ${faFmt(mm.sim[1])} ft`)}
-      ${pr('Flight E / N', `${faFmt(b.real[0])} / ${faFmt(b.real[1])} ft`)}
-      ${pr('&Delta; E / N', `<b>${faFmt(mm.delta[0])} / ${faFmt(mm.delta[1])} ft</b> <span class="fa-muted">(flight &minus; sim)</span>`)}
-      ${pr('&Delta; ft', `<b>${Math.hypot(...mm.delta).toFixed(0)}</b>: flight went ${faDir(...mm.delta)} of the sim`)}
+      ${pr('<span class="fa-key" style="background:' + faFieldColor(fa.f2) + '"></span>' + n2 + ' drift', faDriftText(mm.sim, b.seconds))}
+      ${pr('<span class="fa-key" style="background:' + faFieldColor(fa.f1) + '"></span>' + n1 + ' drift', faDriftText(b.real, b.seconds))}
+      ${pr(n2 + ' E / N', `${faFmt(mm.sim[0])} / ${faFmt(mm.sim[1])} ft`)}
+      ${pr(n1 + ' E / N', `${faFmt(b.real[0])} / ${faFmt(b.real[1])} ft`)}
+      ${pr('&Delta; E / N', `<b>${faFmt(mm.delta[0])} / ${faFmt(mm.delta[1])} ft</b> <span class="fa-muted">(${n1} &minus; ${n2})</span>`)}
+      ${pr('&Delta; ft', `<b>${Math.hypot(...mm.delta).toFixed(0)}</b>: ${n1} went ${faDir(...mm.delta)} of ${n2}`)}
       ${pr('Speed &Delta;', `<b>${faSpeedDeltaText(sdd.speed)}</b>`)}
       ${pr('Direction &Delta;', `<b>${faDirDeltaText(sdd.dir)}</b>`)}
       ${pr('Vector &Delta;', `${mm.err_mph.toFixed(1)} mph <span class="fa-muted">(speed + direction)</span>`)}
@@ -369,13 +697,13 @@ function faSpeedDeltaText(v) { return `${faFmt(v, 1)} mph`; }
 // Largest drift speed (real or sim, any variant): the airgram radius scale,
 // shared by every row so lengths compare down the table.
 function faAirgramMaxMph() {
-  const d = FLIGHT_ANALYSIS.data;
-  if (d._airgramMax) return d._airgramMax;
+  const c = FLIGHT_ANALYSIS.cache;
+  if (c._airgramMax) return c._airgramMax;
   let mx = 1;
-  Object.values(d.variants).forEach(v => v.bands.forEach(b => {
-    mx = Math.max(mx, faDrift(b.real, b.seconds)[0], faDrift(b.models.actual.sim, b.seconds)[0]);
+  faAllViews().forEach(v => v.bands.forEach(b => {
+    mx = Math.max(mx, faDrift(b.real, b.seconds)[0], faDrift(b.models.cmp.sim, b.seconds)[0]);
   }));
-  return (d._airgramMax = mx);
+  return (c._airgramMax = mx);
 }
 function faAirgramRingMph(maxMph) {
   return [10, 20, 30, 40, 50].filter(r => r <= maxMph).pop() || 10;
@@ -394,7 +722,7 @@ function faAirgramSVG(real, sim, seconds, maxMph, size = 76) {
   const ring = faAirgramRingMph(maxMph);
   const [rm, rd] = faDrift(real, seconds), [sm, sd] = faDrift(sim, seconds);
   const diff = ((sd - rd + 540) % 360) - 180;         // + : sim is clockwise of real
-  const simCol = faSimColor(), realCol = REAL_FLIGHT_COLOR;
+  const simCol = faFieldColor(FLIGHT_ANALYSIS.f2), realCol = faFieldColor(FLIGHT_ANALYSIS.f1);
   function arrow(mph, deg, col, side) {               // side +1: feathers on the clockwise side
     const L = Math.min(R, mph / maxMph * R);
     const th = deg * Math.PI / 180, ux = Math.sin(th), uy = -Math.cos(th);
@@ -432,7 +760,7 @@ function faAirgramSVG(real, sim, seconds, maxMph, size = 76) {
     return o;
   }
   const realSide = diff > 0 ? -1 : 1;                  // real feathers away from sim
-  const label = `real ${rm.toFixed(1)} mph toward ${Math.round(rd)} deg, sim ${sm.toFixed(1)} mph toward ${Math.round(sd)} deg`;
+  const label = `${faFieldLabel(FLIGHT_ANALYSIS.f1)} ${rm.toFixed(1)} mph toward ${Math.round(rd)} deg, ${faFieldLabel(FLIGHT_ANALYSIS.f2)} ${sm.toFixed(1)} mph toward ${Math.round(sd)} deg`;
   return `<svg class="fa-airgram" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${label}"><title>${label}</title>` +
     [10, 20, 30, 40, 50].filter(r => r <= maxMph).map(r =>
       `<circle cx="${c}" cy="${c}" r="${(r / maxMph * R).toFixed(1)}" fill="none" stroke="currentColor" stroke-width="0.7" stroke-dasharray="${r === ring ? 'none' : '2 2'}" opacity="${r === ring ? 0.3 : 0.22}"/>`).join('') +
@@ -448,7 +776,7 @@ function faAccPctOfDistance() {
   let travelled = 0;
   return faVariant().bands.map(b => {
     travelled += Math.hypot(...b.real);
-    return travelled > 0 ? Math.hypot(...b.models.actual.acc) / travelled * 100 : 0;
+    return travelled > 0 ? Math.hypot(...b.models.cmp.acc) / travelled * 100 : 0;
   });
 }
 
@@ -518,7 +846,7 @@ function faSmoothingHTML() {
     <div class="fa-table-wrap"><table class="fa-table fa-vtable">
       <thead><tr><th>Track</th><th>Window</th><th>RMS moved</th><th title="Power of the wind-relative velocity within 0.75-1.5x the detected period, smoothed vs raw">Left near period</th><th title="Same, across the whole 6-100 s range: a broad swing isn't all near the detected period">Left, 6&ndash;100 s</th><th title="Correlation between consecutive band delta vectors. Negative: deltas alternate direction band to band (a swing sampled at changing phase). Positive: deltas persist across bands (layered wind error).">Band-to-band delta corr.</th><th>Sum of band deltas</th><th>Worst band, mph</th><th title="Change in total drift between each segment's first and last fix (should be 0: smoothing keeps the end points)">Drift change</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <p class="fa-hint">Click a row or a Track button to switch every view. Hover a column heading for what it means.</p>`;
+    <p class="fa-hint">Click a row or a Track button to switch every view. Hover a column heading for what it means. The delta columns here are against T+1, as the pipeline built them, whatever is picked above.</p>`;
 }
 
 // --- charts: four panels sharing one altitude axis ------------------------
@@ -527,13 +855,16 @@ let faChartGeom = null;
 function faRenderCharts() {
   const host = document.getElementById('fa-charts');
   if (!host || !FLIGHT_ANALYSIS) return;
-  const d = FLIGHT_ANALYSIS.data;
+  const fa = FLIGHT_ANALYSIS;
   const V = faVariant();
+  if (!V) return;
   const bands = V.bands;
-  const rawBands = d.variants.raw.bands;
-  const showRaw = V.key !== 'raw' && V.phases.some(p => p.applied) && rawBands.length === bands.length;
-  const m = 'actual';
-  const flight = REAL_FLIGHTS[FLIGHT_ANALYSIS.flightIdx];
+  // The raw track's line under a smoothed one (real flight only).
+  const views = faViews();
+  const rawBands = faHasReal() && views.raw ? views.raw.bands : null;
+  const showRaw = !!rawBands && V.key !== 'raw' && V.phases.some(p => p.applied) && rawBands.length === bands.length;
+  const m = 'cmp';
+  const flight = faFlight();
   const width = host.clientWidth || 800;
   const narrow = width < 680;
   const cols = narrow ? 2 : 4;
@@ -545,7 +876,7 @@ function faRenderCharts() {
   const y = z => top + (zMax - z) / (zMax - zMin) * (ph - top - bottom);
   const ink = faCss('--text-secondary', '#555');
   const faint = faCss('--border', '#ddd');
-  const sim = faSimColor();
+  const sim = faFieldColor(fa.f2), refCol = faFieldColor(fa.f1);
 
   const toRows = bs => bs.map(b => {
     const s = b.seconds || 1e-9, mm = b.models[m];
@@ -560,13 +891,16 @@ function faRenderCharts() {
   const rawRows = showRaw ? toRows(rawBands) : null;
   // Axis ranges from every variant together, so switching the Track buttons
   // never rescales a chart: the change you see is the data, not the axis.
-  const allRows = Object.values(d.variants).flatMap(v => toRows(v.bands));
+  const allRows = faAllViews().flatMap(v => toRows(v.bands));
   const niceMax = v => { const p = Math.pow(10, Math.floor(Math.log10(v || 1))); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= v) || 10 * p; };
   const velMax = niceMax(Math.max(...allRows.flatMap(r => [Math.abs(r.realE), Math.abs(r.simE), Math.abs(r.realN), Math.abs(r.simN)])));
   const errMax = niceMax(Math.max(...allRows.map(r => r.err)));
   const accMax = niceMax(Math.max(...allRows.flatMap(r => [r.acc, Math.abs(r.accE), Math.abs(r.accN)])));
-  const levels = (d.model_levels_ft && d.model_levels_ft[m]) || [];
-  const mainFt = flight.main_deploy && flight.main_deploy.altitude_agl_ft;
+  // Field 2's model levels as ticks on the altitude axis (T+1: the file's).
+  const lv = fa.f2.kind === 'forecast' ? faProfile(fa.f2, fa.cache.ctx) : null;
+  const levels = lv ? lv.map(r => r[0]) : ((fa.data && fa.data.model_levels_ft && fa.data.model_levels_ft.actual) || []);
+  const mainFt = flight ? flight.main_deploy && flight.main_deploy.altitude_agl_ft
+    : (state.deploy === 'dual' ? DATA.descent_params.main_deploy_altitude_ft : null);
 
   function frame(title, xmin, xmax, unit, showAlt) {
     const x = v => left + (v - xmin) / (xmax - xmin) * (pw - left - right);
@@ -600,7 +934,7 @@ function faRenderCharts() {
     let s = f.s + `<polygon points="${poly}" class="fa-missfill"/>`;
     if (rawRows) s += `<polyline points="${pts(rawRows, f.x, realKey)}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-dasharray="1 3" opacity="0.6"/>`;
     s += `<polyline points="${pts(rows, f.x, simKey)}" fill="none" stroke="${sim}" stroke-width="2" stroke-dasharray="5 3"/>`;
-    s += `<polyline points="${pts(rows, f.x, realKey)}" fill="none" stroke="${REAL_FLIGHT_COLOR}" stroke-width="2"/>`;
+    s += `<polyline points="${pts(rows, f.x, realKey)}" fill="none" stroke="${refCol}" stroke-width="2"/>`;
     return s + '</svg>';
   }
   function errPanel() {
@@ -687,15 +1021,15 @@ function faRenderTable() {
   const V = faVariant();
   const accPct = faAccPctOfDistance();
   const head = `<thead><tr><th>Band (ft)</th><th>s</th><th>Fixes</th>
-    <th title="Simulated drift across the band (HRRR analysis): speed and the bearing it travelled toward"><span class="fa-key" style="background:${faSimColor()}"></span>Sim drift</th>
-    <th title="The flight's GPS drift across the band: speed and bearing"><span class="fa-key" style="background:${REAL_FLIGHT_COLOR}"></span>Flight drift</th>
+    <th title="${faFieldLabel(FLIGHT_ANALYSIS.f2)}'s drift across the band: speed and the bearing it travelled toward"><span class="fa-key" style="background:${faFieldColor(FLIGHT_ANALYSIS.f2)}"></span>${faFieldLabel(FLIGHT_ANALYSIS.f2)} drift</th>
+    <th title="${faFieldLabel(FLIGHT_ANALYSIS.f1)}'s drift across the band: speed and bearing"><span class="fa-key" style="background:${faFieldColor(FLIGHT_ANALYSIS.f1)}"></span>${faFieldLabel(FLIGHT_ANALYSIS.f1)} drift</th>
     <th title="How far the flight ended up from where the sim put it across the band (flight minus sim), ft. Combines the speed and direction differences (colour: that ft per band time, mph)">&Delta; ft</th>
     <th title="Flight minus sim drift speed, mph (+ = flight drifted faster than the sim)">Speed &Delta;</th>
     <th title="How far the flight's drift is turned from the sim's, degrees; cw = flight clockwise of the sim (veered). 'light' = flight or sim under 6 kt (6.9 mph), direction variable as in METAR">Direction &Delta;</th>
     <th title="Running total of the band deltas from the top, ft">Accum. &Delta; ft</th>
     <th title="Accumulated delta as a share of the distance travelled so far (sum of each band's flight drift length)">Accum. &Delta; %</th><th></th></tr></thead>`;
   const body = V.bands.map((b, i) => {
-    const mm = b.models.actual;
+    const mm = b.models.cmp;
     const sdd = faSpeedDirDelta(b.real, mm.sim, b.seconds);
     return `<tr class="fa-band${b.gap ? ' fa-gaprow' : ''}${i === FLIGHT_ANALYSIS.pinBand ? ' fa-pin' : ''}" data-band="${i}">
       <td>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()}</td><td>${b.seconds.toFixed(1)}</td><td>${b.fixes}</td>
@@ -708,7 +1042,7 @@ function faRenderTable() {
   t.innerHTML = head + '<tbody>' + body + '</tbody>';
   t.querySelectorAll('tr.fa-band').forEach(tr => {
     tr.addEventListener('mouseenter', () => faSetHoverBand(Number(tr.dataset.band)));
-    tr.addEventListener('click', evt => { evt.stopPropagation(); faToggleFixes(tr); faPinBand(Number(tr.dataset.band), { toggle: false }); });
+    tr.addEventListener('click', evt => { evt.stopPropagation(); if (faHasReal()) faToggleFixes(tr); faPinBand(Number(tr.dataset.band), { toggle: false }); });
   });
 }
 
@@ -721,7 +1055,7 @@ function faToggleFixes(tr) {
   const d = FLIGHT_ANALYSIS.data;
   const V = faVariant();
   const b = V.bands[Number(tr.dataset.band)];
-  const sims = V.fixes_sim.actual;
+  const sims = V.fixes_sim.cmp;
   const rows = [];
   V.spans.forEach((sp, k) => {
     const [i, dt, topFt, botFt, rx, ry, gap] = sp;
@@ -732,7 +1066,7 @@ function faToggleFixes(tr) {
     const t0 = d.track[i][0];
     const fsd = faSpeedDirDelta([rx, ry], [sx, sy], dt);
     rows.push(`<tr class="fa-fixrow${gap ? ' fa-gaprow' : ''}"><td>&nbsp;&nbsp;${Math.round(topFt).toLocaleString()}&rarr;${Math.round(botFt).toLocaleString()}</td><td>${dt.toFixed(1)}</td><td>t+${t0.toFixed(0)}s</td>
-      <td>${faDriftText([rx, ry], dt)}</td><td>${faDriftText([sx, sy], dt)}</td>
+      <td>${faDriftText([sx, sy], dt)}</td><td>${faDriftText([rx, ry], dt)}</td>
       <td>${Math.hypot(rx - sx, ry - sy).toFixed(0)}</td><td>${faSpeedDeltaText(fsd.speed)}</td><td>${faDirDeltaText(fsd.dir)}</td><td></td><td></td><td>${gap ? 'gap' : ''}</td></tr>`);
   });
   tr.insertAdjacentHTML('afterend', rows.join(''));
@@ -741,9 +1075,9 @@ function faToggleFixes(tr) {
 function faDownloadCsv() {
   const d = FLIGHT_ANALYSIS.data;
   const accPct = faAccPctOfDistance();
-  const lines = ['band_top_ft,band_bottom_ft,seconds,fixes,gps_gap,real_mph,real_toward_deg,sim_mph,sim_toward_deg,real_e_ft,real_n_ft,sim_e_ft,sim_n_ft,delta_e_ft,delta_n_ft,delta_ft,vector_delta_mph,speed_delta_mph,direction_delta_deg,acc_delta_e_ft,acc_delta_n_ft,acc_delta_ft,acc_delta_pct_of_distance'];
+  const lines = ['band_top_ft,band_bottom_ft,seconds,fixes,gps_gap,f1_mph,f1_toward_deg,f2_mph,f2_toward_deg,f1_e_ft,f1_n_ft,f2_e_ft,f2_n_ft,delta_e_ft,delta_n_ft,delta_ft,vector_delta_mph,speed_delta_mph,direction_delta_deg,acc_delta_e_ft,acc_delta_n_ft,acc_delta_ft,acc_delta_pct_of_distance'];
   faVariant().bands.forEach((b, i) => {
-    const mm = b.models.actual;
+    const mm = b.models.cmp;
     const [rm, rd] = faDrift(b.real, b.seconds), [sm, sd] = faDrift(mm.sim, b.seconds);
     lines.push([b.top, b.bottom, b.seconds, b.fixes, b.gap ? 1 : 0, rm.toFixed(2), rd.toFixed(1), sm.toFixed(2), sd.toFixed(1),
       b.real[0], b.real[1], mm.sim[0], mm.sim[1], mm.delta[0], mm.delta[1],
@@ -752,7 +1086,9 @@ function faDownloadCsv() {
   const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${d.site_id}_${d.target_date}${d.label ? '_' + d.label : ''}_flight_analysis_${FLIGHT_ANALYSIS.variant}.csv`;
+  const fk = f => faFieldKey(f).replace(':', '_');
+  const stem = d ? `${d.site_id}_${d.target_date}${d.label ? '_' + d.label : ''}` : `${currentSiteId}_${HISTORY.target_date}`;
+  a.download = `${stem}_model_analysis_${fk(FLIGHT_ANALYSIS.f1)}_vs_${fk(FLIGHT_ANALYSIS.f2)}${faHasReal() ? '_' + FLIGHT_ANALYSIS.variant : ''}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
