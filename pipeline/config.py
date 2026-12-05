@@ -63,10 +63,16 @@ SITE_LON = -97.496414  # west-negative; convert to 0-360 for grid lookups
 # "try a nearby spot") sit further out than that.
 SITES = {
     "hutto": {
+        # Burn-ban popup off: the field isn't a fire hazard and the club regularly gets
+        # clearance to fly during bans (user, 2026-12-04). The chip still shows the ban.
+        "burn_ban_popup": 0,
         "name": "Hutto", "club": "AARG", "lat": SITE_LAT, "lon": SITE_LON,
         "waiver_ft": 10000, "elev_m": 197.0, "cron_cutoff_hour_utc": 20, "max_pad_move_ft": 6562,
     },
     "seymour": {
+        # Burn-ban popup on: Baylor County is cautious and doesn't give clearance during a
+        # ban (user, 2026-12-04).
+        "burn_ban_popup": 1,
         "name": "Seymour, TX (Rocket Ranch)", "club": "TNT",
         "lat": 33.501037, "lon": -99.338722, "waiver_ft": 45000, "elev_m": 417.0, "cron_cutoff_hour_utc": 20, "max_pad_move_ft": 6562,
         # waiver_ft: 45,000ft AGL, 4 NM radius, per TNT's own site.
@@ -79,6 +85,9 @@ SITES = {
         "lat": 30.680694, "lon": -97.142621, "waiver_ft": 10000, "elev_m": 123.0, "cron_cutoff_hour_utc": 20, "max_pad_move_ft": 6562,
     },
     "hearne": {
+        # Burn-ban popup off: a runway, not a fire hazard, and the club regularly gets
+        # clearance to fly during bans (user, 2026-12-04). The chip still shows the ban.
+        "burn_ban_popup": 0,
         # Club-provided coordinate for the actual launch point on the runway,
         # not KLHB's official airport reference point (~1.2km away).
         "name": "Hearne, TX (Hearne Municipal Airport / KLHB)", "club": "Tripoli Houston",
@@ -103,6 +112,8 @@ SITES = {
         "lat": 37.166623, "lon": -97.738819, "waiver_ft": 50000, "elev_m": 382.0, "cron_cutoff_hour_utc": 20, "max_pad_move_ft": 6562,
     },
     "gunter": {
+        # Burn-ban popup on: a grass field; the club doesn't fly during a ban (user, 2026-12-04).
+        "burn_ban_popup": 1,
         # Dallas Area Rocket Society (DARS). waiver_ft is the club's actual
         # practical ceiling (6,000ft), not the FAA waiver number every other
         # site here stores.
@@ -436,6 +447,15 @@ BURN_BAN_URL = "http://tfsfrp.tamu.edu/WILDFIRES/BURNBAN.txt"
 # names -- Apache Pass and Gunter in particular sit in different counties
 # than their nearest city name might suggest. Spelling/case matched to how
 # BURNBAN.txt itself lists them (bare uppercase county name, no "COUNTY" suffix).
+# Whether the full-screen "burn ban active" popup shows at a site: SITES[...]
+# ["burn_ban_popup"], default 1 (burn_ban_popup() below). 0 where the field
+# isn't a fire hazard and the club regularly gets clearance during bans; the
+# small burn-ban chip still shows the ban there. Published to the viewer via
+# maps/regional/sites.json (fetch_site_maps.refresh_regional_sites_metadata()).
+def burn_ban_popup(site_id: str) -> int:
+    return int(SITES[site_id].get("burn_ban_popup", 1))
+
+
 BURN_BAN_COUNTY_BY_SITE = {
     "hutto": "WILLIAMSON",
     "apache_pass": "MILAM",
