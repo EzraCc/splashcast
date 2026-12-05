@@ -15,9 +15,11 @@ altitude. A long span across a GPS gap is shared the same way and its bands
 are flagged `gap`: their error rate is the gap's average (delta / gap time),
 not a measurement inside each band.
 
-Output is LOCAL ONLY (user, 2026-12-03/04): it carries the GPS track. Written
-to site/data/<site>/real_flights/analysis/ (gitignored) so the local viewer's
-"Flight analysis" button can load it on demand. Built from
+Published to site/data/<site>/real_flights/analysis/ (the GPS data in it has
+been sterilized: trimmed to rail -> landing, no names or serials), loaded on
+demand by the viewer's analysis button. Compared against T+1 here; the viewer
+re-runs the same per-fix restart against any forecast in the browser
+(site/assets/js/model-compare.js), so the two must stay in step. Built from
 analyze_real_flight.py's CLI with --analysis; see build_analysis().
 """
 
@@ -195,7 +197,15 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
                  "worst_band_mph": max((r["models"]["actual"]["err_mph"] for r in rows), default=0),
                  "drift_change_ft": round(math.hypot(xs[-1] - X[-1] - (xs[0] - X[0]), ys[-1] - Y[-1] - (ys[0] - Y[0])), 2),
              },
-             "spans": [[sp["i"], round(sp["dt"], 2), round(sp["top"], 1), round(sp["bot"], 1), round(sp["rx"], 1), round(sp["ry"], 1), sp["gap"]]
+             # [i, dt, top, bot, rx, ry, gap, vx, vy]: vx/vy are the restart
+             # velocity, published so the browser's comparison calculator
+             # (model-compare.js) restarts from the same one: refitting it from
+             # the stored track flips fixes in/out of the +/- 2 s window when
+             # times rounded to 0.01 s land on its edge (Hearne: 4 ft on a fix).
+             # dt to 0.1 ms: at 0.01 s a steady 1.016 s logger stores 1.02 on every
+             # fix, a 0.4% same-sign bias in the browser's re-sim (J270).
+             "spans": [[sp["i"], round(sp["dt"], 4), round(sp["top"], 1), round(sp["bot"], 1), round(sp["rx"], 1), round(sp["ry"], 1), sp["gap"],
+                        round(sp["vel"][0], 3), round(sp["vel"][1], 3)]
                        for sp in spans],
              "fixes_sim": per_fix,
              "bands": rows,

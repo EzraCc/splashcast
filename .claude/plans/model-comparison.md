@@ -20,7 +20,7 @@ real − T-x = (real − T+1) [sim/physics error] + (T+1 − T-x) [forecast erro
       (`landingSplitText()`), measured from the pad, colour still graded on the total miss.
 - [x] 2. T+1 as a selectable Forecast age row (after T-0, only when the analysis is published);
       selecting it isolates the HRRR-analysis path/star like any T-x row.
-- [ ] 3. Client-side comparison calculator:
+- [x] 3. Client-side comparison calculator:
       - sim vs sim (T-x/T+1 vs T-x/T+1): per-250 ft band delta = difference of the two sims'
         drift across the band;
       - real vs sim: the per-fix restart method, ported from flight_analysis.py's span sim,
@@ -47,6 +47,12 @@ real − T-x = (real − T+1) [sim/physics error] + (T+1 − T-x) [forecast erro
   sim-start altitude and measured rates.
 - Field 1 default: Real flight when a GPS-tracked flight is pinned, else T+1; only T-x before
   the analysis is published.
+
+- Analysis files gained span restart velocity (vx, vy) and 0.1 ms durations for parity (2026-12-05).
+  Rebuild every analysis on main after merging (feature branches stay out of site/data).
+- Analysis opened from a real flight: every sim in it (T+1, forecasts) uses that flight's sim-start
+  altitude, measured rates, start velocity and descent time, even when neither field is the flight
+  itself. Opened from the History panel (no flight): the current altitude/rate/time settings.
 
 ## Detours
 - 2026-12-05: before starting, merged page-text-specs, burn-ban-popup-flag, hrrr-from-repo to
