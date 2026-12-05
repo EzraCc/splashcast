@@ -219,6 +219,36 @@ def gps_horizontal_velocity(samples: list[FlightSample], i: int, window_s: float
     return vx, vy, len(pts)
 
 
+def gps_velocity_after_blackout(samples: list[FlightSample], i: int, span_s: float = 4.0, gap_s: float = 2.0,
+                                max_vz_fps: float = 20.0) -> tuple[float, float, int] | None:
+    """(vx, vy, n) at samples[i] from fixes after it only, for an apogee fix
+    that ends a boost blackout (no fix in the gap_s before it), so
+    gps_horizontal_velocity()'s both-sides rule can't apply. Least-squares
+    position slope over samples[i] and the fixes up to span_s after it.
+
+    Only if that fix is at apogee, not already falling: the vertical speed
+    at the fix, from the drop to the next fix less free fall over the
+    interval, must be under max_vz_fps (drag only makes that estimate
+    lower). Hutto 2026-11-07: GPS back at 09:09:02, 1 s before baro apogee,
+    139 ft drop in the next 4 s: ~0 fps, used. Pawhuska: first fix ~12 s
+    after apogee at ~87 fps: rejected. None when it doesn't apply."""
+    t0 = samples[i].t
+    if any(0 < (t0 - s.t).total_seconds() <= gap_s for s in samples):
+        return None
+    after = [s for s in samples if 0 < (s.t - t0).total_seconds() <= span_s]
+    if not after:
+        return None
+    dt = (after[0].t - t0).total_seconds()
+    if (samples[i].agl_ft - after[0].agl_ft) / dt - 0.5 * 32.174 * dt > max_vz_fps:
+        return None
+    pts = [(0.0, 0.0, 0.0)] + [((s.t - t0).total_seconds(), *latlon_to_ft(s.lat, s.lon, samples[i].lat, samples[i].lon)) for s in after]
+    mt = sum(p[0] for p in pts) / len(pts)
+    var = sum((p[0] - mt) ** 2 for p in pts)
+    vx = sum((p[0] - mt) * p[1] for p in pts) / var
+    vy = sum((p[0] - mt) * p[2] for p in pts) / var
+    return vx, vy, len(pts)
+
+
 def extrapolate_touchdown(last: FlightSample, ground_agl_baseline: float, main_ground_rate: float) -> tuple[float, float, float]:
     """(lat, lon, seconds_extrapolated) for the point where the tracker's
     own AGL scale would read `ground_agl_baseline` -- most trackers don't
@@ -493,6 +523,13 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
     # apogee (a vector, east/north), which drag bleeds off toward the wind
     # over the stopping distance -- not from rest.
     apogee_vx, apogee_vy, apogee_vel_n = gps_horizontal_velocity(samples, apogee_idx, require_both_sides=True)
+    apogee_vel_src = f"GPS position slope over +/-2 s ({apogee_vel_n} fixes); the re-simulation starts with it"
+    if not (apogee_vx or apogee_vy):
+        fwd = gps_velocity_after_blackout(samples, apogee_idx)
+        if fwd:
+            apogee_vx, apogee_vy, apogee_vel_n = fwd
+            apogee_vel_src = (f"GPS position slope over the {apogee_vel_n} fixes from apogee to +4 s (GPS came back from a boost "
+                              f"blackout at apogee, so none before it); the re-simulation starts with it")
     apogee_vel_ok = bool(apogee_vx or apogee_vy)
     sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft,
                                start_vel_ftps=(apogee_vx, apogee_vy), lat_deg=config.SITES[site_id]["lat"])
@@ -535,7 +572,7 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
             "horizontal_velocity_ftps": {
                 "east": round(apogee_vx, 1), "north": round(apogee_vy, 1), "speed": round(math.hypot(apogee_vx, apogee_vy), 1),
                 "heading_deg": round(math.degrees(math.atan2(apogee_vx, apogee_vy)) % 360, 1) if apogee_vel_ok else None,
-                "source": (f"GPS position slope over +/-2 s ({apogee_vel_n} fixes); the re-simulation starts with it" if apogee_vel_ok
+                "source": (apogee_vel_src if apogee_vel_ok
                            else "no GPS fixes on both sides of apogee (likely lost lock under boost): unknown, re-simulation starts from rest"),
             },
             "offset_from_pad_ft": {"x": round(apogee_x_ft, 1), "y": round(apogee_y_ft, 1), "dist": round(apogee_dist_ft, 1)},
@@ -1504,6 +1541,19 @@ def load_nmea(path: str, flight_start_after: str | None = None, flight_end_befor
                           horzv=(same["knots"] * 1.68781) if same and same["valid"] and same["knots"] is not None else 0.0,
                           head=same["course"] if same and same["valid"] and same["course"] is not None else 0.0))
     fixes.sort(key=lambda x: x["t"])
+    # Stale positions: under boost a receiver can repeat its last position
+    # while its own Doppler speed says it's moving (Hutto 2026-11-07:
+    # 09:08:59-09:09:01 at one lat/lon while reporting 33-42 fps, then a
+    # 780 ft jump). Dropped, so they don't count as fixes before apogee or
+    # draw a straight line in the track. A still tracker (speed ~0) repeating
+    # its position is kept.
+    kept, n_stale = [], 0
+    for x in fixes:
+        if kept and x["lat"] == kept[-1]["lat"] and x["lon"] == kept[-1]["lon"] and x["horzv"] > 10:
+            n_stale += 1
+            continue
+        kept.append(x)
+    fixes = kept
     # A log crossing UTC midnight before its first RMC would sort wrong; the
     # time-of-day sort above is within one RMC date, re-sorted here by full time.
 
@@ -1572,7 +1622,7 @@ def load_nmea(path: str, flight_start_after: str | None = None, flight_end_befor
     info = {
         "format": "nmea0183",
         "pad_gps_alt_msl_ft": round(pad_msl_ft, 1),
-        "sentences": n_lines, "bad_checksum_or_parse": n_bad, "fixes_dropped_no_fix_or_hdop": n_dropped,
+        "sentences": n_lines, "bad_checksum_or_parse": n_bad, "fixes_dropped_no_fix_or_hdop": n_dropped, "stale_positions_dropped": n_stale,
         "window_local": [samples[0].t.strftime("%H:%M:%S"), samples[-1].t.strftime("%H:%M:%S")],
         "liftoff_local": t_lift.strftime("%H:%M:%S"), "apogee_local": t_ap.strftime("%H:%M:%S"),
         "landed_local": fixes[land]["t"].strftime("%H:%M:%S"),

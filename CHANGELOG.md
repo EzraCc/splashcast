@@ -4,6 +4,13 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Apogee velocity from the GPS when it comes back at apogee; stale boost positions dropped (Hutto 11-07 miss 253 to 197 ft)**
+- User: Hutto 11-07's apogee sits well N of the rail, the flight landed 142 ft farther than the sim, and 152 ft of the miss is in the top 250 ft band, so the N velocity was still acting there. Right: the sim started from rest. GPS froze its position through boost (09:08:59-09:09:01, one lat/lon while reporting 33-42 fps) and came back at 09:09:02, 1 s before baro apogee. The apogee velocity needs fixes on both sides of apogee, and the only ones before it were those frozen repeats.
+- `load_nmea()` drops a fix that repeats the previous position while its own speed is over 10 fps (`stale_positions_dropped`: 2 here, 0 at Pawhuska). A still tracker repeating its position is kept.
+- New `gps_velocity_after_blackout()`: when the apogee fix ends a blackout (no fix in the 2 s before), the position slope over it and the fixes up to +4 s. Only if the fix is at apogee: its vertical speed (drop to the next fix less free fall) must be under 20 fps. Hutto: about 0, gives 42 fps at 355°. Pawhuska's first fix is ~12 s past apogee at ~87 fps and is still refused. The other six flights rebuild byte-identical.
+- What it doesn't fix: re-simming from points along the track gives a 2-28 ft miss once the drogue is open (09:09:09), against 197 ft from apogee. The track held ~50 fps NNW for 7 s after apogee (~320 ft), then dropped to ~10 fps; the telemetry phase changes 4 to 6 at ~T+19 s. The sim applies drogue drag from apogee and bleeds 42 fps in about 1 s (~50 ft). No coast phase modelled yet; asked the user.
+- Test added (accepted at apogee, refused when falling or with fixes before): 14 pass.
+
 **Real flight box and analysis close on a site, date or view change**
 - User: the box stayed open after changing the site. New `closeRealFlightBox()` (closes the analysis, unpins, clears any hover preview) runs on a site switch, a date switch (`loadDataset()`), and leaving the History view (`setMode()`); staying in History keeps it.
 - A hover preview could also outlive a date switch: its row was rebuilt or removed under the mouse, so no mouseleave fired. `loadDataset()` now hides the box once the new data is in.

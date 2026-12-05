@@ -280,6 +280,24 @@ def test_hrrr_bracket_uses_the_hours_around_the_launch():
     assert arf.hrrr_bracket(two_hourly, dt(2026, 7, 25, 16, 30))[:2] == (15, 15)
 
 
+def test_apogee_velocity_after_boost_blackout():
+    """GPS back right at apogee: velocity from the fixes after it. Not when the fix is already falling, or has fixes before it."""
+    import analyze_real_flight as arf
+    from datetime import datetime as dt, timedelta as td
+    t0 = dt(2026, 11, 7, 9, 9, 2)
+    lat0, lon0, ft_lat = 30.6, -97.5, 1 / 364000.0  # ~ft per degree latitude
+
+    def fix(s, agl, north_ft):
+        return arf.FlightSample(t=t0 + td(seconds=s), agl_ft=agl, lat=lat0 + north_ft * ft_lat, lon=lon0)
+    at_apogee = [fix(-5, 3000, -200), fix(0, 4700, 0), fix(4, 4560, 170), fix(5, 4520, 212)]
+    vx, vy, n = arf.gps_velocity_after_blackout(at_apogee, 1)
+    assert n == 2 and abs(vx) < 1 and 40 < vy < 44, (n, vx, vy)  # the +5 s fix is outside the 4 s span
+    falling = [fix(0, 10500, 0), fix(1, 10413, 20), fix(2, 10326, 40)]  # 87 fps: past apogee
+    assert arf.gps_velocity_after_blackout(falling, 0) is None
+    no_gap = [fix(-1, 4690, -40), fix(0, 4700, 0), fix(4, 4560, 170)]
+    assert arf.gps_velocity_after_blackout(no_gap, 1) is None
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
