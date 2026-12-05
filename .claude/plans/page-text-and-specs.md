@@ -38,6 +38,7 @@ companion page lays out the whole JSON as a readable reference (the UX for the f
 - [ ] Merge to main and push (awaiting user OK)
 
 ## Decisions
+- Post-apogee coast handling is for real flights only (user, 2026-12-04). Forecast sims keep starting at apogee with the drogue out; a forecast coast would need a per-rocket coast time.
 - Button label: "How it works" (user: "Get specs" can be labeled something else).
 - Safety/legal text (disclaimer, burn ban, heat/cold warnings, 35 fps cap) stays on the page: it's for
   everyone, not technical detail.
@@ -51,7 +52,7 @@ companion page lays out the whole JSON as a readable reference (the UX for the f
 - 2026-12-04: user testing found the real-flight box X dead over an open analysis and the analysis not
   following a flight switch. Fixed here (same files as this feature).
 - 2026-12-04: Hutto 2026-11-07 NMEA conversion (branch `hrrr-from-repo`): NMEA path had no KML, GPS altitude jumps broke liftoff/main/landing; fixed with the log's Eggtimer baro telemetry. HRRR actuals now read from the repo and bracket the apogee time (was fixed 11/13). Published data for it still to be generated on main.
-- 2026-12-04: real-flight sim starts after a post-apogee coast (find_sim_start), from the Hutto 11-07 review; apogee velocity from post-blackout fixes. On `hrrr-from-repo`. Open: whether forecasts should model a coast (needs a per-rocket coast time).
+- 2026-12-04: real-flight sim starts after a post-apogee coast (find_sim_start), from the Hutto 11-07 review; apogee velocity from post-blackout fixes. On `hrrr-from-repo`.
 
 ## Open questions
 - (none)
