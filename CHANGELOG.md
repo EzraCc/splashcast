@@ -4,6 +4,11 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Real flight box and analysis close on a site, date or view change**
+- User: the box stayed open after changing the site. New `closeRealFlightBox()` (closes the analysis, unpins, clears any hover preview) runs on a site switch, a date switch (`loadDataset()`), and leaving the History view (`setMode()`); staying in History keeps it.
+- A hover preview could also outlive a date switch: its row was rebuilt or removed under the mouse, so no mouseleave fired. `loadDataset()` now hides the box once the new data is in.
+- Verified in Playwright on Houston South 07-25: site, date, Altitude and Time each close the box and the analysis, with and without the analysis open and with the mouse left on the row; no page errors.
+
 **Ascent note drops the "started over the rail" miss figure**
 - User: "Started over the rail instead, the same sim lands 630 ft from the flight" (Houston South 13:50) is pointless: starting at the rail only matters when the ascent is simmed too. The note now gives only apogee's offset from the rail and that it isn't in the sim's comparison. specs.json "Ascent drift" and README updated to match.
 

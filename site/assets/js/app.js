@@ -739,6 +739,7 @@ function setMode(mode) {
   if (mode !== 'byAltitude' && mode !== 'byHistory' && mapViewMode === '3d') {
     mapViewMode = '2d';
   }
+  if (mode !== 'byHistory') closeRealFlightBox();
   state.mode = mode;
   // Unconditional (not just inside the forced-2d branch above) -- this also
   // syncs the 3D button's own disabled state (see its own comment), which
@@ -4683,6 +4684,18 @@ function refreshRealFlight3D() {
   if (mapViewMode === '3d' && typeof renderDescent3D === 'function') renderDescent3D();
 }
 
+// Leaving the context a real flight belongs to (another site or date, or
+// out of the History view, the only one that lists real flights) closes its
+// box and any open analysis. No-op when nothing is open.
+function closeRealFlightBox() {
+  if (typeof faAbandon === 'function') faAbandon();
+  if (pinnedRealFlightIndex !== null || realFlightBox.style.display === 'block') unpinRealFlight();
+  // A hover preview too: its row is about to be rebuilt or removed, so no
+  // mouseleave would ever close it.
+  hoveredRealFlightIndex = null;
+  realFlightBox.style.display = 'none';
+}
+
 function unpinRealFlight() {
   pinnedRealFlightIndex = null;
   realFlightBox.style.display = 'none';
@@ -7090,6 +7103,7 @@ function describeEntry(entry) {
 }
 
 async function loadDataset(entry) {
+  closeRealFlightBox();
   subtitleEl.textContent = 'Loading…';
   const resp = await fetchData(entry.data_path);
   DATA = await resp.json();
@@ -7135,6 +7149,7 @@ async function loadDataset(entry) {
   if (typeof faAbandon === 'function') faAbandon(); // the analysis belonged to the previous target's flight
   pinnedRealFlightIndex = null;
   hoveredRealFlightIndex = null;
+  realFlightBox.style.display = 'none'; // a hover preview opened while the new date loaded
   padOffsetBeforeRealFlightSnap = null; // stale otherwise -- it'd belong to whatever target was just left
   initFromData();
   subtitleEl.innerHTML = describeEntry(entry);
@@ -7264,6 +7279,7 @@ function renderSiteHeading() {
 }
 
 function selectSite(siteId) {
+  closeRealFlightBox();
   currentSiteId = siteId;
   siteSelect.value = siteId;
   padOffsetFt = { x: 0, y: 0 }; // a different site is a genuinely different GPS point, unlike a date switch
