@@ -4,6 +4,11 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**T+1 is lime, not yellow; field pickers in time order**
+- User: T+1's yellow (#e0b400) was too close to ICON's amber (#eda100). Scored in OKLab (dE x100, Machado CVD sims; Node isn't installed, so the dataviz validator was ported to Python): yellow vs ICON 5.0 normal / 4.1 protan / 2.1 deutan / 5.0 tritan. Cyan (#22c3e6) cleared the models but clashed with the analysis's blue arrow ramp (deutan 1.9); a grid search over all colours against models + real-flight pink + both arrow ramps put highlighter lime **#e1ff00** on top among usable hues: worst 23.5 / 22.3 / 16.8 / 11.3.
+- Lime is 1.13:1 on white, so it's always drawn with a dark outline (2D star as before; 3D path gets a dark casing and outlined level dots), and T+1 text or thin panel lines on the light theme use dark olive **#545a10** (`PROJECTION_INK_LIGHT`, 7.4:1, worst dE 8.2). Replaces the analysis's old gold stand-ins (#a88700/#b89400). The moved-pad marker keeps its own yellow (not T+1). "gold star path" → "lime star path" in the 3D hint, specs, README.
+- Model analysis selects list T-7 … T-0, then T+1, then Real flight (user: T+1 sat at the top). Checked light and dark: no page errors.
+
 **Fix: Model analysis button did nothing with the T+1 row selected**
 - Follow-up to the Model analysis entry below. With T+1 pinned (no flight), field 2 defaulted to T+1, which left field 1 nothing to compare against, so `faOpen()` bailed with a console warning. Now T+1 becomes field 1 (the reference) and field 2 the latest forecast (T-0, first selected model); the Forecast age pin moves to T-0 since field 2 drives it. Checked: Hutto 11-07, `capture=actual` → opens T-0 GFS vs T+1 (100 ft apart), no errors.
 

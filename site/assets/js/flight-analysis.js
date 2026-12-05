@@ -41,11 +41,10 @@ const FA_ERR_BREAKS = [2, 5, 8, 12];
 const FA_ERR_LABELS = ['< 2', '2-5', '5-8', '8-12', '12+'];
 const FA_RAMP_LIGHT = ['#84b9f3', '#519ced', '#2370cd', '#1757ac', '#0e3d7e'];
 const FA_RAMP_DARK = ['#1757ac', '#2370cd', '#338ced', '#6aabf1', '#b6d5f8'];
-// Sim line on the panels: the HRRR "actual" yellow (#e0b400) is too light on
-// the light surface (1.96:1), so a darker gold stands in there; validated
-// against the real-flight pink in both modes.
-const FA_SIM_LIGHT = '#a88700';
-const FA_SIM_DARK = '#b89400';
+// T+1 on the panels: the marker lime (app.js PROJECTION_MARKER_COLOR) on the
+// dark surface; on the light one (lime is 1.13:1 there) its dark olive ink.
+const FA_SIM_LIGHT = '#545a10';
+const FA_SIM_DARK = '#e1ff00';
 
 // --- fields ------------------------------------------------------------------
 // A field is {kind: 'real'} | {kind: 'actual'} | {kind: 'forecast', capture, model}.
@@ -475,10 +474,12 @@ function faDir(dx, dy) {
 function faFieldsHTML() {
   const fa = FLIGHT_ANALYSIS;
   const caps = [...HISTORY.captures].sort();
+  // In time order, as the Forecast age legend: T-7 .. T-0, then T+1, then
+  // the real flight (2026-12-05, user: T+1 was at the top).
   const ageOpts = (sel, withReal) => [
-    withReal && fa.data ? `<option value="real"${sel === 'real' ? ' selected' : ''}>Real flight</option>` : '',
-    hasActualCapture() ? `<option value="actual"${sel === 'actual' ? ' selected' : ''}>T+1 (HRRR analysis)</option>` : '',
     ...caps.map(c => `<option value="${c}"${sel === c ? ' selected' : ''}>${leadDaysLabel(c, HISTORY.target_date)} (${c})</option>`),
+    hasActualCapture() ? `<option value="actual"${sel === 'actual' ? ' selected' : ''}>T+1 (HRRR analysis)</option>` : '',
+    withReal && fa.data ? `<option value="real"${sel === 'real' ? ' selected' : ''}>Real flight</option>` : '',
   ].join('');
   const modelSel = (id, f) => f.kind !== 'forecast' ? '' :
     `<select id="${id}" class="fa-field-model" aria-label="Model">${faCaptureModels(f.capture).map(m => `<option value="${m}"${m === f.model ? ' selected' : ''}>${MODEL_LABELS[m] || m}</option>`).join('')}</select>`;

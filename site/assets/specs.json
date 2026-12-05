@@ -108,7 +108,7 @@
           ["Dots", "Each model's own reported wind levels (GFS reports far more than ICON, for example). The line between them is interpolated."],
           ["Heights", "Pressure levels are placed with a standard-atmosphere conversion, not the forecast's own temperatures. On a hot day the real levels can sit a few hundred feet higher than shown; the same math is used everywhere in the app."],
           ["Gust", "Real data only at the ground end of each path: Open-Meteo has no gust field aloft."],
-          ["History", "Also available in History: defaults to the most recent forecast; pick another from the Age legend as in 2D. The gold star path, once recorded, is the post-flight HRRR analysis, not a forecast (the same Actual as the 2D star, drawn as a full path)."]
+          ["History", "Also available in History: defaults to the most recent forecast; pick another from the Age legend as in 2D. The lime star path, once recorded, is the post-flight HRRR analysis, not a forecast (the same Actual as the 2D star, drawn as a full path)."]
         ]}
       ]
     },

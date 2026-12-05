@@ -275,7 +275,7 @@ function modelNameHTML(m) {
   // model" (CLOUD_MODELS, the ?models= URL validator) and a bogus 'actual'
   // entry would leak into both. PROJECTION_MARKER_COLOR matches the same
   // concept's own color in the 2D History star/legend.
-  if (m === 'actual') return `<b style="color:${PROJECTION_MARKER_COLOR}">Actual (HRRR analysis)</b>`;
+  if (m === 'actual') return `<b style="color:${projectionInk()}">Actual (HRRR analysis)</b>`;
   // This flight's own apogee and rates run through the sim (dashed line),
   // not the flight itself: the GPS track is labelled separately.
   if (m === 'real_flight') return `<b style="color:${REAL_FLIGHT_COLOR}">Real flight &middot; sim</b>`;
@@ -5789,7 +5789,24 @@ function leadDaysLabel(captureDateStr, targetDateStr) {
 // sim (assumed rates, not real ones), not a real GPS landing. That
 // distinction only started mattering once real flights (below) existed too
 // and "actual" started meaning two different things.
-const PROJECTION_MARKER_COLOR = '#e0b400';
+// Highlighter lime since 2026-12-05 (user: the old #e0b400 yellow read as
+// ICON's #eda100 amber). Worst-case OKLab dE x100 against every model, the
+// real-flight pink and the analysis's blue arrow ramp: normal 23.5, protan
+// 22.3, deutan 16.8, tritan 11.3 (yellow vs ICON: 5.0 / 4.1 / 2.1 / 5.0).
+// It's 1.13:1 on white, so it's always drawn with a dark outline, and text
+// or a thin line on a light surface uses PROJECTION_INK_LIGHT instead.
+const PROJECTION_MARKER_COLOR = '#e1ff00';
+// Dark olive for T+1 text and thin lines on light surfaces: 7.4:1 on white,
+// worst-case dE 13.7 / 8.4 / 8.2 / 8.4 against the same set.
+const PROJECTION_INK_LIGHT = '#545a10';
+function themeIsDark() {
+  const t = document.documentElement.dataset.theme;
+  if (t === 'dark') return true;
+  if (t === 'light') return false;
+  return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+}
+// T+1's colour as text or a thin line on the page surface.
+function projectionInk() { return themeIsDark() ? PROJECTION_MARKER_COLOR : PROJECTION_INK_LIGHT; }
 const PROJECTION_MARKER_STROKE = '#1a1a19';
 // A real GPS-tracked flight (see analyze_real_flight.py) -- distinct from
 // both the model-shape colors and PROJECTION_MARKER_COLOR's gold, since it's a

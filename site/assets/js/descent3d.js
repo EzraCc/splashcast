@@ -1919,7 +1919,7 @@ function path3dDrawPath(p, toScreen, altFt, railShift) {
   const ctx = path3dCtx;
   // 'actual' (3D History's T+1 HRRR-analysis flight, renderDescent3D())
   // isn't a real model -- reuses PROJECTION_MARKER_COLOR (app.js), the same
-  // amber the 2D History star already draws this exact concept in, rather
+  // lime the 2D History star already draws this exact concept in, rather
   // than falling through to the generic '#888' every other unrecognized
   // model key gets. 'real_flight' (one specific real GPS-tracked/manually-
   // reported flight, app.js's activeRealFlight()) similarly reuses
@@ -1950,6 +1950,16 @@ function path3dDrawPath(p, toScreen, altFt, railShift) {
   // and where this line passes at that same altitude is left visible, not
   // reconciled (a deliberate "later").
   if (p.model === 'real_flight') ctx.setLineDash([6, 4]);
+  // T+1's lime (1.13:1 on white) gets a dark casing, as its star has a dark
+  // outline, so it holds up on the plain light background as on satellite.
+  if (p.model === 'actual') {
+    ctx.save();
+    ctx.strokeStyle = PROJECTION_MARKER_STROKE; ctx.globalAlpha *= 0.75; ctx.lineWidth += 2;
+    ctx.beginPath();
+    p.path.forEach((pt, i) => { const [sx, sy] = toScreen(pt.x_ft, pt.y_ft, pt.alt_ft); if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.beginPath();
   p.path.forEach((pt, i) => {
     const [sx, sy] = toScreen(pt.x_ft, pt.y_ft, pt.alt_ft);
@@ -1975,10 +1985,12 @@ function path3dDrawPath(p, toScreen, altFt, railShift) {
   // visibly denser dots than ICON's ~19 at the same altitude, an honest
   // resolution difference this makes visible rather than hiding it.
   ctx.fillStyle = color;
+  if (p.model === 'actual') { ctx.strokeStyle = PROJECTION_MARKER_STROKE; ctx.lineWidth = 1; }
   p.path.forEach(pt => {
     if (!pt.isRealLevel) return;
     const [sx, sy] = toScreen(pt.x_ft, pt.y_ft, pt.alt_ft);
     ctx.beginPath(); ctx.arc(sx, sy, 2.4, 0, Math.PI * 2); ctx.fill();
+    if (p.model === 'actual') ctx.stroke();
   });
 
   const last = p.path[p.path.length - 1];
