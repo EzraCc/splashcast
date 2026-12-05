@@ -58,7 +58,10 @@ jobs:
         # actually live and reload itself.
         run: |
           V="${GITHUB_SHA:0:12}"
-          sed -i "s|assets/js/app.js|assets/js/app.min.js?v=$V|; s|assets/js/descent3d.js|assets/js/descent3d.min.js?v=$V|; s|assets/css/app.css|assets/css/app.css?v=$V|; s|assets/js/specs.js|assets/js/specs.js?v=$V|" site/index.html
+          sed -i "s|assets/js/app.js|assets/js/app.min.js?v=$V|; s|assets/js/descent3d.js|assets/js/descent3d.min.js?v=$V|; s|assets/css/app.css|assets/css/app.css?v=$V|; s|assets/js/specs.js|assets/js/specs.js?v=$V|; s|assets/js/model-compare.js|assets/js/model-compare.js?v=$V|; s|assets/js/flight-analysis.js|assets/js/flight-analysis.js?v=$V|" site/index.html
+          # model-compare.js/flight-analysis.js are served unminified but
+          # versioned all the same: a cached old copy against a new app.js
+          # breaks the model analysis (2026-12-05).
           # specs.html (the "How it works" reference) shares app.css and specs.js
           sed -i "s|assets/css/app.css|assets/css/app.css?v=$V|; s|assets/js/specs.js|assets/js/specs.js?v=$V|" site/specs.html
           echo "{\"version\": \"$V\"}" > site/version.json

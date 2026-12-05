@@ -20,4 +20,4 @@
 | Probabilistic landing zones | deferred | low | new-feature | probabilistic-landing-zones.md | 2026-12-03 |
 | Real flights as standard KML (convert, ingest, publish) | in-progress | high | new-feature | flight-kml-standard.md | 2026-12-04 |
 | Page text pass + "How it works" specs | in-progress | medium | refinement | page-text-and-specs.md | 2026-12-04 |
-| Model comparison (T-x vs T+1 / real flight, field 1 vs field 2) | in-progress | high | new-feature | model-comparison.md | 2026-12-05 |
+| Model comparison (T-x vs T+1 / real flight, field 1 vs field 2) | done | high | new-feature | plans-archive/model-comparison.md | 2026-12-05 |

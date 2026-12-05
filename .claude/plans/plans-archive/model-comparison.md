@@ -1,4 +1,4 @@
-Status: in-progress
+Status: done
 Priority: high
 Type: new-feature
 Last updated: 2026-12-05

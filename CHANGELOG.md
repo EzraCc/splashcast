@@ -4,6 +4,10 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**Merged model-comparison to main; analyses rebuilt; deploy now versions flight-analysis.js and model-compare.js**
+- Fast-forward merge (main hadn't moved). All 5 analysis files rebuilt on main from their published KMLs (`analyze_real_flight.py kml … --analysis`), so they carry the span restart velocity and 4-decimal durations; summaries came out byte-identical. Browser parity on the rebuilt files (`mcParity()`): worst band 0.08 ft, worst fix 0.03 ft, worst error 0.02 mph across all 5 flights. Pipeline tests: 49 passed. Privacy grep (device IDs, serials, raw file names) on the analysis files: clean.
+- `pages.yml` put `?v=<sha>` on app/descent3d/specs/css but not `flight-analysis.js` (since it shipped) or the new `model-compare.js`, so a phone could run a cached old `flight-analysis.js` against a new `app.js`. Both are versioned now (served unminified, as before).
+
 **Only GPS "went": sims "predict", "are", or have "simmed drift"**
 - User: a T-1 model (or T+1, itself a model's best guess) didn't go anywhere; only GPS data does. Reworded every user-facing movement verb that could land on a sim, keeping the shortest accurate phrase:
   - band tooltip: "Flight went NW of T+1" (GPS) / "T+1 is NE of GFS T-2" (sims);
