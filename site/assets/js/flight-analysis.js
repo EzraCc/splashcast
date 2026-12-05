@@ -644,7 +644,9 @@ function faBindHead(el) {
 
 
 // One band's numbers, the same rows as the band table, for the chart and
-// 3D tooltips: field 2 (the prediction) then field 1, delta = field 1 minus field 2.
+// Band tooltips (3D and charts), delta = field 1 minus field 2. Order (user,
+// 2026-12-05): the two drifts, their speed / direction / vector deltas, then
+// the E/N components and their delta, so related numbers sit together.
 function faBandDetailHTML(i) {
   const fa = FLIGHT_ANALYSIS, V = faVariant(), b = V.bands[i], mm = b.models.cmp;
   const n1 = faFieldLabel(fa.f1), n2 = faFieldLabel(fa.f2);
@@ -656,15 +658,15 @@ function faBandDetailHTML(i) {
   return `<div class="fa-tt-head"><b>${b.top.toLocaleString()}&ndash;${b.bottom.toLocaleString()} ft</b> &middot; ${b.seconds.toFixed(1)} s${faHasReal() ? ` &middot; ${b.fixes} fixes` : ''}${b.gap ? ' &middot; <i>GPS gap: average across it</i>' : ''}</div>
     <div class="fa-tt-body">${faAirgramSVG(b.real, mm.sim, b.seconds, faAirgramMaxMph(), 110)}<div class="fa-tt-note">rings every 10 mph &middot; feathers 5 / 10 / 50 mph</div>
     <table class="fa-tt-table">
-      ${pr('<span class="fa-key" style="' + seriesSwatchStyle(faFieldColor(fa.f2)) + '"></span>' + n2 + ' drift', faDriftText(mm.sim, b.seconds))}
       ${pr('<span class="fa-key" style="' + seriesSwatchStyle(faFieldColor(fa.f1)) + '"></span>' + n1 + ' drift', faDriftText(b.real, b.seconds))}
-      ${pr(n2 + ' E / N', `${faFmt(mm.sim[0])} / ${faFmt(mm.sim[1])} ft`)}
-      ${pr(n1 + ' E / N', `${faFmt(b.real[0])} / ${faFmt(b.real[1])} ft`)}
-      ${pr('&Delta; E / N', `<b>${faFmt(mm.delta[0])} / ${faFmt(mm.delta[1])} ft</b> <span class="fa-muted">(${n1} &minus; ${n2})</span>`)}
-      ${pr('&Delta; ft', `<b>${Math.hypot(...mm.delta).toFixed(0)}</b>: ${n1} ${faHasReal() ? 'went' : 'is'} ${faDir(...mm.delta)} of ${n2}`)}
+      ${pr('<span class="fa-key" style="' + seriesSwatchStyle(faFieldColor(fa.f2)) + '"></span>' + n2 + ' drift', faDriftText(mm.sim, b.seconds))}
       ${pr('Speed &Delta;', `<b>${faSpeedDeltaText(sdd.speed)}</b>`)}
       ${pr('Direction &Delta;', `<b>${faDirDeltaText(sdd.dir)}</b>`)}
       ${pr('Vector &Delta;', `${mm.err_mph.toFixed(1)} mph <span class="fa-muted">(speed + direction)</span>`)}
+      ${pr(n1 + ' E / N', `${faFmt(b.real[0])} / ${faFmt(b.real[1])} ft`)}
+      ${pr(n2 + ' E / N', `${faFmt(mm.sim[0])} / ${faFmt(mm.sim[1])} ft`)}
+      ${pr('&Delta; E / N', `<b>${faFmt(mm.delta[0])} / ${faFmt(mm.delta[1])} ft</b> <span class="fa-muted">(${n1} &minus; ${n2})</span>`)}
+      ${pr('&Delta; ft', `<b>${Math.hypot(...mm.delta).toFixed(0)}</b>: ${n1} ${faHasReal() ? 'went' : 'is'} ${faDir(...mm.delta)} of ${n2}`)}
       ${pr('Accum. &Delta;', `${Math.hypot(...mm.acc).toFixed(0)} ft &middot; ${accPct.toFixed(1)}% of ${faDriftOf()} so far`)}
     </table></div>${edge}`;
 }

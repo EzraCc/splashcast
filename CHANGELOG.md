@@ -4,6 +4,9 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**Band hover box: related numbers together**
+- User request. Order is now field 1 drift, field 2 drift, Speed Δ, Direction Δ, Vector Δ, then field 1 E/N, field 2 E/N, Δ E/N, Δ ft, Accum. Δ (was field 2 first, the E/N block between the drifts and their deltas). Same box on the charts and in 3D. Checked on Hutto 11-07 real vs GFS T-2; no page errors. The band table's columns keep field 2's drift first.
+
 **Fix: By altitude hover box overflowed and chased the cursor at the page bottom**
 - User: text ran past the box's right edge, and with the band table closed the box jittered at the bottom of the screen and the lowest bands couldn't be hovered. Causes: the box was capped at 320 px but its rows don't wrap (the field names, e.g. "T+1 minus GFS T-2", made them ~400 px); and it always opened below the cursor, so near the bottom it hung past the page end, grew the page, the scrollbar shifted the layout and the box moved again.
 - Now `width: max-content` (capped to the window), placed from its measured size inside the window: right of / below the cursor, flipped left / above when it would run off. Checked at 1400x900, table closed, scrolled to the bottom: box inside the window at every tested point, no text overflow, page height steady at 2,070 px, bands 3 through 15 (250–0 ft) hoverable; no page errors.
