@@ -140,7 +140,7 @@
           ["Predicted landing (star)", "The flight's own apogee plus its own measured descent rates and the HRRR analysis wind for its launch time, simulated to the ground. It starts at apogee, not the rail, so on GPS-tracked flights it's an independent check against the real landing."],
           ["% of descent drift", "The landing delta as a share of how far the wind carried the rocket from apogee to landing. Not pad to landing: boost drift (rail angle, weathercocking) dominates that, and the sim never touches it, since apogee's position is measured."],
           ["Landing delta", "Told as the flight against the prediction: farther or shorter than the sim said (and that as a % of the predicted distance), and how many degrees cw or ccw of the sim's bearing it landed. Both are measured from where the sim starts: apogee, unless the ascent was simulated. Points apart follows: alone it reads as a big miss when the difference is mostly direction."],
-          ["Ascent drift", "A sim run before a flight starts at an apogee over the rail. The real apogee's offset from the rail moves the landing by the same amount; the box gives it, and what the same sim started over the rail would have missed by."]
+          ["Ascent drift", "A sim run before a flight starts at an apogee over the rail. The real apogee's offset from the rail moves the landing by the same amount; the box gives it. It isn't in the landing comparison, which starts the sim at the real apogee."]
         ]},
         "Picking a flight from the Real flights list snaps the pad crosshair to its launch rail, so model zones line up with where it actually flew. Moving the pad yourself closes the comparison."
       ]

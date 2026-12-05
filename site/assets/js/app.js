@@ -4550,19 +4550,14 @@ function realFlightBoxHTML() {
     ? `<b>flight went ${landingSplitText(lc, true)}</b>${boostAdjusted ? '' : ' (wind-only sim, no boost data)'}<br>` +
       `<span class="rf-sim-scope">${Math.round(d.ft).toLocaleString()} ft apart (${pct}% ${pctSuffix})${landingMostlyDirection(lc) ? ', mostly the direction change' : ''}</span><br>`
     : '';
-  // Ascent drift: a sim run before the flight starts at an apogee straight
-  // over the rail, so the real apogee's offset moves the landing by exactly
-  // that much. Shown with what that pre-flight sim would have missed by
-  // (the same descent, started over the rail).
+  // Ascent drift: a descent-only sim starts at apogee, so the apogee's
+  // offset from the rail moves the landing but isn't in the comparison.
+  // (A "sim started over the rail" miss figure was dropped, 2026-12-04,
+  // user: starting at the rail only means something with the ascent simmed.)
   let ascentLine = '';
   if (lc.from === 'apogee' && apogeeRel.ft >= 50) {
-    const simDesc = rf.predicted_landing_offset_from_pad_ft;
-    const overhead = simDesc && !solved
-      ? Math.hypot(railOff.x + simDesc.x - apogeeOff.x - rf.landing.offset_from_pad_ft.x, railOff.y + simDesc.y - apogeeOff.y - rf.landing.offset_from_pad_ft.y)
-      : null;
     ascentLine = `<div class="rf-note">Ascent: apogee was ${Math.round(apogeeRel.ft).toLocaleString()} ft ${compassDir(apogeeRel.brg)} of the rail (${apogeeAngleDeg.toFixed(1)}&deg; off vertical). ` +
-      `That moves the landing too, and isn't in the sim above (it starts at the real apogee).` +
-      (overhead !== null ? ` Started over the rail instead, the same sim lands ${Math.round(overhead).toLocaleString()} ft from the flight.` : '') + `</div>`;
+      `That moves the landing too, and isn't in the sim above (it starts at the real apogee).</div>`;
   }
   const apogeeNote = rf.apogee.position_source && rf.apogee.position_source !== 'gps_measured'
     ? (boostAdjusted

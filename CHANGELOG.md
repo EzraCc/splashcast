@@ -4,6 +4,9 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-04
 
+**Ascent note drops the "started over the rail" miss figure**
+- User: "Started over the rail instead, the same sim lands 630 ft from the flight" (Houston South 13:50) is pointless: starting at the rail only matters when the ascent is simmed too. The note now gives only apogee's offset from the rail and that it isn't in the sim's comparison. specs.json "Ascent drift" and README updated to match.
+
 **Real flight box and analysis reframed around prediction, then flight: "flight went 71 ft shorter (7%), 27° cw"**
 - User request: the order of use is estimate apogee, run the sim to see where it lands, fly. The box now reads in that order: launch, apogee, rates, the sim's scope line, "sim: lands 949 ft from apogee, 329° NNW", "flight: landed 878 ft from apogee, 356° N", then **flight went 71 ft shorter (7%), 27° cw** (Houston South 13:50), points apart in small type, the landing from the pad, and an Ascent note.
 - The user's example read "71 ft further away … 27° ccw". The data says the opposite on both: the flight landed 878 ft from apogee against the sim's 949 (shorter), at 356° against 329° (clockwise of the sim). The maths is unchanged (flight minus sim, as it already was); only the wording is new, and it now names the flight as the subject. The % is now of the predicted distance (71/949 = 7%), not of the real one (8%).
