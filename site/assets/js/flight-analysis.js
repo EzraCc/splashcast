@@ -257,7 +257,7 @@ function faRenderPanels() {
             // The split leads, as in the real-flight box: points apart alone reads
             // as a big miss when it's mostly a direction change.
             return lc.sim
-              ? `<div class="fa-stat"><div class="fa-stat-v">${landingSplitText(lc, true)}</div><div class="fa-stat-l">the flight's landing vs the sim's (sim ${lc.from === 'apogee' ? 'from apogee' : 'from the rail'})<br>${Math.round(landingMiss.ft).toLocaleString()} ft apart${landingMostlyDirection(lc) ? ', mostly the direction change' : ''}</div></div>`
+              ? `<div class="fa-stat"><div class="fa-stat-v">${landingSplitText(lc, true)}</div><div class="fa-stat-l">the flight's landing vs the sim's (sim ${lc.from === 'apogee' ? 'from apogee' : lc.from === 'sim start' ? 'from the end of the coast' : 'from the rail'})<br>${Math.round(landingMiss.ft).toLocaleString()} ft apart${landingMostlyDirection(lc) ? ', mostly the direction change' : ''}</div></div>`
               : `<div class="fa-stat"><div class="fa-stat-v">${landingMiss.ft.toFixed(0)} ft</div><div class="fa-stat-l">landing delta (points apart)</div></div>`;
           })() : ''}
         </div>

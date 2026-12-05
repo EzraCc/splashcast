@@ -1363,7 +1363,9 @@ function path3dDrawScene(paths, altFt, ascentMean) {
       // Published offsets are from the configured pad; the scene's inputs
       // are from the current pad (toScreen() adds padOffsetFt), so take the
       // pad move back out -- see toScreenAbs().
-      return flight ? { x: flight.apogee.offset_from_pad_ft.x - padOffsetFt.x, y: flight.apogee.offset_from_pad_ft.y - padOffsetFt.y } : railShift;
+      // The path's origin is the sim's start: apogee, or past a coast (app.js realFlightSimStart()).
+      const o = flight && (realFlightSimStart(flight)?.offset_from_pad_ft || flight.apogee.offset_from_pad_ft);
+      return flight ? { x: o.x - padOffsetFt.x, y: o.y - padOffsetFt.y } : railShift;
     }
     if (!ASCENT_RESULTS) return railShift; // dial-based, shared, unchanged from before this feature existed
     const ascentPath = ascentPathForModel(model, state.timeMinutes);

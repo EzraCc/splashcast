@@ -249,6 +249,60 @@ def gps_velocity_after_blackout(samples: list[FlightSample], i: int, span_s: flo
     return vx, vy, len(pts)
 
 
+def find_sim_start(samples: list[FlightSample], apogee_idx: int, main_idx: int, profile, pad_lat: float, pad_lon: float,
+                   rail_xy: tuple[float, float], apogee_xy: tuple[float, float], excess_fps: float = 15.0,
+                   min_boost_ft: float = 100.0, max_s: float = 60.0) -> tuple[int, dict | None]:
+    """Where the descent sim can start: apogee, unless the rocket is still
+    coasting on its boost velocity there. The sim's stopping distance
+    assumes the drogue is out at full descent rate from the start; a rocket
+    still in one piece (drogue on a delay, slow to inflate) carries its
+    apogee velocity much farther. Hutto 2026-11-07: ~50 fps NNW held for 7 s
+    after apogee (~320 ft), then ~10 fps; the sim bled it in ~1 s (~50 ft).
+
+    Coasting: in the fix interval leaving apogee, the GPS ground velocity
+    minus the HRRR wind has over excess_fps along the rail-to-apogee
+    direction (the boost's own horizontal velocity), and apogee is at least
+    min_boost_ft from the rail. The sim then starts at the first fix after
+    which two intervals in a row are under excess_fps, from that real
+    position and altitude. Returns (index, coast info) or (apogee_idx, None).
+    If the coast never settles within max_s (or before main), apogee is used
+    and the info says so."""
+    bx, by = apogee_xy[0] - rail_xy[0], apogee_xy[1] - rail_xy[1]
+    bd = math.hypot(bx, by)
+    if bd < min_boost_ft:
+        return apogee_idx, None
+    ux, uy = bx / bd, by / bd
+    xy = [latlon_to_ft(x.lat, x.lon, pad_lat, pad_lon) for x in samples]
+
+    def excess(j):
+        if j + 1 >= len(samples):
+            return None
+        dt = (samples[j + 1].t - samples[j].t).total_seconds()
+        if not 0 < dt <= 5:
+            return None
+        vx, vy = (xy[j + 1][0] - xy[j][0]) / dt, (xy[j + 1][1] - xy[j][1]) / dt
+        wx, wy = sz.interp_uv(profile, (samples[j].agl_ft + samples[j + 1].agl_ft) / 2)
+        return (vx - wx) * ux + (vy - wy) * uy
+
+    e0 = excess(apogee_idx)
+    if e0 is None or e0 < excess_fps:
+        return apogee_idx, None
+    t_ap = samples[apogee_idx].t
+    info = {"excess_at_apogee_fps": round(e0, 1), "threshold_fps": excess_fps,
+            "boost_bearing_deg": round(math.degrees(math.atan2(ux, uy)) % 360, 1)}
+    for j in range(apogee_idx + 1, main_idx - 1):
+        if (samples[j].t - t_ap).total_seconds() > max_s:
+            break
+        e1, e2 = excess(j), excess(j + 1)
+        if e1 is not None and e2 is not None and e1 < excess_fps and e2 < excess_fps:
+            info.update(seconds_after_apogee=round((samples[j].t - t_ap).total_seconds(), 1),
+                        altitude_drop_ft=round(samples[apogee_idx].agl_ft - samples[j].agl_ft, 1),
+                        horizontal_ft=round(math.hypot(xy[j][0] - apogee_xy[0], xy[j][1] - apogee_xy[1]), 1))
+            return j, info
+    info["note"] = f"coast didn't settle within {max_s:.0f} s or before main: sim starts at apogee"
+    return apogee_idx, info
+
+
 def extrapolate_touchdown(last: FlightSample, ground_agl_baseline: float, main_ground_rate: float) -> tuple[float, float, float]:
     """(lat, lon, seconds_extrapolated) for the point where the tracker's
     own AGL scale would read `ground_agl_baseline` -- most trackers don't
@@ -486,27 +540,9 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
     liftoff_x_ft, liftoff_y_ft = latlon_to_ft(liftoff.lat, liftoff.lon, pad_lat, pad_lon)
     liftoff_dist_ft = math.hypot(liftoff_x_ft, liftoff_y_ft)
 
-    drogue_segment = samples[apogee_idx:main_deploy_idx + 1]
-    drogue_rate, dg_lo, dg_hi = implied_ground_rate(drogue_segment, site_elev_ft)
-    main_rate, mg_lo, mg_hi = implied_ground_rate(samples[main_deploy_idx:], site_elev_ft)
-    density_scaling_check = check_density_scaling(drogue_segment, main_deploy.agl_ft, site_elev_ft)
-
-    land_lat, land_lon, extrap_s = extrapolate_touchdown(last, ground_agl_baseline, main_rate)
-    real_x_ft, real_y_ft = latlon_to_ft(land_lat, land_lon, pad_lat, pad_lon)
-    real_dist_ft = math.hypot(real_x_ft, real_y_ft)
-
     apogee_x_ft, apogee_y_ft = latlon_to_ft(apogee.lat, apogee.lon, pad_lat, pad_lon)
     apogee_dist_ft = math.hypot(apogee_x_ft, apogee_y_ft)
     boost_angle_deg = boost_angle_from_vertical(apogee_dist_ft, apogee.agl_ft)
-
-    # How far the wind actually carried the rocket during descent alone
-    # (real apogee -> real landing) -- the thing boost_adjusted_delta below
-    # is actually scored against. Not real_dist_ft (pad -> real landing):
-    # that's inflated by real boost-phase/weathercocking drift, which this
-    # sim never touches -- apogee's horizontal position here is measured
-    # GPS, not predicted, so pad-to-landing would size a pure descent-model
-    # error against a distance the model was never trying to explain.
-    descent_drift_dist_ft = math.hypot(real_x_ft - apogee_x_ft, real_y_ft - apogee_y_ft)
 
     # Real wind profile, blended between the two bracketing HRRR-analysis
     # hours to the real launch time.
@@ -518,7 +554,35 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
         weight_b = max(0.0, min(1.0, (apogee.t - datetime.combine(apogee.t.date(), sz.dtime(wind_hour_a, 0))).total_seconds() / span))
     blended_profile = blend_wind_profiles(profiles[wind_hour_a], profiles[wind_hour_b], weight_b)
 
-    phases = [(drogue_rate, apogee.agl_ft, main_deploy.agl_ft), (main_rate, main_deploy.agl_ft, 0)]
+    # Past any post-apogee coast (find_sim_start()): the sim starts there,
+    # and the drogue rate is measured from there (the coast is still
+    # speeding up from 0 fps vertical and would read the drogue slow).
+    start_idx, coast = find_sim_start(samples, apogee_idx, main_deploy_idx, blended_profile, pad_lat, pad_lon,
+                                      (liftoff_x_ft, liftoff_y_ft), (apogee_x_ft, apogee_y_ft))
+    start = samples[start_idx]
+    start_x_ft, start_y_ft = latlon_to_ft(start.lat, start.lon, pad_lat, pad_lon)
+    after_coast = start_idx != apogee_idx
+
+    drogue_segment = samples[start_idx:main_deploy_idx + 1]
+    drogue_rate, dg_lo, dg_hi = implied_ground_rate(drogue_segment, site_elev_ft)
+    main_rate, mg_lo, mg_hi = implied_ground_rate(samples[main_deploy_idx:], site_elev_ft)
+    density_scaling_check = check_density_scaling(drogue_segment, main_deploy.agl_ft, site_elev_ft)
+
+    land_lat, land_lon, extrap_s = extrapolate_touchdown(last, ground_agl_baseline, main_rate)
+    real_x_ft, real_y_ft = latlon_to_ft(land_lat, land_lon, pad_lat, pad_lon)
+    real_dist_ft = math.hypot(real_x_ft, real_y_ft)
+
+    # How far the wind actually carried the rocket during descent alone
+    # (real apogee -> real landing) -- the thing boost_adjusted_delta below
+    # is actually scored against. Not real_dist_ft (pad -> real landing):
+    # that's inflated by real boost-phase/weathercocking drift, which this
+    # sim never touches -- apogee's horizontal position here is measured
+    # GPS, not predicted, so pad-to-landing would size a pure descent-model
+    # error against a distance the model was never trying to explain.
+    # From the sim's start (apogee, or the end of a post-apogee coast).
+    descent_drift_dist_ft = math.hypot(real_x_ft - start_x_ft, real_y_ft - start_y_ft)
+
+    phases = [(drogue_rate, start.agl_ft, main_deploy.agl_ft), (main_rate, main_deploy.agl_ft, 0)]
     # The descent starts with the real horizontal velocity GPS measured at
     # apogee (a vector, east/north), which drag bleeds off toward the wind
     # over the stopping distance -- not from rest.
@@ -531,15 +595,19 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
             apogee_vel_src = (f"GPS position slope over the {apogee_vel_n} fixes from apogee to +4 s (GPS came back from a boost "
                               f"blackout at apogee, so none before it); the re-simulation starts with it")
     apogee_vel_ok = bool(apogee_vx or apogee_vy)
-    sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft,
-                               start_vel_ftps=(apogee_vx, apogee_vy), lat_deg=config.SITES[site_id]["lat"])
+    # After a coast the rocket has shed its boost velocity: start moving with the wind.
+    sim_vel = sz.interp_uv(blended_profile, start.agl_ft) if after_coast else (apogee_vx, apogee_vy)
+    sim_x, sim_y = sz.simulate(blended_profile, start.agl_ft, phases, site_elev_ft,
+                               start_vel_ftps=sim_vel, lat_deg=config.SITES[site_id]["lat"])
     descent_only_delta = _delta(sim_x, sim_y, real_x_ft, real_y_ft, real_dist_ft)
 
-    total_x, total_y = apogee_x_ft + sim_x, apogee_y_ft + sim_y
+    total_x, total_y = start_x_ft + sim_x, start_y_ft + sim_y
     if extras is not None:  # the same sim as a path, for the standard flight KML
-        extras.update(sim_path=descent_sim_path(blended_profile, apogee.agl_ft, phases, site_elev_ft, config.SITES[site_id]["lat"],
-                                                (apogee_x_ft, apogee_y_ft), start_vel=(apogee_vx, apogee_vy)),
-                      sim_apogee_t=apogee.t, sim_start="measured apogee (GPS)",
+        extras.update(sim_path=descent_sim_path(blended_profile, start.agl_ft, phases, site_elev_ft, config.SITES[site_id]["lat"],
+                                                (start_x_ft, start_y_ft), start_vel=sim_vel),
+                      sim_apogee_t=start.t,
+                      sim_start=(f"end of the post-apogee coast, {start.agl_ft:,.0f} ft, {coast['seconds_after_apogee']:.0f} s after apogee (GPS)"
+                                 if after_coast else "measured apogee (GPS)"),
                       sim_wind=f"HRRR analysis {wind_hour_a:02d}:00/{wind_hour_b:02d}:00 at {apogee.t.strftime('%H:%M')}")
     # total_x/total_y - real_x_ft/real_y_ft reduces to sim_x/sim_y -
     # (real_x_ft - apogee_x_ft)/(real_y_ft - apogee_y_ft) -- i.e. purely
@@ -612,7 +680,10 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
         "predicted_landing_offset_from_pad_ft": {"x": round(float(total_x), 1), "y": round(float(total_y), 1)},
         # Where the sim starts (the app measures the sim landing from there): every
         # path so far starts it at apogee, measured or estimated; the ascent is not simulated.
-        "sim": {"start": "apogee", "ascent_simulated": False},
+        "sim": {"start": "after_coast" if after_coast else "apogee", "ascent_simulated": False,
+                **({"start_point": {"time_local": start.t.strftime("%H:%M:%S"), "altitude_agl_ft": round(start.agl_ft, 1),
+                                    "offset_from_pad_ft": {"x": round(start_x_ft, 1), "y": round(start_y_ft, 1)}}} if after_coast else {}),
+                **({"coast": coast} if coast else {})},
         "delta_from_predictions": {
             # self_simulated_boost_adjusted scores pct_of_descent_drift, not
             # pct_of_actual_drift like everything else here -- its error is

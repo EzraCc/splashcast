@@ -298,6 +298,22 @@ def test_apogee_velocity_after_boost_blackout():
     assert arf.gps_velocity_after_blackout(no_gap, 1) is None
 
 
+def test_sim_starts_after_a_post_apogee_coast():
+    """Excess speed along rail->apogee leaving apogee: sim starts at the first fix with two calm intervals after it."""
+    import analyze_real_flight as arf
+    from datetime import datetime as dt, timedelta as td
+    t0, lat0, lon0, ft = dt(2026, 11, 7, 9, 9, 0), 30.6, -97.5, 1 / 364000.0
+    wind = [(0.0, 0.0, 0.0), (20000.0, 0.0, 0.0)]  # calm
+    north = [0, 50, 100, 150, 160, 170, 180, 190]  # 50 fps coast for 3 s, then 10 fps
+    sm = [arf.FlightSample(t=t0 + td(seconds=k), agl_ft=5000 - 40 * k, lat=lat0 + n * ft, lon=lon0) for k, n in enumerate(north)]
+    i, info = arf.find_sim_start(sm, 0, len(sm), wind, lat0, lon0, (0.0, -1000.0), (0.0, 0.0))
+    assert i == 3 and info["seconds_after_apogee"] == 3.0 and abs(info["horizontal_ft"] - 150) < 2, (i, info)
+    # The same motion across the boost direction isn't a coast.
+    assert arf.find_sim_start(sm, 0, len(sm), wind, lat0, lon0, (-1000.0, 0.0), (0.0, 0.0)) == (0, None)
+    # Apogee straight over the rail: no boost direction to test.
+    assert arf.find_sim_start(sm, 0, len(sm), wind, lat0, lon0, (0.0, -50.0), (0.0, 0.0)) == (0, None)
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

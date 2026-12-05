@@ -4452,9 +4452,15 @@ const realFlightBox = document.getElementById('real-flight-box');
 function realFlightSimFromPad(rf) {
   return !!(rf.sim && rf.sim.ascent_simulated);
 }
+// A sim started past a post-apogee coast (summary sim.start_point,
+// analyze_real_flight.py find_sim_start()) is measured from that point.
+function realFlightSimStart(rf) {
+  return (rf.sim && rf.sim.start_point) || null;
+}
 function realFlightLandingCompare(rf) {
   const fromPad = realFlightSimFromPad(rf);
-  const o0 = fromPad ? padOffsetFt : rf.apogee.offset_from_pad_ft;
+  const sp = realFlightSimStart(rf);
+  const o0 = fromPad ? padOffsetFt : sp ? sp.offset_from_pad_ft : rf.apogee.offset_from_pad_ft;
   const polar = o => {
     if (!o) return null;
     const x = o.x - o0.x, y = o.y - o0.y;
@@ -4462,7 +4468,7 @@ function realFlightLandingCompare(rf) {
   };
   const realOff = rf.landing.offset_from_pad_ft, simOff = rf.predicted_landing_offset_from_pad_ft;
   const real = polar(realOff), sim = polar(simOff);
-  const from = fromPad ? 'pad' : 'apogee';
+  const from = fromPad ? 'pad' : sp ? 'sim start' : 'apogee';
   if (!real || !sim) return { real, sim: null, from };
   return {
     real, sim, from,
@@ -4540,7 +4546,15 @@ function realFlightBoxHTML() {
   const apogeeSrc = rf.apogee.position_source === 'gps_measured' ? 'GPS' : 'estimated';
   const solved = !d; // no-GPS: the sim is solved to land on the pin
   let simLines = '';
-  if (lc.sim && lc.from === 'apogee') {
+  const coast = rf.sim && rf.sim.coast;
+  if (lc.sim && lc.from === 'sim start') {
+    const sp = realFlightSimStart(rf);
+    const ap = rf.apogee.offset_from_pad_ft, so = sp.offset_from_pad_ft;
+    const cp = polar(so.x - ap.x, so.y - ap.y);
+    simLines = `<span class="rf-sim-scope">Sim: descent from ${Math.round(sp.altitude_agl_ft).toLocaleString()} ft, ${Math.round(coast.seconds_after_apogee)} s after apogee. ` +
+      `Before that the rocket coasted ${Math.round(cp.ft).toLocaleString()} ft ${compassDir(cp.brg)} on its boost speed, which the sim doesn't model. Ascent not simulated.</span><br>` +
+      `sim: lands ${landingPolarText(lc.sim, 'sim start')}<br>flight: landed ${landingPolarText(lc.real, 'sim start')}<br>`;
+  } else if (lc.sim && lc.from === 'apogee') {
     simLines = `<span class="rf-sim-scope">Sim: descent from apogee (${apogeeSrc}). Ascent not simulated.</span><br>` +
       (solved ? '' : `sim: lands ${landingPolarText(lc.sim, 'apogee')}<br>flight: landed ${landingPolarText(lc.real, 'apogee')}<br>`);
   } else if (lc.sim) {
@@ -4556,9 +4570,11 @@ function realFlightBoxHTML() {
   // (A "sim started over the rail" miss figure was dropped, 2026-12-04,
   // user: starting at the rail only means something with the ascent simmed.)
   let ascentLine = '';
-  if (lc.from === 'apogee' && apogeeRel.ft >= 50) {
+  if ((lc.from === 'apogee' || lc.from === 'sim start') && apogeeRel.ft >= 50) {
     ascentLine = `<div class="rf-note">Ascent: apogee was ${Math.round(apogeeRel.ft).toLocaleString()} ft ${compassDir(apogeeRel.brg)} of the rail (${apogeeAngleDeg.toFixed(1)}&deg; off vertical). ` +
-      `That moves the landing too, and isn't in the sim above (it starts at the real apogee).</div>`;
+      (lc.from === 'apogee'
+        ? `That moves the landing too, and isn't in the sim above (it starts at the real apogee).</div>`
+        : `That and the coast move the landing too; neither is in the sim above (it starts after the coast).</div>`);
   }
   const apogeeNote = rf.apogee.position_source && rf.apogee.position_source !== 'gps_measured'
     ? (boostAdjusted
@@ -5500,13 +5516,22 @@ function realFlightDescentPath(flight) {
   if (!rates || !apogeeOff) return null;
   const profile = actualProfileForTime(flight.closest_hour * 60);
   if (!profile) return null;
-  const apogeeFt = flight.apogee.altitude_agl_ft;
+  // Past a post-apogee coast the sim starts at the summary's start point;
+  // the path is prefixed with apogee (relative to that start), so the 3D
+  // line runs apogee -> coast -> sim and the apogee marker stays at path[0].
+  const sp = realFlightSimStart(flight);
+  const apogeeFt = sp ? sp.altitude_agl_ft : flight.apogee.altitude_agl_ft;
   const dp = DATA.descent_params;
   const mainDeployAlt = flight.main_deploy ? flight.main_deploy.altitude_agl_ft : dp.main_deploy_altitude_ft;
   const phases = rates.drogue
     ? [[rates.drogue.mean, apogeeFt, mainDeployAlt], [rates.main.mean, mainDeployAlt, 0]]
     : [[rates.main.mean, apogeeFt, 0]];
-  return simulateDriftPath(profile, apogeeFt, phases, dp.site_elev_ft, dp.descent_step_ft);
+  const path = simulateDriftPath(profile, apogeeFt, phases, dp.site_elev_ft, dp.descent_step_ft);
+  if (sp) {
+    path.unshift({ alt_ft: flight.apogee.altitude_agl_ft, isRealLevel: false,
+      x_ft: apogeeOff.x - sp.offset_from_pad_ft.x, y_ft: apogeeOff.y - sp.offset_from_pad_ft.y });
+  }
+  return path;
 }
 
 // Draggable launch pad: capped at DATA.max_pad_move_ft from the surveyed GPS
