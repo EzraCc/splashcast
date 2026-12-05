@@ -235,9 +235,9 @@ function faDecorateRealFlightBox() {
 
 // Default field 2: the pinned forecast age (or T+1) and the first selected
 // model it has; else the latest capture.
-function faDefaultF2(modelHint) {
+function faDefaultF2(modelHint, skipActual = false) {
   const pin = state.isolatedCapture ?? state.pinnedCapture;
-  if (pin === ACTUAL_CAPTURE && hasActualCapture()) return { kind: 'actual' };
+  if (pin === ACTUAL_CAPTURE && hasActualCapture() && !skipActual) return { kind: 'actual' };
   const capture = (pin && HISTORY.captures.includes(pin)) ? pin : HISTORY.captures[HISTORY.captures.length - 1];
   const models = faCaptureModels(capture);
   const model = (modelHint && models.includes(modelHint)) ? modelHint
@@ -273,8 +273,14 @@ async function faOpen(idx, opts = {}) {
     if (!data.variants) { console.error('analysis file predates smoothing variants: re-run analyze_real_flight.py --analysis'); return; }
   } else idx = null;
   // A real flight with no published T+1 yet compares with the latest forecast.
-  const f2 = opts.f2 || (data && hasActualCapture() && !opts.model ? { kind: 'actual' } : faDefaultF2(opts.model));
-  const f1 = opts.f1 || faDefaultF1(f2, !!data);
+  let f2 = opts.f2 || (data && hasActualCapture() && !opts.model ? { kind: 'actual' } : faDefaultF2(opts.model));
+  let f1 = opts.f1 || faDefaultF1(f2, !!data);
+  // No flight and the T+1 row selected: T+1 is the reference (field 1) and
+  // field 2 the latest forecast -- T+1 has nothing to be compared against.
+  if (!opts.f2 && !opts.f1 && !data && f2 && f2.kind === 'actual') {
+    f1 = { kind: 'actual' };
+    f2 = faDefaultF2(opts.model, true);
+  }
   if (!f1 || !f2 || faSameField(f1, f2)) { console.warn('model analysis: nothing to compare on this date'); return; }
   const variant = data ? (opts.variant && data.variants[opts.variant] ? opts.variant : (data.default_variant || 'raw')) : 'sim';
   FLIGHT_ANALYSIS = { flightIdx: idx, data, f1, f2, hoverBand: null, pinBand: null, variant, showDeltas: opts.showDeltas !== false, cache: null };

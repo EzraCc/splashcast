@@ -4,6 +4,9 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**Fix: Model analysis button did nothing with the T+1 row selected**
+- Follow-up to the Model analysis entry below. With T+1 pinned (no flight), field 2 defaulted to T+1, which left field 1 nothing to compare against, so `faOpen()` bailed with a console warning. Now T+1 becomes field 1 (the reference) and field 2 the latest forecast (T-0, first selected model); the Forecast age pin moves to T-0 since field 2 drives it. Checked: Hutto 11-07, `capture=actual` → opens T-0 GFS vs T+1 (100 ft apart), no errors.
+
 **Accuracy table: "Compared to" T+1 or the pinned real flight (field 1 sets it)**
 - Phase 5 of `.claude/plans/model-comparison.md`. With a flight pinned, a **Compared to: T+1 | Flight HH:MM** switch appears. Flight mode re-sims every forecast (and T+1) from the flight's own sim start/apogee at its measured rates and start time (`mcFlightCtx()`, shared with the analysis's `faCtx()`; `mcLandingFrom()`), and grades the gap against the flight's own drift from there. The ladder altitude/rate don't enter it, and a note under the switch says so. The title reads "Accuracy vs. the real flight".
 - T+1 becomes one cell spanning every row (the sim's own error); the forecast cells are sim + forecast error. Hutto 11-07 from 4,439 ft: T+1 19 ft (+1 ft, 2° ccw) and GFS T-2 308 ft (−214 ft, 23° ccw). Both match the model analysis (19 ft / 307 ft; the 1 ft is the summary's whole-second start time against the analysis file's blend time).
