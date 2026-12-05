@@ -24,7 +24,8 @@
         409.7,
         1663.1
       ],
-      "has_data": true
+      "has_data": true,
+      "burn_ban_popup": 0
     },
     "seymour": {
       "name": "Seymour, TX (Rocket Ranch)",
@@ -37,7 +38,8 @@
         74.2,
         1026.4
       ],
-      "has_data": true
+      "has_data": true,
+      "burn_ban_popup": 1
     },
     "apache_pass": {
       "name": "Apache Pass",
@@ -50,7 +52,8 @@
         474.1,
         1648.5
       ],
-      "has_data": true
+      "has_data": true,
+      "burn_ban_popup": 1
     },
     "hearne": {
       "name": "Hearne, TX (Hearne Municipal Airport / KLHB)",
@@ -63,7 +66,8 @@
         568.8,
         1608.7
       ],
-      "has_data": true
+      "has_data": true,
+      "burn_ban_popup": 0
     },
     "argonia": {
       "name": "Argonia, KS (The Rocket Pasture)",
@@ -76,7 +80,8 @@
         365.5,
         217.7
       ],
-      "has_data": true
+      "has_data": true,
+      "burn_ban_popup": 1
     },
     "gunter": {
       "name": "Gunter, TX",
@@ -89,7 +94,8 @@
         534.8,
         1040.9
       ],
-      "has_data": true
+      "has_data": true,
+      "burn_ban_popup": 1
     },
     "sd_rocket_jockies": {
       "name": "SD Rocket Jockies",
@@ -102,7 +108,8 @@
         526.5,
         -1403.3
       ],
-      "has_data": true
+      "has_data": true,
+      "burn_ban_popup": 1
     },
     "tripoli_houston_south": {
       "name": "South Site",
@@ -115,7 +122,8 @@
         846.6,
         1970.0
       ],
-      "has_data": true
+      "has_data": true,
+      "burn_ban_popup": 1
     },
     "leonard": {
       "name": "Leonard, OK",
@@ -128,7 +136,8 @@
         721.1,
         489.7
       ],
-      "has_data": true
+      "has_data": true,
+      "burn_ban_popup": 1
     },
     "pawhuska": {
       "name": "Pawhuska, OK (High Frontier)",
@@ -141,7 +150,8 @@
         608.2,
         325.9
       ],
-      "has_data": true
+      "has_data": true,
+      "burn_ban_popup": 1
     },
     "eggemeyer": {
       "name": "Eggemeyer Field, San Angelo, TX",
@@ -154,7 +164,8 @@
         -98.8,
         1505.0
       ],
-      "has_data": true
+      "has_data": true,
+      "burn_ban_popup": 1
     }
   }
 }
