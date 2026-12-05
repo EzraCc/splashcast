@@ -4,6 +4,10 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**Real-flight box X closes only the box, not an open model analysis**
+- User request. Supersedes 2026-12-04's "box X works over an analysis", which made the X close the analysis too. With an analysis open, the X now only hides the box; the flight stays pinned so the 2D/3D markers keep matching the analysis, and Close analysis unpins it as before. Without an analysis the X unpins the flight, unchanged. Hovering the flight's legend row re-shows the box (pinned-box behaviour).
+- Checked: Hutto 11-07 with `analysis=1`: after X the box is hidden, the analysis is open, the flight pinned, Track switching works; Close analysis then unpins; without an analysis X unpins. No page errors. README updated.
+
 **Band hover box: related numbers together**
 - User request. Order is now field 1 drift, field 2 drift, Speed Δ, Direction Δ, Vector Δ, then field 1 E/N, field 2 E/N, Δ E/N, Δ ft, Accum. Δ (was field 2 first, the E/N block between the drifts and their deltas). Same box on the charts and in 3D. Checked on Hutto 11-07 real vs GFS T-2; no page errors. The band table's columns keep field 2's drift first.
 

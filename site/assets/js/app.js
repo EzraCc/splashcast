@@ -4723,14 +4723,18 @@ document.addEventListener('click', () => {
   unpinRealFlight();
 });
 
-// The box's own X (2026-12-04): its own handler, not the click-away above,
-// which ignores clicks while a flight analysis is open -- so the X used to
-// do nothing once a second flight's box was opened over an analysis. It
-// closes the analysis too.
+// The box's own X: its own handler, not the click-away above (which ignores
+// clicks while a model analysis is open). It closes only the box (user,
+// 2026-12-05): an open analysis stays, and keeps its flight pinned so the
+// map and 3D markers still match it; Close analysis then unpins. Without an
+// analysis it unpins the flight as before.
 realFlightBox.addEventListener('click', evt => {
   if (!evt.target.closest('.rf-close')) return;
   evt.stopPropagation();
-  if (typeof faAbandon === 'function') faAbandon();
+  if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS) {
+    realFlightBox.style.display = 'none';
+    return;
+  }
   if (pinnedRealFlightIndex !== null) unpinRealFlight();
   else realFlightBox.style.display = 'none';
   render();
