@@ -199,6 +199,14 @@ def test_local_flights_kml_rebuilds_the_raw_summary():
             s = arf.analyze_no_gps("apache_pass", day, sm, *rail, *land, extras=ex)
             return "apache_pass", day, s, fkc.kml_from_no_gps("apache_pass", day, sm, rail, land, s, ("Test", None), ex, "BlueRaven (baro)")
         cases.append(no_gps)
+    p = _local("*j450*.nmea")
+    if p:
+        def nmea_telemetry(p=p):
+            day, ex = date(2026, 11, 7), {}
+            sm, base, info = arf.load_nmea(p)
+            s, sm, base, agl_src, rec = arf.analyze_nmea("hutto", day, p, sm, base, info, ex)
+            return "hutto", day, s, fkc.kml_from_gps_full("hutto", day, sm, base, s, ("Test", None), ex, rec, agl_src)
+        cases.append(nmea_telemetry)
     if not cases:
         print("  (skipped: no raw logs present)")
     for make in cases:
@@ -234,6 +242,76 @@ def test_pawhuska_kml_matches_raw_logs():
     assert back["apogee"] == raw["apogee"] and back["landing"] == raw["landing"]
     assert back["delta_from_predictions"]["self_simulated_boost_adjusted"] == raw["delta_from_predictions"]["self_simulated_boost_adjusted"]
     assert back["main_deploy"] == raw["main_deploy"]
+
+
+def test_eggtimer_telemetry_in_nmea():
+    """Eggtimer telemetry lines between NMEA sentences: liftoff from GGA time minus the flight clock, altitude series, board peak."""
+    import analyze_real_flight as arf
+    lines = ["$GNRMC,150846.000,A,3036.9,N,09729.8,W,0,0,071126,,,A,V*00"]
+    alts = {0: 0, 2: 1200, 4: 2400, 6: 3100, 8: 3000, 10: 2600, 12: 2200, 14: 0}
+    for T, a in alts.items():
+        hh, mm, ss = 15, 8, 48 + T
+        mm, ss = mm + ss // 60, ss % 60
+        lines.append(f"$GNGGA,{hh:02d}{mm:02d}{ss:02d}.000,3036.9,N,09729.8,W,1,12,0.8,200.0,M,-22.6,M,,*00")
+        lines.append(f"<{a:05d}>!6>{{000>#{T:04d}>@6>(-0020>%03110>^0500>=Name>")
+    path = os.path.join(tempfile.mkdtemp(), "t.nmea")
+    with open(path, "w") as f:
+        f.write("\r\n".join(lines))
+    series, lift, info = arf.load_eggtimer_nmea_telemetry(path)
+    assert lift.strftime("%H:%M:%S") == "09:08:48", lift  # 15:08:48 UTC, CST
+    assert series[0] == (0.0, 0.0) and (6.0, 3100.0) in series
+    assert info["board_peak_ft"] == 3110 and info["liftoff_anchor_spread_s"] == 0.0
+    plain = os.path.join(tempfile.mkdtemp(), "p.nmea")
+    with open(plain, "w") as f:
+        f.write("\n".join(l for l in lines if l.startswith("$")))
+    assert arf.load_eggtimer_nmea_telemetry(plain) is None
+
+
+def test_hrrr_bracket_uses_the_hours_around_the_launch():
+    """Not fixed 11/13 hours: 13:50 blends 13 and 15 on a 9/11/13/15 date, 10:41 blends 10 and 11 on an hourly one."""
+    import analyze_real_flight as arf
+    from datetime import datetime as dt
+    two_hourly = {9: [], 11: [], 13: [], 15: []}
+    a, b, w = arf.hrrr_bracket(two_hourly, dt(2026, 7, 25, 13, 50))
+    assert (a, b) == (13, 15) and abs(w - 50 / 120) < 1e-9
+    a, b, w = arf.hrrr_bracket(dict.fromkeys(range(8, 18), []), dt(2026, 9, 27, 10, 41))
+    assert (a, b) == (10, 11) and abs(w - 41 / 60) < 1e-9
+    assert arf.hrrr_bracket(two_hourly, dt(2026, 7, 25, 8, 0))[:2] == (9, 9)
+    assert arf.hrrr_bracket(two_hourly, dt(2026, 7, 25, 16, 30))[:2] == (15, 15)
+
+
+def test_apogee_velocity_after_boost_blackout():
+    """GPS back right at apogee: velocity from the fixes after it. Not when the fix is already falling, or has fixes before it."""
+    import analyze_real_flight as arf
+    from datetime import datetime as dt, timedelta as td
+    t0 = dt(2026, 11, 7, 9, 9, 2)
+    lat0, lon0, ft_lat = 30.6, -97.5, 1 / 364000.0  # ~ft per degree latitude
+
+    def fix(s, agl, north_ft):
+        return arf.FlightSample(t=t0 + td(seconds=s), agl_ft=agl, lat=lat0 + north_ft * ft_lat, lon=lon0)
+    at_apogee = [fix(-5, 3000, -200), fix(0, 4700, 0), fix(4, 4560, 170), fix(5, 4520, 212)]
+    vx, vy, n = arf.gps_velocity_after_blackout(at_apogee, 1)
+    assert n == 2 and abs(vx) < 1 and 40 < vy < 44, (n, vx, vy)  # the +5 s fix is outside the 4 s span
+    falling = [fix(0, 10500, 0), fix(1, 10413, 20), fix(2, 10326, 40)]  # 87 fps: past apogee
+    assert arf.gps_velocity_after_blackout(falling, 0) is None
+    no_gap = [fix(-1, 4690, -40), fix(0, 4700, 0), fix(4, 4560, 170)]
+    assert arf.gps_velocity_after_blackout(no_gap, 1) is None
+
+
+def test_sim_starts_after_a_post_apogee_coast():
+    """Excess speed along rail->apogee leaving apogee: sim starts at the first fix with two calm intervals after it."""
+    import analyze_real_flight as arf
+    from datetime import datetime as dt, timedelta as td
+    t0, lat0, lon0, ft = dt(2026, 11, 7, 9, 9, 0), 30.6, -97.5, 1 / 364000.0
+    wind = [(0.0, 0.0, 0.0), (20000.0, 0.0, 0.0)]  # calm
+    north = [0, 50, 100, 150, 160, 170, 180, 190]  # 50 fps coast for 3 s, then 10 fps
+    sm = [arf.FlightSample(t=t0 + td(seconds=k), agl_ft=5000 - 40 * k, lat=lat0 + n * ft, lon=lon0) for k, n in enumerate(north)]
+    i, info = arf.find_sim_start(sm, 0, len(sm), wind, lat0, lon0, (0.0, -1000.0), (0.0, 0.0))
+    assert i == 3 and info["seconds_after_apogee"] == 3.0 and abs(info["horizontal_ft"] - 150) < 2, (i, info)
+    # The same motion across the boost direction isn't a coast.
+    assert arf.find_sim_start(sm, 0, len(sm), wind, lat0, lon0, (-1000.0, 0.0), (0.0, 0.0)) == (0, None)
+    # Apogee straight over the rail: no boost direction to test.
+    assert arf.find_sim_start(sm, 0, len(sm), wind, lat0, lon0, (0.0, -50.0), (0.0, 0.0)) == (0, None)
 
 
 if __name__ == "__main__":

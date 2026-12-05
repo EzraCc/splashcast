@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splashcast &mdash; How it works</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<!-- The full reference behind the app's "How it works" buttons: renders
+     every section of assets/specs.json (specs.js). Sections link as
+     specs.html#<id>, the same ids the app's buttons use. -->
+<body data-page="specs">
+<div class="viz-root">
+  <div class="specs-page">
+    <header class="specs-head">
+      <h1>How Splashcast works</h1>
+      <a href="./">&larr; Back to the app</a>
+    </header>
+    <p class="specs-intro" id="specs-intro"></p>
+    <p class="specs-updated" id="specs-updated"></p>
+    <div class="specs-layout">
+      <nav class="specs-side" aria-label="Sections">
+        <input id="specs-filter" type="search" placeholder="Filter (e.g. rate, KML)" aria-label="Filter sections">
+        <div id="specs-toc"></div>
+        <a class="specs-download" href="assets/specs.json" download>Download specs.json</a>
+      </nav>
+      <main id="specs-main"><p class="specs-updated">Loading&hellip;</p></main>
+    </div>
+    <p id="specs-empty" hidden>No section matches.</p>
+  </div>
+</div>
+<script src="assets/js/specs.js"></script>
+</body>
+</html>

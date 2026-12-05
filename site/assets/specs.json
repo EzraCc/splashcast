@@ -1,0 +1,230 @@
+{
+  "format": "splashcast-specs/1",
+  "updated": "2026-12-04",
+  "intro": "The sim, its inputs, and what each part of the app shows. The app keeps its own text short and links here for the detail; each section links as specs.html#<id>.",
+  "sections": [
+    {
+      "id": "zones",
+      "title": "Splash zones",
+      "summary": "Each forecast's wind is run through a descent sim in your browser. The zone outlines where all the models land.",
+      "body": [
+        "Descent-only drift per model, integrated from apogee to the ground in your browser, with the wind sampled every 50 ft of descent.",
+        {"terms": [
+          ["Models", "GFS, HRRR, ECMWF, ICON, ARPEGE and GEM: only models that publish wind on pressure levels (wind aloft, not just at the surface)."],
+          ["Zone", "The convex hull of every selected model's landing point for that altitude and the one active rate pair. With one model selected there's no area, so it collapses to a bearing line from the pad."],
+          ["Rates", "The active drogue/main pair, scaled up at each step for thinner air (see Descent rates)."],
+          ["Boost", "The rail-angle shift (see Rail angle) moves apogee off the pad before the descent starts."],
+          ["Point colour", "The model. Hover a point for its exact numbers."]
+        ]},
+        "**Not a go/no-go call.** It's for a launch director to read against the approved landing zone."
+      ]
+    },
+    {
+      "id": "physics",
+      "title": "Descent physics",
+      "summary": "The rocket eases toward the wind instead of snapping to it, and starts from its velocity at apogee when that's known.",
+      "body": [
+        {"terms": [
+          ["Wind coupling", "Horizontal velocity relaxes toward the local wind with time constant τ = 2β/(ρ|Vrel|). At terminal velocity 2β/ρ = vt²/g, so τ = vt²/(g|Vrel|): the stopping distance."],
+          ["Apogee velocity", "On real flights with GPS at apogee, the descent starts with the measured horizontal velocity, which drag bleeds off toward the wind. Forecast zones start from rest."],
+          ["Coriolis", "The full −2Ω×v. Its main term on a mostly vertical fall is Ω·cos(latitude) times the descent speed: a small eastward push."],
+          ["Steps", "50 ft slices, wind sampled at each slice and at every level a model reports."]
+        ]},
+        "The browser sim (app.js) and the pipeline sim (splash_zones.py) are kept identical by a parity check: 23 cases agree to 3.3e-11 ft."
+      ]
+    },
+    {
+      "id": "rates",
+      "title": "Descent rates",
+      "summary": "Drogue and main descent rates in ft/s. Edit them, or use Fast/Slow to fill in a preset.",
+      "body": [
+        "Neither rate is a rate at 0 ft AGL: there's no real data right at the pad for either phase. Main deploys around 600–1,200 ft AGL, and drogue never gets near the ground.",
+        {"terms": [
+          ["Drogue", "Read as the rate around 2,000–1,000 ft AGL."],
+          ["Main", "Read as the rate around 500–0 ft AGL."],
+          ["Thinner air", "The sim extrapolates each rate to the ground and scales it above that: rate = ground rate × √(ρ_ground / ρ_here), since at terminal velocity drag equals weight and v ∝ 1/√ρ."],
+          ["Main cap", "35 ft/s, the Tripoli Unified Safety Code §11-1 maximum landing speed."]
+        ]},
+        "**Taking rates from altimeter data:** read each off a short segment inside that phase's window above, not averaged over the whole phase. An average blurs which altitude the number represents, and the true rate changes across that span."
+      ]
+    },
+    {
+      "id": "rail-angle",
+      "title": "Rail angle (weathercocking)",
+      "summary": "How far off vertical the boost carries the rocket. Clear any rail tilt with the RSO first.",
+      "body": [
+        "The dial sets a heading and an angle off vertical. Apogee moves away from the pad by apogee altitude × tan(angle), toward that heading, before the descent sim starts.",
+        "It models overall weathercocking drift, not a physically tilted rail, so it can go past the 20° ring (the safety code's rail-tilt limit).",
+        "The faint ray marks the predicted ground wind's direction; the Heading ↻ button returns to it.",
+        "At any non-zero angle a green apogee marker shows where apogee lands before any descent drift. It's hidden at 0°, where it would sit on the pad.",
+        "**Ascent sim:** when a rocketry ascent-sim result is active, the dial is disabled. That sim's own weathercocking physics replaces the simple shift for its apogee; use the rocket icon to change or clear it."
+      ]
+    },
+    {
+      "id": "altitudes",
+      "title": "Altitudes",
+      "summary": "Click an altitude to show or hide it. Double-click to show only that one.",
+      "body": [
+        {"list": [
+          "All altitudes start selected. Double-click again to bring back the previous selection.",
+          "Click the readout above the slider to type an exact predicted apogee instead of picking from the ladder. Clear the field (or ×) to go back.",
+          "No single colour reads well on every site's imagery: pick one that stands out. Each altitude's shade is generated from it."
+        ]},
+        {"terms": [
+          ["By time", "Click an altitude to compare it across the day. Map colours then show time of day, not altitude."],
+          ["History", "Click an altitude to see how each model's point moved across capture dates, or use Specific altitude. Forecast-age markers simulate like the map does, but the star (final projection) only shows at the ladder altitudes."]
+        ]}
+      ]
+    },
+    {
+      "id": "models",
+      "title": "Models",
+      "summary": "Click a model to show or hide it. Double-click to show only that one.",
+      "body": [
+        {"list": [
+          "All models start selected; ↻ reselects every available model. Double-click again to bring back the previous selection.",
+          "With one model selected the zone collapses to a bearing line from the pad, since one point isn't an area.",
+          "In History, colour and shape both mean model (same colours as the main map). Shape is the colour-blind-safe backup."
+        ]}
+      ]
+    },
+    {
+      "id": "forecast-age",
+      "title": "Forecast age (History)",
+      "summary": "Each row is one capture. Darker means pulled closer to launch.",
+      "body": [
+        "Each row is one capture date. The swatch shade shows how many days before launch it was pulled: lighter is further out, darker is closer to launch.",
+        "Hover a row to isolate that capture on the map and in the accuracy table; click to pin it, click again to release.",
+        "The day's T-0 row is a snapshot frozen from the last pull before 9 am local, so it shows what was checked before flying, not a later same-day pull."
+      ]
+    },
+    {
+      "id": "view-3d",
+      "title": "3D descent paths",
+      "summary": "Each model's descent path, in feet from the pad. Drag to orbit, scroll to zoom, use the slider to change apogee.",
+      "body": [
+        {"terms": [
+          ["Axes", "X/Y are feet east/north of the pad (not tied to map coordinates); Z is feet AGL."],
+          ["Dots", "Each model's own reported wind levels (GFS reports far more than ICON, for example). The line between them is interpolated."],
+          ["Heights", "Pressure levels are placed with a standard-atmosphere conversion, not the forecast's own temperatures. On a hot day the real levels can sit a few hundred feet higher than shown; the same math is used everywhere in the app."],
+          ["Gust", "Real data only at the ground end of each path: Open-Meteo has no gust field aloft."],
+          ["History", "Also available in History: defaults to the most recent forecast; pick another from the Age legend as in 2D. The gold star path, once recorded, is the post-flight HRRR analysis, not a forecast (the same Actual as the 2D star, drawn as a full path)."]
+        ]}
+      ]
+    },
+    {
+      "id": "accuracy",
+      "title": "Accuracy vs. final projection",
+      "summary": "How far each forecast lands from the final projection. Green is close; colours are graded against that day's drift.",
+      "body": [
+        "The final projection is HRRR's own post-launch analysis (not a forecast) run through the same descent sim. It isn't a real GPS landing: see Real flights for those.",
+        "Each cell is the total distance from the forecast's point to the final projection, then the (east, north) breakdown in feet, for the selected hour, deploy, rate and altitude.",
+        {"terms": [
+          ["Green", "Under 200 ft, always, or under 25% of how far the wind carried the rocket that day."],
+          ["Yellow", "25–50% of that day's drift."],
+          ["Orange", "50–100%."],
+          ["Red", "Over 100%."]
+        ]},
+        "Colours mean the same across every launch, so the same miss in feet reads worse on a calm, short flight than on a long, windy one."
+      ]
+    },
+    {
+      "id": "real-flight",
+      "title": "Real flights",
+      "summary": "Launch and landing are real GPS (or hand pins). The star is the flight re-simulated from its own apogee with the real wind.",
+      "body": [
+        {"terms": [
+          ["Launch", "The tracker's own GPS at liftoff, or a hand-recorded pin for altimeters without GPS. Shown for reference and the boost-angle figure; not an input to the predicted landing."],
+          ["Apogee", "Altitude is always real (baro or GPS). Its position is real GPS, or estimated where there's no GPS fix at apogee (see Estimated apogee)."],
+          ["Landing", "A real GPS position: the tracker's own fix, or a hand-recorded pin at recovery."],
+          ["Predicted landing (star)", "The flight's own apogee plus its own measured descent rates and the HRRR analysis wind for its launch time, simulated to the ground. It starts at apogee, not the rail, so on GPS-tracked flights it's an independent check against the real landing."],
+          ["% of descent drift", "The landing delta as a share of how far the wind carried the rocket from apogee to landing. Not pad to landing: boost drift (rail angle, weathercocking) dominates that, and the sim never touches it, since apogee's position is measured."],
+          ["Landing delta", "Told as the flight against the prediction: farther or shorter than the sim said (and that as a % of the predicted distance), and how many degrees cw or ccw of the sim's bearing it landed. Both are measured from where the sim starts: apogee, unless the ascent was simulated. Points apart follows: alone it reads as a big miss when the difference is mostly direction."],
+          ["Ascent drift", "A sim run before a flight starts at an apogee over the rail. The real apogee's offset from the rail moves the landing by the same amount; the box gives it. It isn't in the landing comparison, which starts the sim at the real apogee."],
+          ["Post-apogee coast", "The sim's drag assumes the drogue is out at full descent rate from the moment it starts, so any sideways speed is gone within a second or so. A rocket still in one piece past apogee (drogue on a delay, or slow to open) keeps its boost speed much longer. When the GPS shows that, the sim starts where it ends instead of at apogee: leaving apogee, the ground speed minus the HRRR wind is over 15 fps toward the direction from the rail to apogee, and the sim starts at the first fix with two calmer seconds after it, from that real position and altitude, moving with the wind. The drogue rate is measured from there too. Hutto 2026-11-07: 7 s, 326 ft NNW of coast; the miss went from 253 ft to 18 ft."]
+        ]},
+        "Picking a flight from the Real flights list snaps the pad crosshair to its launch rail, so model zones line up with where it actually flew. Moving the pad yourself closes the comparison."
+      ]
+    },
+    {
+      "id": "estimated-apogee",
+      "title": "Estimated apogee position",
+      "summary": "With no GPS fix at apogee, its position is worked back from the wind and a later real position.",
+      "body": [
+        "Apogee altitude and descent rates come from the barometer either way. Boost drift can't be measured without GPS at apogee; it's estimated by trusting the wind sim and backing the offset out of a real position.",
+        {"terms": [
+          ["From a descent fix", "When GPS comes back partway down (lost lock under boost, or no lock on the way up), apogee is back-solved from the first good descent fix. The predicted landing is then a real, scored prediction."],
+          ["From the landing pin", "With no GPS at all, apogee is solved so the sim lands exactly on the landing pin. The predicted landing matches by construction: a consistency check, not a prediction, and it isn't scored."]
+        ]},
+        "Estimated positions are flagged end to end (apogee.position_source, a note in the flight box, \"(est.)\" in the KML) and never shown as measurements."
+      ]
+    },
+    {
+      "id": "fa-bands",
+      "title": "Flight analysis: bands",
+      "summary": "Real GPS drift vs the sim, band by band. Each band's Δ is error that started in that band.",
+      "body": [
+        "The descent is cut into 250 ft bands. In each band the sim restarts from the flight's GPS position and velocity at every fix and runs for the real time to the next fix, against the HRRR analysis wind blended to the launch time.",
+        "So a band's Δ is error that entered there, not error carried down from above. That's why the band Δs don't add up to the landing Δ, which also carries forward position and velocity errors, plus the stretch from apogee to the first good GPS fix.",
+        {"terms": [
+          ["Δ ft", "Size of the flight minus sim displacement across the band. Combines speed and direction error; its colour is that distance per band time, in mph."],
+          ["Speed Δ", "Flight minus sim drift speed, mph (+ = the flight drifted faster)."],
+          ["Direction Δ", "How far the flight's drift is turned from the sim's, degrees; cw = flight clockwise of the sim (veered). \"light\" = flight or sim under 6 kt (6.9 mph), where direction is variable, as in METAR."],
+          ["Accum. Δ", "Running total of band Δs from the top, in ft and as a share of the distance travelled so far (sum of each band's flight drift length)."],
+          ["GPS gap", "A gap over 2.5 s: the band spans it and is drawn dashed."]
+        ]},
+        "Speed and direction are kept apart on purpose: winds of the same speed at 0° and 45° differ in direction, not speed, and a vector difference would report a speed error that isn't there.",
+        "Share a flight: ?date=…&flight=HHMM opens it; add analysis=1, track=<variant>, band=<top ft> and deltas=0 as needed."
+      ]
+    },
+    {
+      "id": "fa-smoothing",
+      "title": "Flight analysis: track smoothing",
+      "summary": "Swing under the canopy can be smoothed out of the track, but only where it's clearly there.",
+      "body": [
+        "Order: raw 1 Hz fixes → smoothed 1 Hz track → 250 ft bands. Smoothing works on the fixes; the bands are cut afterwards from whichever track is selected. Altitudes are never smoothed.",
+        "A phase (drogue, main) is smoothed only if both:",
+        {"list": [
+          "its velocity, measured relative to the HRRR wind at each fix's altitude, has a statistically significant period in the 6–100 s range: Welch spectrum, chi-square test against the median power within an octave, Bonferroni-corrected, p < 0.01;",
+          "the swing is bigger than twice the GPS noise (estimated from second differences of position)."
+        ]},
+        {"terms": [
+          ["Raw", "Every fix as recorded."],
+          ["Moving avg / 2-pass avg / Low-pass", "Windows matched to the detected period; smoothing keeps each segment's end points, so total drift doesn't change."],
+          ["Left near period", "Power of the wind-relative velocity within 0.75–1.5× the detected period, smoothed vs raw."],
+          ["Left, 6–100 s", "The same over the whole tested range (a broad swing isn't all near one period)."],
+          ["Band-to-band delta corr.", "Correlation between consecutive band Δ vectors. Negative: Δs flip direction band to band (a swing sampled at changing phase). Positive: they persist (layered wind error)."]
+        ]}
+      ]
+    },
+    {
+      "id": "flight-kml",
+      "title": "Flight KML files",
+      "summary": "Every real flight is published as a KML that opens in Google Earth.",
+      "body": [
+        "Files live at data/<site>/real_flights/tracks/<date>/<HHMM>_<rocket>_<motor>.kml (whichever of rocket and motor is known). Format splashcast-flight-kml/1: KML 2.2 with Google's gx: extension.",
+        {"terms": [
+          ["GPS track", "A gx:MultiTrack, broken at gaps over 2.5 s, never drawn across one. Altitude is baro (or tracker) AGL + site elevation; per-fix data holds GPS altitude, sats, HDOP and speeds."],
+          ["Events", "Launch, apogee, main, GPS lost/regained (gaps of 10 s or more) and landing, each tagged with its source: gps, baro, firmware, estimated or hand."],
+          ["Sim path", "The flight's descent sim as a second, timed path. Its description says where it starts: measured apogee, apogee back-solved from the first descent fix, or solved to the landing pin."],
+          ["Distances", "Landing and sim landing as distance and bearing from the rail; the delta split into farther/closer and cw/ccw."]
+        ]},
+        "Privacy: each track is trimmed to 10 s on the rail through landing. No other points, no file names, serial numbers or names. A check runs on every file before it's written. The KML is the published source: the summary and analysis are rebuilt from it."
+      ]
+    },
+    {
+      "id": "data",
+      "title": "Data sources",
+      "summary": "Forecast wind from Open-Meteo, checked afterwards against NOAA's HRRR analysis.",
+      "body": [
+        {"terms": [
+          ["Forecasts", "Open-Meteo, pulled several times a day; each pull is one capture in the History view's forecast-age list."],
+          ["Final projection (Actual)", "NOAA's HRRR analysis for the launch hour, run through the same sim after the fact."],
+          ["Between hours", "Dragging the time slider between published hours blends the two hours' wind profiles, then re-runs the sim (not an interpolation of landing points)."],
+          ["Weather panel", "Feels-like uses the NWS Heat Index (≥ 80°F) or Wind Chill (≤ 50°F and windy) from each model's temperature, humidity and wind. Heat Advisory ≥ 100°F, Excessive Heat ≥ 105°F, frostbite risk at wind chill ≤ −19°F. A flag needs a majority of models."],
+          ["Wind limit", "20 mph sustained (Tripoli USC §9-3, NAR Model Rocket Code); cells graded at 9 / 14 / 19 / 20+ mph by majority."]
+        ]}
+      ]
+    }
+  ]
+}

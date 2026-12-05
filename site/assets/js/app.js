@@ -120,6 +120,7 @@ let padOffsetBeforeRealFlightSnap = null;
 let projectionStarEl = null;
 let predictedLandingStarEl = null;
 let launchRailEl = null;
+let realLandingEl = null; // the active real flight's landing (updateActiveRealFlightOverlay())
 let apogeeMarkerEl = null;
 // SVG-space [x, y] pairs for the overlay elements above (rail, predicted
 // landing, apogee) -- kept alongside them so each landing marker's
@@ -594,24 +595,21 @@ function applyModeUI(mode) {
   document.getElementById('time-legend-block').style.display = (mode === 'byTime' || mode === 'byHistory') ? '' : 'none';
   document.getElementById('time-legend-title').textContent = mode === 'byHistory' ? 'Forecast age' : 'Time of day';
   document.getElementById('time-color-controls').style.display = mode === 'byHistory' ? 'none' : '';
-  document.getElementById('alt-hint').textContent =
-    mode === 'byTime' ? 'Click an altitude to compare it across all times of day. Map colors now show time of day, not altitude.'
-    : mode === 'byHistory' ? 'Click an altitude to see how each model\'s point for it moved across capture dates. Or use "Specific altitude" below to see that instead -- the forecast-age markers simulate just like the map does, though the star (final projection) only ever shows at one of the altitudes listed here.'
-    // No hover any more (2026-08) -- click an altitude to toggle its zone
-    // on/off, like a checkbox; double-click to solo/revert, same rules as
-    // the Model legend below. Reported directly: this branch was still
-    // describing the OLD hover-isolate/click-pin design, overwriting the
-    // correct static text index.html sets by default -- this runtime
-    // version (applyModeUI() runs on every mode switch and on load) is the
-    // one that actually reaches the page, so it's the one that has to be
-    // right.
-    : 'Click an altitude to toggle it on/off, like a checkbox -- all start selected. Double-click to solo just that one; double-click it again to bring back whatever was selected before. Or click the readout above the slider and type an exact predicted apogee instead of picking from the ladder; clear the field (or the × button) to go back. No single color reads well on every site\'s imagery -- pick one above that stands out here; shades for each altitude are generated from it.';
-  document.getElementById('time-hint').textContent = mode === 'byHistory'
-    ? 'Each row is one capture date -- swatch shade shows how many days before launch it was pulled (lighter = further out, darker = closer to launch). Hover to isolate just that capture (map + accuracy table); click to pin, click again to release.'
-    : 'Hover a time to isolate it. Click to pin; click again to release.';
-  document.getElementById('model-hint').textContent = mode === 'byHistory'
-    ? 'Color and shape both mean model here (same colors as the main map) -- shape is the colorblind-safe backup. Click a model to toggle it on/off; double-click to solo just that one, double-click it again to bring back whatever was selected before.'
-    : 'Click a model to toggle it on/off, like a checkbox -- all start selected. Double-click to solo just that one (zones collapse to a pad-to-point bearing line when only one model is selected, since a single point isn\'t a meaningful area); double-click it again to bring back whatever was selected before.';
+  // Short, plain text; the detail is in assets/specs.json behind each
+  // hint's "How it works" button (setHint(), specs.js).
+  setHint('alt-hint',
+    mode === 'byTime' ? 'Click an altitude to compare it across the day. Map colours show time of day here.'
+    : mode === 'byHistory' ? "Click an altitude to see how each model's point moved across forecast dates."
+    : 'Click an altitude to show or hide it. Double-click to show only that one. Click the readout to type an exact apogee.',
+    'altitudes');
+  setHint('time-hint', mode === 'byHistory'
+    ? 'Each row is one forecast. Darker means pulled closer to launch. Hover to isolate; click to pin.'
+    : 'Hover a time to isolate it. Click to pin; click again to release.',
+    mode === 'byHistory' ? 'forecast-age' : null);
+  setHint('model-hint', mode === 'byHistory'
+    ? 'Colour and shape both mean model. Click to show or hide; double-click to show only that one.'
+    : 'Click a model to show or hide it. Double-click to show only that one; ↻ brings them all back.',
+    'models');
   updateRateHint();
 }
 
@@ -741,6 +739,7 @@ function setMode(mode) {
   if (mode !== 'byAltitude' && mode !== 'byHistory' && mapViewMode === '3d') {
     mapViewMode = '2d';
   }
+  if (mode !== 'byHistory') closeRealFlightBox();
   state.mode = mode;
   // Unconditional (not just inside the forced-2d branch above) -- this also
   // syncs the 3D button's own disabled state (see its own comment), which
@@ -1571,8 +1570,7 @@ function showRateWarning(show) {
 // the full sentence correct.
 function updateRateHint() {
   const r = state.rateFps;
-  document.getElementById('rate-hint').textContent =
-    `${r.drogue}/${r.main} fps (drogue/main) -- editable above, or click Fast/Slow to fill in that preset's numbers. Not a rate at 0ft AGL (there's no real data right at the pad for either phase -- main deploys around 600-1,200ft AGL, drogue never gets anywhere near the ground at all): drogue is read as the rate around 2,000-1,000ft AGL, main around 500-0ft AGL, then the sim extrapolates each to the ground and scales for thinner air above that. Deriving this from real altimeter data? Read it off a short segment within that phase's own realistic window, not averaged across the whole drogue/main phase -- averaging blurs which altitude the number actually represents, and the true rate changes across that span.`;
+  setHint('rate-hint', `${r.drogue}/${r.main} ft/s (drogue/main). Edit above, or use Fast/Slow for a preset. Drogue is the rate around 2,000–1,000 ft, main the last 500 ft.`, 'rates');
 }
 
 function buildTimeLegend() {
@@ -1624,7 +1622,7 @@ function buildTimeLegend() {
       const hint = document.createElement('div');
       hint.className = 'alt-hint';
       hint.id = 'real-flight-hint';
-      hint.innerHTML = 'Launch is the tracker’s own real GPS at liftoff (or a hand-recorded pin, for altimeters with no GPS) — shown for reference and the boost-angle figure, not itself an input to the predicted landing below. Apogee altitude is always real (barometric or GPS); its horizontal position is either real GPS too, or, for no-GPS altimeters, estimated from the real landing point and the wind model (flagged in that flight’s own note when this applies). Landing is a real GPS position (the tracker’s own fix, or a hand-recorded pin at recovery). Predicted landing (the cyan star) is this flight’s own apogee — real or estimated — plus its own derived descent rates and the real wind profile for its actual time of day, simulated forward to the ground: based on apogee, not the launch/rail position, so for GPS-tracked flights it’s an independent accuracy check against the real landing. Its “% of actual descent drift” scores that check against how far the wind actually carried the rocket from apogee to landing — not pad to landing, which real boost-phase drift (the rail angle, weathercocking) dominates and this sim never touches, since apogee’s position there is measured, not predicted.';
+      hint.innerHTML = specsText('Launch and landing are real GPS, or hand pins for altimeters without GPS. The star is the flight re-simulated from its own apogee with the real wind, so it checks the sim against the real landing.') + ' ' + specButtonHTML('real-flight');
       el.appendChild(hint);
       realFlightRow.querySelector('.info-btn').addEventListener('click', () => {
         const isOpen = hint.classList.toggle('open');
@@ -1663,12 +1661,14 @@ function buildTimeLegend() {
           updateActiveRealFlightOverlay();
           setRealFlightComparing(true);
           showRealFlightBox(evt, avoidPoints());
+          refreshRealFlight3D();
         });
         row.addEventListener('mouseleave', () => {
           hoveredRealFlightIndex = null;
           updateActiveRealFlightOverlay();
           setRealFlightComparing(pinnedRealFlightIndex !== null);
           hideRealFlightBox();
+          refreshRealFlight3D();
         });
         row.addEventListener('click', evt => {
           evt.stopPropagation(); // don't let the document-level click-away listener immediately re-close this
@@ -2783,7 +2783,7 @@ window.addEventListener('message', evt => {
     // prefetch response.
     applyDescentDevices(data.descentDevices);
     railAngleControl.classList.add('sim-active');
-    railAngleControl.title = 'Dial disabled -- a real ascent-path simulation result is active. Its own weathercocking physics already replaces the simple rail-angle shift for this apogee. Use the rocket icon to change or clear it.';
+    railAngleControl.title = 'Off while an ascent-sim result is active (it models the boost itself). Use the rocket icon to change or clear it.';
     // rocketConfig.label ("LOC-IV X2 + AeroTech K400C") is the human-
     // friendly rocket+motor string rocketry sends ready to display as-is;
     // it's optional (only present when rocketry has a cached config to
@@ -4436,35 +4436,70 @@ document.getElementById('burn-ban-chip').addEventListener('click', evt => {
 // just a bonus; see drawRealFlightMarker() for the interaction wiring).
 const realFlightBox = document.getElementById('real-flight-box');
 
-// Real vs sim landing, each as distance and bearing from the pad's current
-// position (the rail, once a flight is pinned), and the landing delta split
-// the same way the band table splits a band's delta (2026-12-04): the
-// straight-line gap between the two points mixes "landed farther/closer"
-// with "landed at a different angle". Pawhuska: 1,909 ft apart, but only
-// +348 ft farther; the rest is a 17 deg turn. Bearing delta is left out when
-// either point is within 100 ft of the pad, where the angle means little.
+// Real vs sim landing, each as distance and bearing from where the sim
+// starts, and the landing delta split the same way the band table splits a
+// band's delta (2026-12-04): the straight-line gap between the two points
+// mixes "landed farther/closer" with "landed at a different angle".
+// Pawhuska from apogee: 1,909 ft apart, +1,564 ft farther, 9 deg ccw (from
+// the rail it read +348 ft and a 17 deg turn). Bearing delta is left out when either point is within 100 ft of the
+// origin, where the angle means little.
+// Origin (2026-12-04): every published sim starts at apogee (summary
+// sim.start, measured or estimated) with no ascent simulated, so both
+// landings are measured from the apogee's ground point: "from pad" read as
+// if the sim had flown the whole flight. A summary with sim.ascent_simulated
+// (rail-to-apogee sim + ascent data) is measured from the pad's current
+// position instead (the rail, once a flight is pinned).
+function realFlightSimFromPad(rf) {
+  return !!(rf.sim && rf.sim.ascent_simulated);
+}
+// A sim started past a post-apogee coast (summary sim.start_point,
+// analyze_real_flight.py find_sim_start()) is measured from that point.
+function realFlightSimStart(rf) {
+  return (rf.sim && rf.sim.start_point) || null;
+}
 function realFlightLandingCompare(rf) {
+  const fromPad = realFlightSimFromPad(rf);
+  const sp = realFlightSimStart(rf);
+  const o0 = fromPad ? padOffsetFt : sp ? sp.offset_from_pad_ft : rf.apogee.offset_from_pad_ft;
   const polar = o => {
     if (!o) return null;
-    const x = o.x - padOffsetFt.x, y = o.y - padOffsetFt.y;
+    const x = o.x - o0.x, y = o.y - o0.y;
     return { ft: Math.hypot(x, y), brg: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360 };
   };
   const realOff = rf.landing.offset_from_pad_ft, simOff = rf.predicted_landing_offset_from_pad_ft;
   const real = polar(realOff), sim = polar(simOff);
-  if (!real || !sim) return { real, sim: null };
+  const from = fromPad ? 'pad' : sp ? 'sim start' : 'apogee';
+  if (!real || !sim) return { real, sim: null, from };
   return {
-    real, sim,
+    real, sim, from,
     pos: Math.hypot(realOff.x - simOff.x, realOff.y - simOff.y),
     dist: real.ft - sim.ft,
     dir: real.ft < 100 || sim.ft < 100 ? null : ((real.brg - sim.brg + 540) % 360) - 180,
   };
 }
-function landingPolarText(p) {
-  return `${Math.round(p.ft).toLocaleString()} ft from pad, ${Math.round(p.brg).toString().padStart(3, '0')}&deg; ${compassDir(p.brg)}`;
+// True when most of the gap between the landing points is the direction
+// change rather than farther/closer.
+function landingMostlyDirection(c) {
+  return c.dir !== null && Math.abs(c.dist) < c.pos / 2;
 }
-function landingSplitText(c) {
-  const dist = `${c.dist >= 0 ? '+' : '&minus;'}${Math.abs(Math.round(c.dist)).toLocaleString()} ft ${c.dist >= 0 ? 'farther' : 'closer'}`;
-  const dir = c.dir === null ? 'direction n/a (near pad)'
+// The real landing from the pad's current position, whatever the sim's origin.
+function realFlightLandingFromPad(rf) {
+  const x = rf.landing.offset_from_pad_ft.x - padOffsetFt.x, y = rf.landing.offset_from_pad_ft.y - padOffsetFt.y;
+  return { ft: Math.hypot(x, y), brg: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360 };
+}
+function landingPolarText(p, from = 'pad') {
+  return `${Math.round(p.ft).toLocaleString()} ft from ${from}, ${Math.round(p.brg).toString().padStart(3, '0')}&deg; ${compassDir(p.brg)}`;
+}
+// The flight relative to the sim (2026-12-04, user): the order of use is
+// estimate apogee, run the sim to see where it lands, fly. So the flight is
+// told against the prediction: "71 ft shorter (7%), 27 deg cw" = it landed
+// 71 ft less far than the sim said (7% of the predicted distance), turned
+// 27 deg clockwise from the sim's bearing.
+// withPct: the farther/shorter part as a % of the predicted distance.
+function landingSplitText(c, withPct = false) {
+  const pctTxt = withPct && c.sim.ft >= 100 ? ` (${Math.round(Math.abs(c.dist) / c.sim.ft * 100)}%)` : '';
+  const dist = `${Math.abs(Math.round(c.dist)).toLocaleString()} ft ${c.dist >= 0 ? 'farther' : 'shorter'}${pctTxt}`;
+  const dir = c.dir === null ? `direction n/a (near ${c.from || 'pad'})`
     : Math.round(Math.abs(c.dir)) === 0 ? 'same direction'
     : `${Math.round(Math.abs(c.dir))}&deg; ${c.dir > 0 ? 'cw' : 'ccw'}`;
   return `${dist}, ${dir}`;
@@ -4496,48 +4531,64 @@ function realFlightBoxHTML() {
   const pct = boostAdjusted ? boostAdjusted.pct_of_descent_drift : (descentOnly && descentOnly.pct_of_actual_drift);
   const pctSuffix = boostAdjusted ? 'of actual descent drift' : 'of actual drift';
   const lc = realFlightLandingCompare(rf);
-  const deltaLine = d
-    ? `${deltaLabel}: ${d.ft.toFixed(0)} ft apart (${pct}% ${pctSuffix})<br>` +
-      (lc.sim ? `&nbsp;&nbsp;of which ${landingSplitText(lc)}<br>` : '')
-    : '';
-  // Landing distances (realFlightLandingCompare()) are against the pad's
-  // *current* position (configured + any drag offset), not the figure baked
-  // into the summary JSON. No "rail N ft from pad" readout: clicking the
-  // marker snaps the pad to the rail and dragging the pad un-pins this box,
-  // so while it's visible that number would only ever read ~0.
-  // Same "distance from the pad's current position" basis --
-  // once the pad's snapped to the rail (clicking the marker does this), this
-  // reads as distance/angle from where the flight actually launched, not
-  // just the configured survey point. Angle recomputed from that same live
-  // distance rather than trusting the baked-in boost_angle_from_vertical_deg,
-  // for the same reason.
+  // Laid out in the order a flyer uses it (2026-12-04, user): apogee, where
+  // the sim said it would land, where it landed, how the flight differed
+  // from the prediction, then the ascent drift a descent-only sim leaves out.
+  // The split leads; points-apart and its % follow, small: alone they read
+  // as a big miss when it's mostly a direction change (Houston South 13:50:
+  // 436 ft apart, 49.6%, but 71 ft shorter and 27 deg cw).
+  const polar = (x, y) => ({ ft: Math.hypot(x, y), brg: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360 });
   const apogeeOff = rf.apogee.offset_from_pad_ft;
-  const apogeeFt = Math.hypot(apogeeOff.x - padOffsetFt.x, apogeeOff.y - padOffsetFt.y);
-  const apogeeAngleDeg = Math.atan2(apogeeFt, rf.apogee.altitude_agl_ft) * 180 / Math.PI;
-  // Carried by both no-GPS flights (analyze_no_gps()) and partial-GPS ones
-  // (analyze_partial_gps(), see apogee.position_source) -- see this
-  // function's own docstring and apogee.position_estimation_note in the
-  // summary JSON. The two differ in whether predicted landing is a genuine
-  // prediction: analyze_no_gps() solves apogee to match the real landing
-  // point exactly (no delta line above, predicted-landing star sits right
-  // on the real marker -- not a bug), where analyze_partial_gps() solves
-  // apogee against a real GPS fix mid-descent instead, so predicted landing
-  // is independent and does get scored (the delta line above).
+  // From the flight's own rail (the pad only snaps there once pinned).
+  const railOff = rf.launch.offset_from_pad_ft || padOffsetFt;
+  const apogeeRel = polar(apogeeOff.x - railOff.x, apogeeOff.y - railOff.y);
+  const apogeeAngleDeg = Math.atan2(apogeeRel.ft, rf.apogee.altitude_agl_ft) * 180 / Math.PI;
+  const apogeeSrc = rf.apogee.position_source === 'gps_measured' ? 'GPS' : 'estimated';
+  const solved = !d; // no-GPS: the sim is solved to land on the pin
+  let simLines = '';
+  const coast = rf.sim && rf.sim.coast;
+  if (lc.sim && lc.from === 'sim start') {
+    const sp = realFlightSimStart(rf);
+    const ap = rf.apogee.offset_from_pad_ft, so = sp.offset_from_pad_ft;
+    const cp = polar(so.x - ap.x, so.y - ap.y);
+    simLines = `<span class="rf-sim-scope">Sim: descent from ${Math.round(sp.altitude_agl_ft).toLocaleString()} ft, ${Math.round(coast.seconds_after_apogee)} s after apogee. ` +
+      `Before that the rocket coasted ${Math.round(cp.ft).toLocaleString()} ft ${compassDir(cp.brg)} on its boost speed, which the sim doesn't model. Ascent not simulated.</span><br>` +
+      `sim: lands ${landingPolarText(lc.sim, 'sim start')}<br>flight: landed ${landingPolarText(lc.real, 'sim start')}<br>`;
+  } else if (lc.sim && lc.from === 'apogee') {
+    simLines = `<span class="rf-sim-scope">Sim: descent from apogee (${apogeeSrc}). Ascent not simulated.</span><br>` +
+      (solved ? '' : `sim: lands ${landingPolarText(lc.sim, 'apogee')}<br>flight: landed ${landingPolarText(lc.real, 'apogee')}<br>`);
+  } else if (lc.sim) {
+    simLines = `<span class="rf-sim-scope">Sim: rail to landing.</span><br>` +
+      `sim: lands ${landingPolarText(lc.sim)}<br>flight: landed ${landingPolarText(lc.real)}<br>`;
+  }
+  const deltaLine = d && lc.sim
+    ? `<b>flight went ${landingSplitText(lc, true)}</b>${boostAdjusted ? '' : ' (wind-only sim, no boost data)'}<br>` +
+      `<span class="rf-sim-scope">${Math.round(d.ft).toLocaleString()} ft apart (${pct}% ${pctSuffix})${landingMostlyDirection(lc) ? ', mostly the direction change' : ''}</span><br>`
+    : '';
+  // Ascent drift: a descent-only sim starts at apogee, so the apogee's
+  // offset from the rail moves the landing but isn't in the comparison.
+  // (A "sim started over the rail" miss figure was dropped, 2026-12-04,
+  // user: starting at the rail only means something with the ascent simmed.)
+  let ascentLine = '';
+  if ((lc.from === 'apogee' || lc.from === 'sim start') && apogeeRel.ft >= 50) {
+    ascentLine = `<div class="rf-note">Ascent: apogee was ${Math.round(apogeeRel.ft).toLocaleString()} ft ${compassDir(apogeeRel.brg)} of the rail (${apogeeAngleDeg.toFixed(1)}&deg; off vertical). ` +
+      (lc.from === 'apogee'
+        ? `That moves the landing too, and isn't in the sim above (it starts at the real apogee).</div>`
+        : `That and the coast move the landing too; neither is in the sim above (it starts after the coast).</div>`);
+  }
   const apogeeNote = rf.apogee.position_source && rf.apogee.position_source !== 'gps_measured'
     ? (boostAdjusted
-        ? `<div class="rf-note">No usable GPS fix at apogee on this flight -- apogee position (and the launch-angle direction) is calculated from wind models for this time of day, not measured, anchored to a real GPS fix partway down the descent instead of the landing point. The predicted-landing star is that same estimate re-simulated all the way to the ground -- a genuine prediction, scored above, not forced to match the real landing.</div>`
-        : `<div class="rf-note">No usable GPS fix at apogee on this flight -- apogee position (and the launch-angle direction) is calculated from wind models for this time of day, not measured. The predicted-landing star is that same estimate re-simulated, so it matches the real landing by construction -- a self-consistency check, not an independent prediction.</div>`)
+        ? `<div class="rf-note">No GPS at apogee: its position is worked back from a later GPS fix and the wind. The star is still a real prediction. ${specButtonHTML('estimated-apogee')}</div>`
+        : `<div class="rf-note">No GPS on this flight: apogee is solved so the sim lands on the landing pin, so the star matches by design. ${specButtonHTML('estimated-apogee')}</div>`)
     : '';
   return `
     <div class="rf-title">Real flight${pinnedRealFlightIndex !== null ? '<button type="button" class="rf-close" aria-label="Close" title="Close">&times;</button>' : ''}</div>
     launch ${rf.launch.time_local.split('.')[0]}<br>
-    apogee ${rf.apogee.altitude_agl_ft.toLocaleString()} ft (${apogeeFt.toFixed(0)} ft from pad, ${apogeeAngleDeg.toFixed(1)}&deg; off vertical)<br>
-    drogue rate ~${rf.descent_rates_ground_equivalent_fps.drogue.mean.toFixed(0)} fps<br>
-    main deploy ${rf.main_deploy.altitude_agl_ft.toLocaleString()} ft<br>
-    main rate ~${rf.descent_rates_ground_equivalent_fps.main.mean.toFixed(0)} fps<br>
-    landing ${landingPolarText(lc.real)}<br>
-    ${lc.sim ? `sim landing ${landingPolarText(lc.sim)}<br>` : ''}
-    ${deltaLine}${apogeeNote}`;
+    apogee ${rf.apogee.altitude_agl_ft.toLocaleString()} ft<br>
+    drogue ~${rf.descent_rates_ground_equivalent_fps.drogue.mean.toFixed(0)} fps &middot; main ${rf.main_deploy.altitude_agl_ft.toLocaleString()} ft at ~${rf.descent_rates_ground_equivalent_fps.main.mean.toFixed(0)} fps<br>
+    ${simLines}${deltaLine}
+    landing ${landingPolarText(realFlightLandingFromPad(rf))}<br>
+    ${ascentLine}${apogeeNote}`;
 }
 
 // SVG user-space (viewBox) coordinates -> actual screen pixels, accounting
@@ -4605,12 +4656,13 @@ function hideRealFlightBox() {
 // apogee/rates run through the same sim, a fair comparison against its real
 // landing point in a way the fast/slow presets no longer are) -- active
 // whenever the real-flight marker is hovered or pinned.
+// Each element on its own (2026-12-04): this used to return early unless
+// all four existed, and there's no "Final projection" star at a time with
+// no capture (Houston South 13:50 jumps the slider to 13:45), so picking
+// that flight left its apogee triangle, sim star and rail hidden.
 function setRealFlightComparing(active) {
-  if (!projectionStarEl || !predictedLandingStarEl || !launchRailEl || !apogeeMarkerEl) return;
-  projectionStarEl.style.display = active ? 'none' : '';
-  predictedLandingStarEl.style.display = active ? '' : 'none';
-  launchRailEl.style.display = active ? '' : 'none';
-  apogeeMarkerEl.style.display = active ? '' : 'none';
+  if (projectionStarEl) projectionStarEl.style.display = active ? 'none' : '';
+  [predictedLandingStarEl, launchRailEl, apogeeMarkerEl].forEach(el => { if (el) el.style.display = active ? '' : 'none'; });
 }
 
 // Closes the pinned box (and reverts the star swap) on any click elsewhere.
@@ -4623,6 +4675,44 @@ document.addEventListener('click', () => {
   // Flight analysis (flight-analysis.js) keeps the flight pinned until its
   // own Close button; faClose() re-runs this listener afterwards.
   if (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS) return;
+  unpinRealFlight();
+});
+
+// The box's own X (2026-12-04): its own handler, not the click-away above,
+// which ignores clicks while a flight analysis is open -- so the X used to
+// do nothing once a second flight's box was opened over an analysis. It
+// closes the analysis too.
+realFlightBox.addEventListener('click', evt => {
+  if (!evt.target.closest('.rf-close')) return;
+  evt.stopPropagation();
+  if (typeof faAbandon === 'function') faAbandon();
+  if (pinnedRealFlightIndex !== null) unpinRealFlight();
+  else realFlightBox.style.display = 'none';
+  render();
+});
+
+// The 3D view draws the active (hovered or pinned) flight's markers and
+// sim path into its canvas, which only changes when it is redrawn. Hover
+// changes redraw it too (2026-12-04): clicking a pinned row to unpin it
+// redraws the scene while the row is still hovered, and the markers then
+// stayed after the mouse left, with nothing pinned to click or close.
+function refreshRealFlight3D() {
+  if (mapViewMode === '3d' && typeof renderDescent3D === 'function') renderDescent3D();
+}
+
+// Leaving the context a real flight belongs to (another site or date, or
+// out of the History view, the only one that lists real flights) closes its
+// box and any open analysis. No-op when nothing is open.
+function closeRealFlightBox() {
+  if (typeof faAbandon === 'function') faAbandon();
+  if (pinnedRealFlightIndex !== null || realFlightBox.style.display === 'block') unpinRealFlight();
+  // A hover preview too: its row is about to be rebuilt or removed, so no
+  // mouseleave would ever close it.
+  hoveredRealFlightIndex = null;
+  realFlightBox.style.display = 'none';
+}
+
+function unpinRealFlight() {
   pinnedRealFlightIndex = null;
   realFlightBox.style.display = 'none';
   updateActiveRealFlightOverlay();
@@ -4636,8 +4726,9 @@ document.addEventListener('click', () => {
   // also holds the capture-date rows' own independent .pinned state
   // (state.pinnedCapture), which this click-away has nothing to do with.
   document.querySelectorAll('#time-legend .real-flight-row.pinned').forEach(r => r.classList.remove('pinned'));
+  refreshRealFlight3D();
   syncUrl();
-});
+}
 
 // --- render ---
 function polyPoints(hull) { return hull.map(p => p.join(',')).join(' '); }
@@ -5425,13 +5516,22 @@ function realFlightDescentPath(flight) {
   if (!rates || !apogeeOff) return null;
   const profile = actualProfileForTime(flight.closest_hour * 60);
   if (!profile) return null;
-  const apogeeFt = flight.apogee.altitude_agl_ft;
+  // Past a post-apogee coast the sim starts at the summary's start point;
+  // the path is prefixed with apogee (relative to that start), so the 3D
+  // line runs apogee -> coast -> sim and the apogee marker stays at path[0].
+  const sp = realFlightSimStart(flight);
+  const apogeeFt = sp ? sp.altitude_agl_ft : flight.apogee.altitude_agl_ft;
   const dp = DATA.descent_params;
   const mainDeployAlt = flight.main_deploy ? flight.main_deploy.altitude_agl_ft : dp.main_deploy_altitude_ft;
   const phases = rates.drogue
     ? [[rates.drogue.mean, apogeeFt, mainDeployAlt], [rates.main.mean, mainDeployAlt, 0]]
     : [[rates.main.mean, apogeeFt, 0]];
-  return simulateDriftPath(profile, apogeeFt, phases, dp.site_elev_ft, dp.descent_step_ft);
+  const path = simulateDriftPath(profile, apogeeFt, phases, dp.site_elev_ft, dp.descent_step_ft);
+  if (sp) {
+    path.unshift({ alt_ft: flight.apogee.altitude_agl_ft, isRealLevel: false,
+      x_ft: apogeeOff.x - sp.offset_from_pad_ft.x, y_ft: apogeeOff.y - sp.offset_from_pad_ft.y });
+  }
+  return path;
 }
 
 // Draggable launch pad: capped at DATA.max_pad_move_ft from the surveyed GPS
@@ -5798,11 +5898,18 @@ function shapeSwatchSVG(shape, color) {
 // drawRealFlightMarker() did inline before this was split out to also serve
 // hover/pin switches between different flights on the same map.
 function updateActiveRealFlightOverlay() {
-  [launchRailEl, predictedLandingStarEl, apogeeMarkerEl].forEach(el => el && el.remove());
-  launchRailEl = predictedLandingStarEl = apogeeMarkerEl = null;
+  [launchRailEl, predictedLandingStarEl, apogeeMarkerEl, realLandingEl].forEach(el => el && el.remove());
+  launchRailEl = predictedLandingStarEl = apogeeMarkerEl = realLandingEl = null;
   activeOverlaySvgPoints = [];
   const flight = activeRealFlight();
   if (!flight) return;
+
+  // The real landing, for the picked/hovered flight only and not
+  // interactive: flights are picked from the Real flights list.
+  const landOffset = flight.landing.offset_from_pad_ft;
+  const [landPx, landPy] = ftToPxAbsolute(landOffset.x, landOffset.y);
+  realLandingEl = drawMarker(svg, 'target', landPx, landPy, 11, REAL_FLIGHT_COLOR, REAL_FLIGHT_COLOR);
+  realLandingEl.style.pointerEvents = 'none';
 
   // Real launch-rail GPS position -- separate from the pad's *configured*
   // lat/lon (a surveyed/estimated point, not necessarily exactly where this
@@ -5871,7 +5978,14 @@ function realFlightAvoidPoints(flight) {
 // knows the on-screen point this flight's own marker/row should dodge.
 function activateRealFlight(i, evt, avoidPoints) {
   const flight = REAL_FLIGHTS[i];
-  const alreadyPinnedHere = pinnedRealFlightIndex === i;
+  // An open flight analysis (flight-analysis.js) closes when a flight is
+  // picked (2026-12-04): the panels below would otherwise keep showing the
+  // previous flight. Not reopened for the new one: the box offers its
+  // "Flight analysis" button again. Picking the analysed flight itself
+  // reopens its box rather than unpinning it.
+  const hadAnalysis = typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS;
+  if (hadAnalysis) faAbandon();
+  const alreadyPinnedHere = pinnedRealFlightIndex === i && !hadAnalysis;
   pinnedRealFlightIndex = alreadyPinnedHere ? null : i;
   if (pinnedRealFlightIndex !== null) {
     // No reason to leave the pad marker somewhere that isn't this flight's
@@ -5933,34 +6047,13 @@ function activateRealFlight(i, evt, avoidPoints) {
   else hideRealFlightBox();
 }
 
+// No clickable landing markers any more (2026-12-04, user): flights are
+// picked from the Real flights list only. The markers sat on the map for
+// every time of day, which read as if the flights happened then, and two
+// flights' rings near each other looked like strays. The picked (or
+// hovered) flight's own real landing is drawn by
+// updateActiveRealFlightOverlay(), with its rail, apogee and sim star.
 function drawRealFlightMarker() {
-  REAL_FLIGHTS.forEach((flight, i) => {
-    const { x, y } = flight.landing.offset_from_pad_ft;
-    const [px, py] = ftToPxAbsolute(x, y);
-    const marker = drawMarker(svg, 'target', px, py, 11, REAL_FLIGHT_COLOR, REAL_FLIGHT_COLOR);
-    marker.style.cursor = 'pointer';
-
-    const avoidPoints = realFlightAvoidPoints(flight);
-
-    marker.addEventListener('pointerdown', evt => evt.stopPropagation()); // don't let #map-wrap's pan handler eat this click
-    marker.addEventListener('mousemove', evt => {
-      hoveredRealFlightIndex = i;
-      updateActiveRealFlightOverlay();
-      setRealFlightComparing(true);
-      showRealFlightBox(evt, avoidPoints());
-    });
-    marker.addEventListener('mouseleave', () => {
-      hoveredRealFlightIndex = null;
-      updateActiveRealFlightOverlay();
-      setRealFlightComparing(pinnedRealFlightIndex !== null);
-      hideRealFlightBox();
-    });
-    marker.addEventListener('click', evt => {
-      evt.stopPropagation(); // don't let the document-level click-away listener immediately re-close this
-      activateRealFlight(i, evt, avoidPoints);
-    });
-  });
-
   updateActiveRealFlightOverlay();
 
   // Keeps the info box current if it's left open (pinned, or still hovered)
@@ -7035,6 +7128,7 @@ function describeEntry(entry) {
 }
 
 async function loadDataset(entry) {
+  closeRealFlightBox();
   subtitleEl.textContent = 'Loading…';
   const resp = await fetchData(entry.data_path);
   DATA = await resp.json();
@@ -7080,6 +7174,7 @@ async function loadDataset(entry) {
   if (typeof faAbandon === 'function') faAbandon(); // the analysis belonged to the previous target's flight
   pinnedRealFlightIndex = null;
   hoveredRealFlightIndex = null;
+  realFlightBox.style.display = 'none'; // a hover preview opened while the new date loaded
   padOffsetBeforeRealFlightSnap = null; // stale otherwise -- it'd belong to whatever target was just left
   initFromData();
   subtitleEl.innerHTML = describeEntry(entry);
@@ -7209,6 +7304,7 @@ function renderSiteHeading() {
 }
 
 function selectSite(siteId) {
+  closeRealFlightBox();
   currentSiteId = siteId;
   siteSelect.value = siteId;
   padOffsetFt = { x: 0, y: 0 }; // a different site is a genuinely different GPS point, unlike a date switch

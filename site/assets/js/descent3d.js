@@ -966,12 +966,13 @@ function path3dLandingTooltipHTML() {
   const rf = activeRealFlight();
   if (!rf) return '';
   const lc = realFlightLandingCompare(rf);
-  const rows = [`<div class="tt-row"><b>Landing</b></div>`,
-    `<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">GPS</b> ${landingPolarText(lc.real)}</div>`];
-  if (lc.sim) {
-    rows.push(`<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">Sim</b> ${landingPolarText(lc.sim)}</div>`,
-      `<div class="tt-row">&Delta; ${Math.round(lc.pos).toLocaleString()} ft apart: ${landingSplitText(lc)}</div>`);
-  }
+  // Measured from where the sim starts (apogee unless the ascent was simulated).
+  // Sim first, then the flight (the order of use), then how the flight
+  // differed from the prediction.
+  const rows = [`<div class="tt-row"><b>Landing</b>${lc.from === 'apogee' ? ' (sim is descent only)' : ''}</div>`];
+  if (lc.sim) rows.push(`<div class="tt-row"><b style="color:${PREDICTED_LANDING_COLOR}">Sim</b> ${landingPolarText(lc.sim, lc.from)}</div>`);
+  rows.push(`<div class="tt-row"><b style="color:${REAL_FLIGHT_COLOR}">Flight</b> ${landingPolarText(lc.real, lc.from)}</div>`);
+  if (lc.sim) rows.push(`<div class="tt-row">Flight went ${landingSplitText(lc, true)}; ${Math.round(lc.pos).toLocaleString()} ft apart</div>`);
   return rows.join('');
 }
 
@@ -1316,8 +1317,9 @@ function path3dDrawScene(paths, altFt, ascentMean) {
   // per direction, the two should track each other. Applied to the raw ft
   // value BEFORE normalization (both here and in maxXY below), not as a
   // post-hoc screen-space nudge, so it's a real shift of the world, not a
-  // cosmetic one -- the origin marker and ground-plane image both move
-  // with it, same as the 2D map's own pad crosshair does.
+  // cosmetic one -- the origin marker moves with it, same as the 2D map's
+  // own pad crosshair does. The ground image does NOT (2026-12-04): it is
+  // the map, so it stays put the way the 2D satellite does (toScreenAbs()).
   //
   // railShiftFt(altFt) (app.js) is the same rail-heading/angle shift the
   // 2D map applies via ftToPxShifted() -- computed ONCE here, from the
@@ -1358,7 +1360,12 @@ function path3dDrawScene(paths, altFt, ascentMean) {
     // ascent sim result also is.
     if (model === 'real_flight') {
       const flight = activeRealFlight();
-      return flight ? { x: flight.apogee.offset_from_pad_ft.x, y: flight.apogee.offset_from_pad_ft.y } : railShift;
+      // Published offsets are from the configured pad; the scene's inputs
+      // are from the current pad (toScreen() adds padOffsetFt), so take the
+      // pad move back out -- see toScreenAbs().
+      // The path's origin is the sim's start: apogee, or past a coast (app.js realFlightSimStart()).
+      const o = flight && (realFlightSimStart(flight)?.offset_from_pad_ft || flight.apogee.offset_from_pad_ft);
+      return flight ? { x: o.x - padOffsetFt.x, y: o.y - padOffsetFt.y } : railShift;
     }
     if (!ASCENT_RESULTS) return railShift; // dial-based, shared, unchanged from before this feature existed
     const ascentPath = ascentPathForModel(model, state.timeMinutes);
@@ -1369,7 +1376,7 @@ function path3dDrawScene(paths, altFt, ascentMean) {
   // Flight analysis (flight-analysis.js): the real GPS track is drawn too,
   // in the unshifted pad-relative frame, so it counts toward the bounds.
   const faTrack = (typeof FLIGHT_ANALYSIS !== 'undefined' && FLIGHT_ANALYSIS && state.mode === 'byHistory') ? FLIGHT_ANALYSIS.data.track : null;
-  if (faTrack) faTrack.forEach(p => { maxXY = Math.max(maxXY, Math.abs(p[2] + padOffsetFt.x), Math.abs(p[3] + padOffsetFt.y)); });
+  if (faTrack) faTrack.forEach(p => { maxXY = Math.max(maxXY, Math.abs(p[2]), Math.abs(p[3])); }); // configured-pad ft: see toScreenAbs()
   paths.forEach(p => {
     const shift = shiftForModel(p.model);
     p.path.forEach(pt => {
@@ -1431,6 +1438,16 @@ function path3dDrawScene(paths, altFt, ascentMean) {
     const r = path3dRotate((xFt + padOffsetFt.x) / scaleFt, (yFt + padOffsetFt.y) / scaleFt, zFt / scaleFt);
     return [cx + r.sx * radius, cy - r.sy * radius, r.depth];
   }
+  // For points published as offsets from the CONFIGURED pad (the ground
+  // image corners, a real flight's rail/landing/anchor, the analysis GPS
+  // track): toScreen() takes offsets from the CURRENT pad (it adds
+  // padOffsetFt), so these subtract it first. Before 2026-12-04 they went
+  // through toScreen() too and were drawn shifted by the pad move -- and a
+  // picked real flight always moves the pad to its rail, so its rail and
+  // landing rings sat ~400 ft off at Houston South, looking like strays.
+  function toScreenAbs(xFt, yFt, zFt) {
+    return toScreen(xFt - padOffsetFt.x, yFt - padOffsetFt.y, zFt);
+  }
   // Same as toScreen(), plus a constant rail-angle/ascent shift -- used
   // only for the actual flight path/apogee marker (path3dDrawPath below),
   // never for the ground plane/axes/origin, which stay anchored to the
@@ -1451,8 +1468,8 @@ function path3dDrawScene(paths, altFt, ascentMean) {
   // in front (sharper close-up near the pad), same compositing order the
   // 2D map itself uses.
   if (path3dShowGround) {
-    path3dDrawGroundLayer('wide', toScreen);
-    path3dDrawGroundLayer('detail', toScreen);
+    path3dDrawGroundLayer('wide', toScreenAbs);
+    path3dDrawGroundLayer('detail', toScreenAbs);
   }
 
   path3dDrawAxes(toScreen, maxX, maxY, maxZ, rect.width, rect.height);
@@ -1527,13 +1544,13 @@ function path3dDrawScene(paths, altFt, ascentMean) {
     // are separate from the path's own styling.
     if (p.model === 'real_flight') {
       const flight = activeRealFlight();
-      if (flight) path3dDrawRealFlightMarkers(toScreen, shiftedToScreenPath, flight);
+      if (flight) path3dDrawRealFlightMarkers(toScreenAbs, shiftedToScreenPath, flight);
       const end = p.path[p.path.length - 1];
       if (end) { const [sx, sy] = shiftedToScreenPath(end.x_ft, end.y_ft, end.alt_ft); path3dLandingHits.push({ kind: 'sim', sx, sy }); }
     }
   });
 
-  if (faTrack) path3dDrawFlightAnalysis(toScreen, maxXY, rect.width, rect.height);
+  if (faTrack) path3dDrawFlightAnalysis(toScreenAbs, maxXY, rect.width, rect.height);
 
   // Drawn LAST -- on top of the ground plane, axes, and every model's own
   // path/apogee marker, so it's never occluded by any of them regardless
@@ -1542,7 +1559,7 @@ function path3dDrawScene(paths, altFt, ascentMean) {
 }
 
 // Flight analysis overlay: the real GPS track (solid, real-flight pink) and
-// one delta arrow per 250 ft band -- real minus sim drift across the band,
+// one delta arrow per 250 ft band -- flight minus sim drift across the band,
 // anchored at the (selected track's) position at the band's bottom edge.
 // Drawn to map scale, in feet like everything else in the scene, and
 // coloured by delta mph on the analysis panel's single-hue ramp. A band
@@ -1625,7 +1642,7 @@ function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
   ctx.globalAlpha = 1;
   ctx.font = '12px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  const label = `\u0394 arrows to map scale (real minus sim per ${d.band_ft} ft; dashed = GPS gap; click to pin) \u00b7 track: ${V.label}`;
+  const label = `\u0394 arrows to map scale (flight minus sim per ${d.band_ft} ft; dashed = GPS gap; click to pin) \u00b7 track: ${V.label}`;
   // Top left, under the view buttons: the bottom-left corner holds the
   // compass.
   const tw = ctx.measureText(label).width;
@@ -1663,26 +1680,32 @@ function faArrowHitAt(mx, my) {
 // shift, from path3dDrawScene()'s own call site) is used only for a
 // GPS-measured apogee, matching how every other apogee marker in this
 // scene is plotted.
+// Symbols match the 2D map (2026-12-04, user): pink ring for the real
+// landing, a small pink ring for the rail (and a descent anchor); apogee
+// (green triangle) and the sim landing (blue star) are drawn with the sim
+// path in path3dDrawPath(), whichever the apogee's source.
 function path3dDrawRealFlightMarkers(toScreen, toScreenPath, flight) {
   const ctx = path3dCtx;
-  function solidTarget(sx, sy) {
-    ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+  function solidTarget(sx, sy, r = 6) {
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2);
     ctx.lineWidth = 2; ctx.strokeStyle = REAL_FLIGHT_COLOR; ctx.stroke();
-    ctx.beginPath(); ctx.arc(sx, sy, 2.4, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(sx, sy, r * 0.4, 0, Math.PI * 2);
     ctx.fillStyle = REAL_FLIGHT_COLOR; ctx.fill();
   }
   ctx.save();
+  // toScreen() returns [sx, sy, depth]: take only sx/sy. Spreading all three
+  // put depth in the radius slot, negative for points toward the viewer in
+  // the N-S view (Hutto 11-07's rail, N of the pad), and the canvas threw,
+  // which stopped the rest of the scene (the flight track) drawing.
+  const at = (x, y, z) => toScreen(x, y, z).slice(0, 2);
   const rail = flight.launch.offset_from_pad_ft;
-  if (rail) solidTarget(...toScreen(rail.x, rail.y, 0));
+  if (rail) solidTarget(...at(rail.x, rail.y, 0), 4);
   const anchor = flight.descent_anchor;
-  if (anchor) solidTarget(...toScreen(anchor.offset_from_pad_ft.x, anchor.offset_from_pad_ft.y, anchor.altitude_agl_ft));
+  if (anchor) solidTarget(...at(anchor.offset_from_pad_ft.x, anchor.offset_from_pad_ft.y, anchor.altitude_agl_ft), 4);
   const landing = flight.landing.offset_from_pad_ft;
   const [lx, ly] = toScreen(landing.x, landing.y, 0);
   solidTarget(lx, ly);
   path3dLandingHits.push({ kind: 'real', sx: lx, sy: ly });
-  if (flight.apogee.position_source === 'gps_measured') {
-    solidTarget(...toScreenPath(0, 0, flight.apogee.altitude_agl_ft));
-  }
   ctx.restore();
 }
 
@@ -1933,18 +1956,33 @@ function path3dDrawPath(p, toScreen, altFt, railShift) {
   // instead of SVG. path3dShapePath() (below) shares the actual point
   // geometry with app.js's shapePolygonPoints() directly, only the last
   // "draw these points" step differs by API.
+  // A real flight's sim uses the 2D map's symbols (2026-12-04, user): blue
+  // star for the sim landing, green triangle for apogee (pink rings for the
+  // real rail and landing come from path3dDrawRealFlightMarkers()).
+  const isReal = p.model === 'real_flight';
+  ctx.setLineDash([]);
   ctx.beginPath();
-  path3dShapePath(ctx, MODEL_SHAPES[p.model] || 'circle', lx, ly, 7);
-  ctx.fillStyle = color;
+  path3dShapePath(ctx, isReal ? 'star' : (MODEL_SHAPES[p.model] || 'circle'), lx, ly, isReal ? 9 : 7);
+  ctx.fillStyle = isReal ? PREDICTED_LANDING_COLOR : color;
   ctx.fill();
-  ctx.lineWidth = 2; ctx.strokeStyle = path3dCssVar('--point-stroke'); ctx.stroke();
+  ctx.lineWidth = isReal ? 1.5 : 2; ctx.strokeStyle = isReal ? PREDICTED_LANDING_STROKE : path3dCssVar('--point-stroke'); ctx.stroke();
 
   // Apogee marker -- small hollow circle at the top of the path,
   // distinguishes "start" from "landing" at a glance without a legend.
-  const top = toScreen(0, 0, altFt);
-  ctx.beginPath(); ctx.arc(top[0], top[1], 3, 0, Math.PI * 2);
-  ctx.fillStyle = path3dCssVar('--surface-1'); ctx.fill();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = color; ctx.stroke();
+  // A real flight's apogee is the 2D map's green triangle instead, whether
+  // measured or estimated (the box says which).
+  // A real flight's path starts at its own apogee, not the selected altitude.
+  const top = isReal ? toScreen(p.path[0].x_ft, p.path[0].y_ft, p.path[0].alt_ft) : toScreen(0, 0, altFt);
+  ctx.beginPath();
+  if (isReal) {
+    path3dShapePath(ctx, 'triangle-up', top[0], top[1], 7);
+    ctx.fillStyle = APOGEE_MARKER_COLOR; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = APOGEE_MARKER_STROKE; ctx.stroke();
+  } else {
+    ctx.arc(top[0], top[1], 3, 0, Math.PI * 2);
+    ctx.fillStyle = path3dCssVar('--surface-1'); ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = color; ctx.stroke();
+  }
 
   ctx.restore();
 }

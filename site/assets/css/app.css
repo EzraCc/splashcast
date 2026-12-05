@@ -1627,6 +1627,7 @@
   }
   .rf-close:hover { color: var(--text-primary); }
   .real-flight-box .rf-note { margin-top: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid var(--border, #dedcd6); font-size: 0.85em; color: var(--text-muted); line-height: 1.4; }
+  .real-flight-box .rf-sim-scope { display: inline-block; margin-top: 4px; font-size: 0.85em; color: var(--text-muted); }
   /* Same amber --hot-* tokens .rate-warning already uses -- this app's one
      established warning color, not a new one invented for this feature.
      Prepended inside #ascent-box's own content (ascentWarningsHTML(),
@@ -1793,10 +1794,12 @@
   .fa-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
   .fa-title { font-size: 1.15rem; font-weight: 700; color: var(--text-primary); }
   .fa-sub { color: var(--text-secondary); font-size: 0.85rem; margin-top: 2px; }
-  .fa-close, .fa-csv {
+  .fa-close, .fa-csv, .fa-kml {
     font: inherit; font-size: 0.85rem; padding: 4px 10px; border-radius: 6px; cursor: pointer;
     border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary);
   }
+  .fa-head-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .fa-kml { text-decoration: none; white-space: nowrap; }
   .fa-panel { border-top: 1px solid var(--border); padding: 8px 0 4px; }
   .fa-panel > summary { cursor: pointer; font-weight: 600; color: var(--text-primary); padding: 4px 0; }
   .fa-body { padding: 6px 0 4px; position: relative; }
@@ -1887,3 +1890,72 @@
   .fa-tt-table td { text-align: right; padding: 1px 0; white-space: nowrap; }
   .fa-tt-note { margin-top: 4px; font-style: italic; color: var(--text-secondary); }
   .tooltip .fa-tt-table th { color: inherit; opacity: 0.75; }
+
+  /* --- "How it works" specs (specs.js, assets/specs.json) ---------------
+     A small text button after a hint's short plain text; the panel it opens
+     sits right after that hint. The full reference is specs.html. */
+  .spec-btn {
+    border: none; background: none; padding: 0; margin: 0; cursor: pointer;
+    font: inherit; font-size: var(--fs-xs); color: var(--accent);
+    text-decoration: underline; text-underline-offset: 2px; white-space: nowrap;
+  }
+  .spec-btn::after { content: " \25B8"; text-decoration: none; display: inline-block; }
+  .spec-btn.open::after { content: " \25BE"; }
+  .spec-btn:hover { color: var(--text-primary); }
+  .spec-btn:disabled { opacity: 0.6; cursor: progress; }
+  .spec-panel {
+    margin: var(--sp-2) 0 var(--sp-3); padding: var(--sp-3) var(--sp-4);
+    border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 6px 6px 0;
+    font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.5; text-align: left;
+  }
+  .spec-panel-title { font-weight: 600; color: var(--text-primary); margin-bottom: var(--sp-1); }
+  .spec-panel p, .specs-body p { margin: 0 0 var(--sp-3); }
+  .spec-panel ul, .specs-body ul { margin: 0 0 var(--sp-3); padding-left: 1.2em; }
+  .spec-panel li, .specs-body li { margin-bottom: 2px; }
+  .spec-panel dl, .specs-body dl { margin: 0 0 var(--sp-3); display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+  .spec-panel dt, .specs-body dt { font-weight: 600; color: var(--text-primary); }
+  .spec-panel dd, .specs-body dd { margin: 0; }
+  @media (max-width: 560px) {
+    .spec-panel dl, .specs-body dl { grid-template-columns: 1fr; gap: 0; }
+    .spec-panel dd, .specs-body dd { margin-bottom: var(--sp-2); }
+  }
+  .spec-more, .spec-all { font-size: var(--fs-xs); color: var(--accent); }
+  .footnote .spec-all { margin-left: var(--sp-3); }
+  /* Inside the hover/pinned tooltip-style boxes the panel must stay narrow. */
+  .rf-note + .spec-panel, #real-flight-hint + .spec-panel { max-width: 300px; }
+  .rf-note + .spec-panel { max-height: 240px; overflow-y: auto; }
+
+  /* --- specs.html: the full reference ----------------------------------- */
+  .specs-page { max-width: 1100px; margin: 0 auto; }
+  .specs-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3) var(--sp-6); margin-bottom: var(--sp-6); }
+  .specs-head h1 { font-size: var(--fs-lg); margin: 0; }
+  .specs-head a { font-size: var(--fs-sm); color: var(--accent); }
+  .specs-intro { color: var(--text-secondary); font-size: var(--fs-base); margin: 0 0 var(--sp-2); max-width: 70ch; }
+  .specs-updated { color: var(--text-muted); font-size: var(--fs-xs); }
+  .specs-layout { display: grid; grid-template-columns: 220px 1fr; gap: var(--sp-6) 28px; align-items: start; }
+  .specs-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .specs-side input {
+    width: 100%; box-sizing: border-box; padding: 7px 10px; font: inherit; font-size: var(--fs-sm);
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary);
+  }
+  #specs-toc { display: flex; flex-direction: column; gap: 2px; }
+  #specs-toc a { color: var(--text-secondary); text-decoration: none; font-size: var(--fs-sm); padding: 3px 8px; border-radius: 6px; }
+  #specs-toc a:hover { background: var(--surface-2); color: var(--text-primary); }
+  #specs-toc a.active { background: var(--surface-3); color: var(--text-primary); font-weight: 600; }
+  .specs-side .specs-download { font-size: var(--fs-xs); color: var(--accent); padding-left: 8px; }
+  .specs-card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+    padding: var(--sp-5) var(--sp-6); margin-bottom: var(--sp-5); scroll-margin-top: 16px;
+  }
+  .specs-card.target { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .specs-card h2 { font-size: var(--fs-md); margin: 0 0 var(--sp-2); }
+  .specs-anchor { color: var(--text-muted); text-decoration: none; margin-right: 6px; font-weight: 400; }
+  .specs-anchor:hover { color: var(--accent); }
+  .specs-summary { color: var(--text-primary); font-size: var(--fs-base); margin: 0 0 var(--sp-4); }
+  .specs-body { font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.55; }
+  .specs-error, #specs-empty { color: var(--text-muted); }
+  @media (max-width: 760px) {
+    .specs-layout { grid-template-columns: 1fr; }
+    .specs-side { position: static; }
+    #specs-toc { flex-direction: row; flex-wrap: wrap; }
+  }
