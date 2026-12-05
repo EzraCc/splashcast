@@ -4464,25 +4464,32 @@ function realFlightSimFromPad(rf) {
 function realFlightSimStart(rf) {
   return (rf.sim && rf.sim.start_point) || null;
 }
-function realFlightLandingCompare(rf) {
-  const fromPad = realFlightSimFromPad(rf);
-  const sp = realFlightSimStart(rf);
-  const o0 = fromPad ? padOffsetFt : sp ? sp.offset_from_pad_ft : rf.apogee.offset_from_pad_ft;
+// What happened (`refOff`) told against a prediction (`predOff`), both
+// measured from `o0`: distance + bearing of each, the points-apart gap, the
+// farther/shorter part and the cw/ccw turn (null within 100 ft of the
+// origin, where a bearing means nothing). {x, y} ft offsets from the pad.
+// Shared by the real-flight box and the accuracy table so both read alike.
+function landingCompare(refOff, predOff, o0 = { x: 0, y: 0 }, from = 'pad') {
   const polar = o => {
     if (!o) return null;
     const x = o.x - o0.x, y = o.y - o0.y;
     return { ft: Math.hypot(x, y), brg: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360 };
   };
-  const realOff = rf.landing.offset_from_pad_ft, simOff = rf.predicted_landing_offset_from_pad_ft;
-  const real = polar(realOff), sim = polar(simOff);
-  const from = fromPad ? 'pad' : sp ? 'sim start' : 'apogee';
+  const real = polar(refOff), sim = polar(predOff);
   if (!real || !sim) return { real, sim: null, from };
   return {
     real, sim, from,
-    pos: Math.hypot(realOff.x - simOff.x, realOff.y - simOff.y),
+    pos: Math.hypot(refOff.x - predOff.x, refOff.y - predOff.y),
     dist: real.ft - sim.ft,
     dir: real.ft < 100 || sim.ft < 100 ? null : ((real.brg - sim.brg + 540) % 360) - 180,
   };
+}
+function realFlightLandingCompare(rf) {
+  const fromPad = realFlightSimFromPad(rf);
+  const sp = realFlightSimStart(rf);
+  const o0 = fromPad ? padOffsetFt : sp ? sp.offset_from_pad_ft : rf.apogee.offset_from_pad_ft;
+  const from = fromPad ? 'pad' : sp ? 'sim start' : 'apogee';
+  return landingCompare(rf.landing.offset_from_pad_ft, rf.predicted_landing_offset_from_pad_ft, o0, from);
 }
 // True when most of the gap between the landing points is the direction
 // change rather than farther/closer.
@@ -6291,15 +6298,18 @@ function renderAccuracyTable() {
   // doesn't vary per model/capture.
   const actualDistFt = Math.hypot(actual.x_ft, actual.y_ft);
 
-  const cellData = {}; // model -> capture_date -> {dist, dx, dy}
+  // Direction + distance, the same as real flights (landingCompare()): the
+  // final projection told against each forecast, both from the pad --
+  // "120 ft farther, 15 deg cw" = it went 120 ft farther than that forecast
+  // said, turned 15 deg clockwise from its bearing. The total gap (pos)
+  // stays the headline and what the colour grades.
+  const cellData = {}; // model -> capture_date -> landingCompare() result
   let hasAnyCell = false;
   models.forEach(model => {
     cellData[model] = {};
     seriesByModel[model].forEach(pt => {
       if (activeCapture && pt.capture_date !== activeCapture) return;
-      const dx = pt.x_ft - actual.x_ft, dy = pt.y_ft - actual.y_ft;
-      const dist = Math.hypot(dx, dy);
-      cellData[model][pt.capture_date] = { dist, dx, dy };
+      cellData[model][pt.capture_date] = landingCompare({ x: actual.x_ft, y: actual.y_ft }, { x: pt.x_ft, y: pt.y_ft });
       hasAnyCell = true;
     });
   });
@@ -6334,10 +6344,8 @@ function renderAccuracyTable() {
         html += '<td class="accuracy-empty">&mdash;</td>';
         return;
       }
-      const color = accuracyColor(cell.dist, actualDistFt);
-      const dxStr = (cell.dx >= 0 ? '+' : '') + Math.round(cell.dx);
-      const dyStr = (cell.dy >= 0 ? '+' : '') + Math.round(cell.dy);
-      html += `<td style="background:${color}"><div class="accuracy-dist">${Math.round(cell.dist)} ft</div><div class="accuracy-xy">(${dxStr}, ${dyStr})</div></td>`;
+      const color = accuracyColor(cell.pos, actualDistFt);
+      html += `<td style="background:${color}"><div class="accuracy-dist">${Math.round(cell.pos).toLocaleString()} ft</div><div class="accuracy-xy">${landingSplitText(cell)}</div></td>`;
     });
     // No meaningful "distance from actual" figure for the actual column
     // itself -- kept as an empty cell (not omitted) so every row stays the

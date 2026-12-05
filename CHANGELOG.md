@@ -4,6 +4,11 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**Accuracy table cells read direction + distance, the same as real flights**
+- User: the heat map still used an x,y breakdown; switch to the direction + distance method real flights use. Cells now read `1,427 ft` (distance apart, still what the colour grades) over `270 ft farther, 178° cw`: the final projection told against that forecast, both measured from the pad, direction n/a within 100 ft of it.
+- The polar maths moved into one shared `landingCompare()`; `realFlightLandingCompare()` now calls it. Checked in Playwright on Hutto 11-07: the table renders all 6 models × T-7..T-0 with no page errors, and the real-flight box reads the same as before (18 ft apart, 2° ccw). Cells are wider than the old `(+dx, +dy)`; the table already scrolls sideways.
+- Hint and "How it works" text updated to match. Phase 1 of `.claude/plans/model-comparison.md`.
+
 **Merged and published the real-flight work (page text/specs, burn-ban popup flag, NMEA telemetry, HRRR from the repo, post-apogee coast); all flight data rebuilt on main**
 - Every real flight rebuilt from its published KML with the merged code (`analyze_real_flight.py kml ... [--analysis]`). Compared field by field with the copies tested locally: Hearne, Apache Pass and both Hutto 08-01 flights move 0.1-0.2 ft (KML coordinate rounding vs the raw log); J270/J435 summaries and KMLs identical.
 - Pawhuska 09-27 now brackets its 10:41 launch with the 10:00 HRRR hour (13:00 before), the HRRR-bracket fix taking effect for the first time: sim miss 1,909 -> 1,057 ft. Its apogee is baro altitude + wind-estimated position (GPS missed the peak), so it moves 20 ft with the wind.
