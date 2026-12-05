@@ -6249,6 +6249,22 @@ const ACCURACY_BAND_DESCRIPTIONS = [
   `over ${Math.round(ACCURACY_PCT_BANDS[2] * 100)}% of the day's drift`,
 ];
 
+// One accuracy cell, three short lines so the columns stay narrow (user,
+// 2026-12-05): "↔ 1,427 ft" = total distance apart (the arrow marks it as
+// the gap between the two landings, not a distance from the pad), then the
+// farther/shorter part as +/- ft from the pad, then the turn in degrees
+// cw/ccw. c: landingCompare(), the final projection told against the forecast.
+function accuracyCellHTML(c) {
+  const d = Math.round(c.dist);
+  const radial = `${d > 0 ? '+' : d < 0 ? '&minus;' : '&plusmn;'}${Math.abs(d).toLocaleString()} ft`;
+  const turn = c.dir === null ? 'dir n/a'
+    : Math.round(Math.abs(c.dir)) === 0 ? '0&deg;'
+    : `${Math.round(Math.abs(c.dir))}&deg; ${c.dir > 0 ? 'cw' : 'ccw'}`;
+  return `<div class="accuracy-dist" title="Total distance apart">&harr; ${Math.round(c.pos).toLocaleString()} ft</div>`
+    + `<div class="accuracy-xy" title="Farther (+) or shorter (&minus;) from the pad">${radial}</div>`
+    + `<div class="accuracy-xy" title="Turned clockwise or counter-clockwise">${turn}</div>`;
+}
+
 function buildAccuracyLegend() {
   const el = document.getElementById('accuracy-legend');
   if (el.childElementCount) return; // static -- doesn't depend on data, build once
@@ -6345,7 +6361,7 @@ function renderAccuracyTable() {
         return;
       }
       const color = accuracyColor(cell.pos, actualDistFt);
-      html += `<td style="background:${color}"><div class="accuracy-dist">${Math.round(cell.pos).toLocaleString()} ft</div><div class="accuracy-xy">${landingSplitText(cell)}</div></td>`;
+      html += `<td style="background:${color}">${accuracyCellHTML(cell)}</td>`;
     });
     // No meaningful "distance from actual" figure for the actual column
     // itself -- kept as an empty cell (not omitted) so every row stays the

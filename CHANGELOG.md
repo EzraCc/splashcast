@@ -4,6 +4,10 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**Accuracy cells: three short lines (↔ total, ± ft, degrees) so the columns narrow**
+- User: the absolute distance needs a symbol saying it's the total; farther/shorter as +/-; degrees on its own line. Cells now read `↔ 1,427 ft` / `+270 ft` / `178° cw` (`accuracyCellHTML()`), each line with a hover title. Supersedes the two-line "270 ft farther, 178° cw" cell from the entry below.
+- Checked in Playwright on Hutto 11-07: all 8 capture columns plus T+1 now fit at 1500 px with no sideways scroll (the two-line version scrolled). Colour still grades the ↔ total; the user is rethinking that, still open.
+
 **Accuracy table cells read direction + distance, the same as real flights**
 - User: the heat map still used an x,y breakdown; switch to the direction + distance method real flights use. Cells now read `1,427 ft` (distance apart, still what the colour grades) over `270 ft farther, 178° cw`: the final projection told against that forecast, both measured from the pad, direction n/a within 100 ft of it.
 - The polar maths moved into one shared `landingCompare()`; `realFlightLandingCompare()` now calls it. Checked in Playwright on Hutto 11-07: the table renders all 6 models × T-7..T-0 with no page errors, and the real-flight box reads the same as before (18 ft apart, 2° ccw). Cells are wider than the old `(+dx, +dy)`; the table already scrolls sideways.

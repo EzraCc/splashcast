@@ -118,7 +118,7 @@
       "summary": "How far each forecast lands from the final projection. Green is close; colours are graded against that day's drift.",
       "body": [
         "The final projection is HRRR's own post-launch analysis (not a forecast) run through the same descent sim. It isn't a real GPS landing: see Real flights for those.",
-        "Each cell is the total distance from the forecast's point to the final projection, then the same split real flights use: how much farther or shorter from the pad the final projection landed than that forecast, and how many degrees clockwise (cw) or counter-clockwise (ccw) of the forecast's bearing (n/a when either is within 100 ft of the pad), for the selected hour, deploy, rate and altitude.",
+        "Each cell is the total distance (↔) from the forecast's point to the final projection, then the same split real flights use: how much farther (+) or shorter (−) from the pad the final projection landed than that forecast, and how many degrees clockwise (cw) or counter-clockwise (ccw) of the forecast's bearing (n/a when either is within 100 ft of the pad), for the selected hour, deploy, rate and altitude.",
         {"terms": [
           ["Green", "Under 200 ft, always, or under 25% of how far the wind carried the rocket that day."],
           ["Yellow", "25–50% of that day's drift."],
