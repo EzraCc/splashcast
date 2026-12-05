@@ -206,7 +206,7 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
 
     return {
         "site_id": site_id, "target_date": str(target_date), "label": label,
-        "local_only": "Contains the GPS track: never publish (see flight_analysis.py).",
+        "privacy": "Published GPS data has been sterilized",
         "band_ft": BAND_FT, "gap_s": GAP_S, "altitude_source": altitude_source,
         "descent_start_local": gps[0].t.strftime("%H:%M:%S"), "landed_local": gps[-1].t.strftime("%H:%M:%S"),
         "wind": {"source": "HRRR analysis (actual)", **blend_meta},

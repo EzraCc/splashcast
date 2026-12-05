@@ -4,6 +4,13 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 
 ## 2026-12-05
 
+**Merged and published the real-flight work (page text/specs, burn-ban popup flag, NMEA telemetry, HRRR from the repo, post-apogee coast); all flight data rebuilt on main**
+- Every real flight rebuilt from its published KML with the merged code (`analyze_real_flight.py kml ... [--analysis]`). Compared field by field with the copies tested locally: Hearne, Apache Pass and both Hutto 08-01 flights move 0.1-0.2 ft (KML coordinate rounding vs the raw log); J270/J435 summaries and KMLs identical.
+- Pawhuska 09-27 now brackets its 10:41 launch with the 10:00 HRRR hour (13:00 before), the HRRR-bracket fix taking effect for the first time: sim miss 1,909 -> 1,057 ft. Its apogee is baro altitude + wind-estimated position (GPS missed the peak), so it moves 20 ft with the wind.
+- New: Hutto 11-07 J450 summary, analysis and KML. Rebuilding it from its KML drops the NMEA-only `source_data` block; every sim and coast figure is unchanged.
+- Analysis files: the stale `local_only: "Contains the GPS track: never publish"` note (they have been published since the KML work) is now `privacy: "Published GPS data has been sterilized"` (user).
+- Fixed `test_flight_analysis.py`: it faked the wind through `compute_actual_points`, but the analysis reads it through `hrrr_actual_profiles()` since the HRRR-from-repo change, so the "drift with the wind shows no miss" test ran against the real Hearne HRRR (worst band 14.4 mph). Now fakes `hrrr_actual_profiles`; 7/7 pass. All suites pass: physics 12, smoothing 7, analysis 7, KML 15, NMEA 8.
+
 **Out-of-cycle AARG launch at Hutto on Sat 2026-12-19**
 - User request. Added with `launch_schedule.py --add hutto 2026-12-19 "AARG (out of cycle)"` as a confirmed one-off override in `launch_calendar.json`. Hutto's only other December event is the regular 12/5 launch; DARS (Gunter) and WTSV (Eggemeyer) also fly 12/19.
 - The cron forecasts T-0..T-7, so the first pull for it is 12/12, once this is on main.

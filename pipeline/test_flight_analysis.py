@@ -49,12 +49,15 @@ def _track(gap_at_ft=None, below_ground_tail=False, circle_ft=0.0, circle_s=30.0
 
 
 def _build(track, summary=None):
-    orig = sz.compute_actual_points
-    sz.compute_actual_points = lambda site_id, d: ({}, {"12": _profile(), "13": _profile()})
+    # build_analysis() reads the wind through hrrr_actual_profiles() (the
+    # committed points_history.json first), so the synthetic wind goes there;
+    # faking compute_actual_points would leave the real Hearne HRRR in use.
+    orig = arf.hrrr_actual_profiles
+    arf.hrrr_actual_profiles = lambda site_id, d: ({12: _profile(), 13: _profile()}, "test")
     try:
         return fa.build_analysis(SITE, date(2026, 7, 11), "T", track, lambda s: s.agl_ft, summary or {}, "test")
     finally:
-        sz.compute_actual_points = orig
+        arf.hrrr_actual_profiles = orig
 
 
 def test_band_pieces_split_at_boundaries():
