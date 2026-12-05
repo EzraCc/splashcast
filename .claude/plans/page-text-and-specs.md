@@ -50,6 +50,7 @@ companion page lays out the whole JSON as a readable reference (the UX for the f
 
 - 2026-12-04: user testing found the real-flight box X dead over an open analysis and the analysis not
   following a flight switch. Fixed here (same files as this feature).
+- 2026-12-04: Hutto 2026-11-07 NMEA conversion (branch `hrrr-from-repo`): NMEA path had no KML, GPS altitude jumps broke liftoff/main/landing; fixed with the log's Eggtimer baro telemetry. HRRR actuals now read from the repo and bracket the apogee time (was fixed 11/13). Published data for it still to be generated on main.
 
 ## Open questions
 - (none)

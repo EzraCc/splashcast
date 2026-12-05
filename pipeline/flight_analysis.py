@@ -125,9 +125,11 @@ def build_analysis(site_id: str, target_date: date, label: str | None, gps, alt_
     # comparison; forecasts aren't compared here, for now. Blended to the time
     # at the top of the descent. Kept as a one-entry `members` dict so a
     # forecast comparison could be added back without reshaping the file.
-    _, actual_by_hour = sz.compute_actual_points(site_id, target_date)
-    if not actual_by_hour:
-        raise ValueError(f"no HRRR-analysis pull for {site_id} {target_date} (pull_historical.py) -- nothing to compare against")
+    # From the committed points_history.json first (hrrr_actual_profiles()),
+    # so the analysis rebuilds from the repo alone.
+    from analyze_real_flight import hrrr_actual_profiles
+    by_hour, _ = hrrr_actual_profiles(site_id, target_date)
+    actual_by_hour = {str(h): p for h, p in by_hour.items()}
     actual_profile, blend_meta = _blend_by_time(actual_by_hour, gps[0].t)
     members = {"actual": actual_profile}
 

@@ -1557,7 +1557,7 @@ function path3dDrawScene(paths, altFt, ascentMean) {
 }
 
 // Flight analysis overlay: the real GPS track (solid, real-flight pink) and
-// one delta arrow per 250 ft band -- real minus sim drift across the band,
+// one delta arrow per 250 ft band -- flight minus sim drift across the band,
 // anchored at the (selected track's) position at the band's bottom edge.
 // Drawn to map scale, in feet like everything else in the scene, and
 // coloured by delta mph on the analysis panel's single-hue ramp. A band
@@ -1640,7 +1640,7 @@ function path3dDrawFlightAnalysis(toScreen, maxXY, canvasW, canvasH) {
   ctx.globalAlpha = 1;
   ctx.font = '12px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  const label = `\u0394 arrows to map scale (real minus sim per ${d.band_ft} ft; dashed = GPS gap; click to pin) \u00b7 track: ${V.label}`;
+  const label = `\u0394 arrows to map scale (flight minus sim per ${d.band_ft} ft; dashed = GPS gap; click to pin) \u00b7 track: ${V.label}`;
   // Top left, under the view buttons: the bottom-left corner holds the
   // compass.
   const tw = ctx.measureText(label).width;

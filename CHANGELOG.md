@@ -9,6 +9,20 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 - A hover preview could also outlive a date switch: its row was rebuilt or removed under the mouse, so no mouseleave fired. `loadDataset()` now hides the box once the new data is in.
 - Verified in Playwright on Houston South 07-25: site, date, Altitude and Time each close the box and the analysis, with and without the analysis open and with the mouse left on the row; no page errors.
 
+**NMEA logs with Eggtimer telemetry: GPS for position, baro for altitude; first run on Hutto 2026-11-07 (J450)**
+- The new log's GPS altitude was wrong in three places: frozen at pad level through boost, then a jump to +4,730 ft (09:09:01 to :02), ~1,900 ft too high for 52 s, then a jump back (4,215 to 2,357 ft at 09:09:55), and it settled at ~267 ft "AGL" on the ground (the pad baseline was measured while satellites fell to 3-4). Positions stayed continuous. The old GPS-only path read the jumps as liftoff and main deploy, never found a landing (log end 09:24:36), and the band analysis summed 14,739 ft of band deltas.
+- The same log carries the Quasar's telemetry lines every ~2 s (`<` AGL ft, `#` s since liftoff, `%` board peak). New `load_eggtimer_nmea_telemetry()` reads them and anchors liftoff to the GGA times (09:08:48, spread 0 s); `baro_on_gps()` gives each GPS fix the baro altitude and trims at baro touchdown (09:10:56). Name and device fields aren't read.
+- Result: apogee 4,701 ft, drogue ~45 fps, main at 598 ft at ~24 fps, landing 2,089 ft from pad, analysis band-delta sum 472 ft (raw), worst band 19 mph.
+- The telemetry's 2 s spacing misses the peak: the board reports 4,721 ft, 20 ft above the sampled 4,701. Not corrected (no peak time to place it at).
+- The NMEA-only path ignored `--to-kml`; it now writes the standard KML (`kml_from_gps_full`). The logic moved into `analyze_nmea()` so the test calls the same code. KML round trip gives an identical summary.
+- Tests: 13 pass (new: telemetry parser, HRRR hour bracketing, this flight's local raw-to-KML round trip). The GPS-only path still runs on the Pawhuska log.
+- 3D caption: "real minus sim" now "flight minus sim".
+
+**HRRR actuals read from the repo, bracketing the apogee time instead of fixed 11:00/13:00**
+- `hrrr_actual_profiles()` reads the committed `live/<date>/points_history.json` `actual_wind_profile` first, then the cron runner's raw parquet. Before, the analysis pulled NOAA again, which can't work for old dates.
+- Every analysis path blended hours 11 and 13, whatever the launch time. `hrrr_bracket()` now picks the hours around apogee. Rebuilt from the published KMLs: Pawhuska 10:41 (hourly data, now 10/11) moves its sim landing 852 ft, headline delta 1,909 to 1,057 ft; Houston South J435 13:50 (now 13/15) moves 63 ft, 436 to 373 ft. The other five move under 1 ft.
+- `flight_analysis.py` uses the same loader.
+
 **Ascent note drops the "started over the rail" miss figure**
 - User: "Started over the rail instead, the same sim lands 630 ft from the flight" (Houston South 13:50) is pointless: starting at the rail only matters when the ascent is simmed too. The note now gives only apogee's offset from the rail and that it isn't in the sim's comparison. specs.json "Ascent drift" and README updated to match.
 

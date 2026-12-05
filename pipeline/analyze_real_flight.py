@@ -239,6 +239,56 @@ def extrapolate_touchdown(last: FlightSample, ground_agl_baseline: float, main_g
     return lat, lon, remaining_time_s
 
 
+def hrrr_actual_profiles(site_id: str, target_date: date) -> tuple[dict[int, list[tuple[float, float, float]]], str]:
+    """({local hour: (agl_ft, speed_mph, dir_deg) profile}, source) of the
+    HRRR analysis for a site/date.
+
+    Read from the committed points_history.json (actual_wind_profile, which
+    the NOAA actuals cron publishes the day after a launch), so a flight can
+    be analysed from the repo alone: the raw GRIB-derived parquet the cron
+    pulls stays on its runner (pipeline/data/*/raw/ is gitignored). Falls back
+    to a local raw parquet (pull_historical.py --actual-only) when the date
+    has no published profile. The published profile is the same
+    build_actual_profile() output, rounded to 2 decimals."""
+    hist = config.SITE_DIR / "data" / site_id / "live" / str(target_date) / "points_history.json"
+    if hist.exists():
+        awp = json.loads(hist.read_text()).get("actual_wind_profile") or {}
+        profiles = {int(h): [tuple(float(v) for v in pt) for pt in prof] for h, prof in awp.items() if len(prof) >= 2}
+        if profiles:
+            return profiles, f"site/data/{site_id}/live/{target_date}/points_history.json"
+    raw_path = Path(config.DATA_DIR) / site_id / "raw" / f"{target_date}_actual.parquet"
+    if raw_path.exists():
+        raw = pd.read_parquet(raw_path)
+        site_elev_ft = config.elev_ft_for_site(site_id)
+        profiles = {}
+        for h in config.WIND_PROFILE_HOURS_LOCAL:
+            hdt = sz.datetime.combine(target_date, sz.dtime(h, 0), tzinfo=sz._SITE_TZ).astimezone(sz.timezone.utc).replace(tzinfo=None)
+            prof = sz.build_actual_profile(raw[raw["valid_time"] == hdt], site_elev_ft)
+            if len(prof) >= 2:
+                profiles[h] = prof
+        if profiles:
+            return profiles, f"raw {raw_path.name} (local)"
+    raise SystemExit(f"no HRRR analysis for {site_id} {target_date}: not in points_history.json "
+                     f"(the NOAA actuals cron publishes it the day after a launch), and no local raw parquet "
+                     f"(python pull_historical.py --site {site_id} --actual-only {target_date})")
+
+
+def hrrr_bracket(profiles: dict, t: datetime) -> tuple[int, int, float]:
+    """(hour_a, hour_b, weight_b): the published hours either side of local
+    time `t` and how far `t` sits between them. Clamped to the first/last
+    hour outside the published range. Older dates publish 9/11/13/15 only,
+    newer ones every hour 8-17. Replaces fixed 11:00/13:00 hours (before
+    2026-12-04), which clamped a 13:50 launch to 13:00 and a 10:41 one to
+    11:00."""
+    hours = sorted(profiles)
+    m = t.hour * 60 + t.minute + t.second / 60
+    a = max((h for h in hours if h * 60 <= m), default=hours[0])
+    b = min((h for h in hours if h * 60 > m), default=hours[-1])
+    if a == b or b < a:
+        return a, a, 0.0
+    return a, b, max(0.0, min(1.0, (m - a * 60) / ((b - a) * 60)))
+
+
 def circular_blend(d0: float, d1: float, w: float) -> float:
     diff = ((d1 - d0 + 180) % 360) - 180
     return (d0 + w * diff) % 360
@@ -373,7 +423,7 @@ def write_summary(out_path: str, summary: dict) -> None:
         json.dump(summary, f, indent=2)
 
 
-def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground_agl_baseline: float, wind_hour_a: int = 11, wind_hour_b: int = 13, altitude_bucket: int | None = None, extras: dict | None = None) -> dict:
+def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground_agl_baseline: float, wind_hour_a: int | None = None, wind_hour_b: int | None = None, altitude_bucket: int | None = None, extras: dict | None = None) -> dict:
     """Full pipeline: segment the flight, derive real rates, blend the real
     wind profile to the real launch time, re-simulate, and compare against
     everything already published for this site/date. `samples` must already
@@ -430,16 +480,13 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
 
     # Real wind profile, blended between the two bracketing HRRR-analysis
     # hours to the real launch time.
-    raw_path = Path(config.DATA_DIR) / site_id / "raw" / f"{target_date}_actual.parquet"
-    raw = pd.read_parquet(raw_path)
-    hdt_a = sz.datetime.combine(target_date, sz.dtime(wind_hour_a, 0), tzinfo=sz._SITE_TZ).astimezone(sz.timezone.utc).replace(tzinfo=None)
-    hdt_b = sz.datetime.combine(target_date, sz.dtime(wind_hour_b, 0), tzinfo=sz._SITE_TZ).astimezone(sz.timezone.utc).replace(tzinfo=None)
-    profile_a = sz.build_actual_profile(raw[raw["valid_time"] == hdt_a], site_elev_ft)
-    profile_b = sz.build_actual_profile(raw[raw["valid_time"] == hdt_b], site_elev_ft)
-    span_s = (datetime.combine(date.min, sz.dtime(wind_hour_b, 0)) - datetime.combine(date.min, sz.dtime(wind_hour_a, 0))).total_seconds()
-    launch_offset_s = (apogee.t - datetime.combine(apogee.t.date(), sz.dtime(wind_hour_a, 0))).total_seconds()
-    weight_b = max(0.0, min(1.0, launch_offset_s / span_s))
-    blended_profile = blend_wind_profiles(profile_a, profile_b, weight_b)
+    profiles, wind_source = hrrr_actual_profiles(site_id, target_date)
+    if wind_hour_a is None or wind_hour_b is None:
+        wind_hour_a, wind_hour_b, weight_b = hrrr_bracket(profiles, apogee.t)
+    else:
+        span = (wind_hour_b - wind_hour_a) * 3600 or 1
+        weight_b = max(0.0, min(1.0, (apogee.t - datetime.combine(apogee.t.date(), sz.dtime(wind_hour_a, 0))).total_seconds() / span))
+    blended_profile = blend_wind_profiles(profiles[wind_hour_a], profiles[wind_hour_b], weight_b)
 
     phases = [(drogue_rate, apogee.agl_ft, main_deploy.agl_ft), (main_rate, main_deploy.agl_ft, 0)]
     # The descent starts with the real horizontal velocity GPS measured at
@@ -553,7 +600,7 @@ def analyze(site_id: str, target_date: date, samples: list[FlightSample], ground
 
 def analyze_no_gps(site_id: str, target_date: date, samples: list[FlightSample],
                     rail_lat: float, rail_lon: float, landing_lat: float, landing_lon: float,
-                    wind_hour_a: int = 11, wind_hour_b: int = 13, altitude_bucket: int | None = None,
+                    wind_hour_a: int | None = None, wind_hour_b: int | None = None, altitude_bucket: int | None = None,
                     landing_note: str = "Hand-recorded GPS pin at the recovery site (this altimeter has no onboard GPS) -- not extrapolated from a track.",
                    extras: dict | None = None) -> dict:
     """Same reusable core as analyze() -- segmentation, ground-referenced
@@ -619,16 +666,13 @@ def analyze_no_gps(site_id: str, target_date: date, samples: list[FlightSample],
 
     # Real wind profile, blended between the two bracketing HRRR-analysis
     # hours to the real apogee time -- same as analyze().
-    raw_path = Path(config.DATA_DIR) / site_id / "raw" / f"{target_date}_actual.parquet"
-    raw = pd.read_parquet(raw_path)
-    hdt_a = sz.datetime.combine(target_date, sz.dtime(wind_hour_a, 0), tzinfo=sz._SITE_TZ).astimezone(sz.timezone.utc).replace(tzinfo=None)
-    hdt_b = sz.datetime.combine(target_date, sz.dtime(wind_hour_b, 0), tzinfo=sz._SITE_TZ).astimezone(sz.timezone.utc).replace(tzinfo=None)
-    profile_a = sz.build_actual_profile(raw[raw["valid_time"] == hdt_a], site_elev_ft)
-    profile_b = sz.build_actual_profile(raw[raw["valid_time"] == hdt_b], site_elev_ft)
-    span_s = (datetime.combine(date.min, sz.dtime(wind_hour_b, 0)) - datetime.combine(date.min, sz.dtime(wind_hour_a, 0))).total_seconds()
-    launch_offset_s = (apogee.t - datetime.combine(apogee.t.date(), sz.dtime(wind_hour_a, 0))).total_seconds()
-    weight_b = max(0.0, min(1.0, launch_offset_s / span_s))
-    blended_profile = blend_wind_profiles(profile_a, profile_b, weight_b)
+    profiles, wind_source = hrrr_actual_profiles(site_id, target_date)
+    if wind_hour_a is None or wind_hour_b is None:
+        wind_hour_a, wind_hour_b, weight_b = hrrr_bracket(profiles, apogee.t)
+    else:
+        span = (wind_hour_b - wind_hour_a) * 3600 or 1
+        weight_b = max(0.0, min(1.0, (apogee.t - datetime.combine(apogee.t.date(), sz.dtime(wind_hour_a, 0))).total_seconds() / span))
+    blended_profile = blend_wind_profiles(profiles[wind_hour_a], profiles[wind_hour_b], weight_b)
 
     phases = [(drogue_rate, apogee.agl_ft, main_deploy.agl_ft), (main_rate, main_deploy.agl_ft, 0)]
     sim_x, sim_y = sz.simulate(blended_profile, apogee.agl_ft, phases, site_elev_ft, lat_deg=config.SITES[site_id]["lat"])
@@ -760,9 +804,6 @@ def analyze_manual(site_id: str, target_date: date, apogee_agl_ft: float, launch
 
     time_fmt = "%H:%M:%S" if launch_time_local.count(":") == 2 else "%H:%M"
     launch_t = datetime.strptime(launch_time_local, time_fmt)
-    hour_a = launch_t.hour
-    hour_b = hour_a + 1
-    weight_b = (launch_t.minute + launch_t.second / 60) / 60
 
     launch = {"time_local": launch_time_local}
     if rail_lat is not None and rail_lon is not None:
@@ -771,14 +812,14 @@ def analyze_manual(site_id: str, target_date: date, apogee_agl_ft: float, launch
 
     apogee_entry = {"altitude_agl_ft": round(apogee_agl_ft, 1), "position_source": "not_recorded"}
     predicted_landing = None
-    raw_path = Path(config.DATA_DIR) / site_id / "raw" / f"{target_date}_actual.parquet"
     rate_source_note = f'a descent rate reused from a previous flight of the same rocket ({reused_from})' if reused_from else 'a hand-reported descent rate for this flight'
-    if deploy and rate_fps is not None and raw_path.exists():
-        raw = pd.read_parquet(raw_path)
-        hdt_a = sz.datetime.combine(target_date, sz.dtime(hour_a, 0), tzinfo=sz._SITE_TZ).astimezone(sz.timezone.utc).replace(tzinfo=None)
-        hdt_b = sz.datetime.combine(target_date, sz.dtime(hour_b, 0), tzinfo=sz._SITE_TZ).astimezone(sz.timezone.utc).replace(tzinfo=None)
-        profile_a = sz.build_actual_profile(raw[raw["valid_time"] == hdt_a], site_elev_ft)
-        profile_b = sz.build_actual_profile(raw[raw["valid_time"] == hdt_b], site_elev_ft)
+    try:
+        profiles, _ = hrrr_actual_profiles(site_id, target_date) if deploy and rate_fps is not None else ({}, None)
+    except SystemExit:
+        profiles = {}
+    hour_a, hour_b, weight_b = hrrr_bracket(profiles, launch_t) if profiles else (launch_t.hour, launch_t.hour + 1, 0.0)
+    if profiles:
+        profile_a, profile_b = profiles[hour_a], profiles[hour_b]
         if len(profile_a) >= 2 and len(profile_b) >= 2:
             blended_profile = blend_wind_profiles(profile_a, profile_b, weight_b)
             if deploy == "single":
@@ -888,7 +929,7 @@ def descent_sim_path(profile, apogee_agl_ft, phases, site_elev_ft, lat_deg, star
 def analyze_partial_gps(site_id: str, target_date: date, samples: list[FlightSample],
                          rail_lat: float, rail_lon: float, landing_lat: float, landing_lon: float,
                          anchor_t: datetime, anchor_agl_ft: float, anchor_lat: float, anchor_lon: float,
-                         wind_hour_a: int = 11, wind_hour_b: int = 13, altitude_bucket: int | None = None,
+                         wind_hour_a: int | None = None, wind_hour_b: int | None = None, altitude_bucket: int | None = None,
                          landing_note: str = "Real GPS fix.",
                          extras: dict | None = None) -> dict:
     """Same reusable core as analyze()/analyze_no_gps() -- for an altimeter with SOME real GPS
@@ -937,16 +978,13 @@ def analyze_partial_gps(site_id: str, target_date: date, samples: list[FlightSam
 
     # Real wind profile, blended between the two bracketing HRRR-analysis
     # hours to the real apogee time -- same as analyze()/analyze_no_gps().
-    raw_path = Path(config.DATA_DIR) / site_id / "raw" / f"{target_date}_actual.parquet"
-    raw = pd.read_parquet(raw_path)
-    hdt_a = sz.datetime.combine(target_date, sz.dtime(wind_hour_a, 0), tzinfo=sz._SITE_TZ).astimezone(sz.timezone.utc).replace(tzinfo=None)
-    hdt_b = sz.datetime.combine(target_date, sz.dtime(wind_hour_b, 0), tzinfo=sz._SITE_TZ).astimezone(sz.timezone.utc).replace(tzinfo=None)
-    profile_a = sz.build_actual_profile(raw[raw["valid_time"] == hdt_a], site_elev_ft)
-    profile_b = sz.build_actual_profile(raw[raw["valid_time"] == hdt_b], site_elev_ft)
-    span_s = (datetime.combine(date.min, sz.dtime(wind_hour_b, 0)) - datetime.combine(date.min, sz.dtime(wind_hour_a, 0))).total_seconds()
-    launch_offset_s = (apogee.t - datetime.combine(apogee.t.date(), sz.dtime(wind_hour_a, 0))).total_seconds()
-    weight_b = max(0.0, min(1.0, launch_offset_s / span_s))
-    blended_profile = blend_wind_profiles(profile_a, profile_b, weight_b)
+    profiles, wind_source = hrrr_actual_profiles(site_id, target_date)
+    if wind_hour_a is None or wind_hour_b is None:
+        wind_hour_a, wind_hour_b, weight_b = hrrr_bracket(profiles, apogee.t)
+    else:
+        span = (wind_hour_b - wind_hour_a) * 3600 or 1
+        weight_b = max(0.0, min(1.0, (apogee.t - datetime.combine(apogee.t.date(), sz.dtime(wind_hour_a, 0))).total_seconds() / span))
+    blended_profile = blend_wind_profiles(profiles[wind_hour_a], profiles[wind_hour_b], weight_b)
 
     # Apogee position: backsolved from the anchor (partial sim, apogee down
     # to the anchor's altitude only, drogue rate) -- not from the landing
@@ -1586,6 +1624,72 @@ def load_eggtimer_xlsx(path: str, launch_time_local: datetime, board: str = "pro
     return eggtimer_from_series(data, launch_time_local, board)
 
 
+def load_eggtimer_nmea_telemetry(path: str) -> tuple[list[tuple[float, float]], datetime, dict] | None:
+    """Barometric altitude from Eggtimer telemetry lines interleaved with the
+    NMEA in a ground-station log (an Eggtimer Quasar's WiFi station saves
+    both): `<00737>!6>{007>#0101>@6>(-0020>%04721>^0734>...` with
+    `<` altitude ft AGL, `#` seconds since liftoff, `(` vertical speed fps,
+    `%` the board's peak altitude, `!`/`@` flight phase. About every 2 s.
+
+    Each line's flight time is anchored to the GPS time of the GGA just
+    before it; liftoff = the median of (GGA time - `#`) over the flight, good
+    to about a second. Hutto 2026-11-07: liftoff 09:08:48, which the GPS
+    alone put at 09:09:02 (its altitude froze through boost while the
+    position kept moving). Returns (series [(T s, AGL ft)], liftoff local
+    time, info) or None if the file has no telemetry. Device and rocket name
+    fields in the log are not read."""
+    import re
+    gga_t, rmc_date, offsets, series, peak = None, None, [], {}, None
+    with open(path, "rb") as fh:
+        for raw in fh:
+            line = raw.decode("ascii", "ignore").replace("\x00", "").strip()
+            if "RMC," in line:
+                f = line[line.index("RMC,") - 3:].split(",")
+                if len(f) > 9 and re.fullmatch(r"\d{6}", f[9] or ""):
+                    rmc_date = f[9]
+            if "GGA," in line:
+                f = line[line.index("GGA,") - 3:].split(",")
+                if len(f) > 1 and re.fullmatch(r"\d{6}(\.\d+)?", f[1] or "") and rmc_date:
+                    d = datetime.strptime(rmc_date, "%d%m%y").date()
+                    h, m, sec = int(f[1][:2]), int(f[1][2:4]), float(f[1][4:])
+                    gga_t = datetime(d.year, d.month, d.day, h, m, tzinfo=timezone.utc) + timedelta(seconds=sec)
+                continue
+            alt = re.search(r"<(\d{5})>", line)
+            ft = re.search(r"#(\d{4})>", line)
+            pk = re.search(r"%(\d{5})>", line)
+            if pk:
+                peak = int(pk.group(1))
+            if alt and ft:
+                T = float(ft.group(1))
+                if T > 0 and gga_t is not None:
+                    offsets.append(gga_t - timedelta(seconds=T))
+                series.setdefault(T, float(alt.group(1)))
+    if len(offsets) < 5:
+        return None
+    offsets.sort()
+    liftoff_utc = offsets[len(offsets) // 2]
+    spread = (offsets[-1] - offsets[0]).total_seconds()
+    data = [(0.0, 0.0)] + sorted((T, a) for T, a in series.items() if T > 0)
+    liftoff_local = liftoff_utc.astimezone(sz._SITE_TZ).replace(tzinfo=None)
+    info = {"format": "eggtimer_telemetry_in_nmea", "liftoff_local": liftoff_local.strftime("%H:%M:%S"),
+            "liftoff_anchor_spread_s": round(spread, 1), "telemetry_points": len(data) - 1, "board_peak_ft": peak}
+    return data, liftoff_local, info
+
+
+def baro_on_gps(gps: list[FlightSample], alt_at, liftoff_local: datetime) -> tuple[list[FlightSample], datetime]:
+    """GPS positions with baro altitude: each fix's agl_ft replaced by the
+    baro altitude at its time, trimmed at baro touchdown (first return to
+    ground after the peak). For a GPS whose altitude can't be trusted but
+    whose position can (Hutto 2026-11-07: GPS altitude ran ~1,900 ft high for
+    52 s after boost, then jumped back; position stayed continuous)."""
+    from dataclasses import replace
+    after = [x for x in gps if x.t > liftoff_local + timedelta(seconds=5)]
+    peak_t = max(after, key=lambda x: alt_at(x.t)).t if after else liftoff_local
+    touchdown = next((x.t for x in gps if x.t > peak_t and alt_at(x.t) <= 0.5), gps[-1].t)
+    out = [replace(x, agl_ft=alt_at(x.t), vertv_fps=None) for x in gps if x.t <= touchdown]
+    return out, touchdown
+
+
 def eggtimer_from_series(data: list[tuple[float, float]], launch_time_local: datetime, board: str = "proton") -> tuple[list[FlightSample], dict]:
     """The Eggtimer loader's processing, from its full-rate (T s, AGL ft)
     series: shared by the .xlsx loader and the standard KML reader (which
@@ -1692,6 +1796,42 @@ def summarize_gps_baro(site_id: str, target_date: date, gps: list[FlightSample],
                   "apogee position back-solved from the first good GPS fix (analyze_partial_gps); no apogee velocity, re-sim starts from rest",
     }
     return summary
+
+
+def analyze_nmea(site_id: str, target_date: date, path: str, samples: list[FlightSample], ground_baseline: float, info: dict,
+                 extras: dict | None = None) -> tuple[dict, list[FlightSample], float, str, str]:
+    """An NMEA log through analyze(): GPS-only, or, when the log also holds
+    Eggtimer baro telemetry (load_eggtimer_nmea_telemetry()), GPS positions
+    with baro altitudes (baro_on_gps()). Returns (summary, the samples used,
+    their ground baseline, altitude source label, recorder label)."""
+    tele = load_eggtimer_nmea_telemetry(path)
+    if tele:
+        # Baro telemetry in the same log: GPS for position, baro for every
+        # altitude (and liftoff and touchdown).
+        series, lift_t, tinfo = tele
+        _, binfo = eggtimer_from_series(series, lift_t, "quasar")
+        samples, touchdown = baro_on_gps(samples, binfo["alt_at"], lift_t)
+        ground_baseline = 0.0
+        agl_source, recorder = "baro (Eggtimer telemetry)", "NMEA GPS + Eggtimer baro telemetry"
+        summary = analyze(site_id, target_date, samples, ground_baseline, extras=extras)
+        summary["source_data"] = {
+            "gps": {k: v for k, v in info.items() if k not in ("liftoff_local", "apogee_local", "landed_local", "highest_fix_may_be_after_real_apogee",
+                                                               "highest_fix_descent_rate_fps", "first_fix_with_10_sats_after_liftoff_local", "altitude_source")},
+            "baro": {**tinfo, **{k: v for k, v in binfo.items() if k not in ("alt_at", "series", "format", "launch_anchor_local")}},
+            "touchdown_local": touchdown.strftime("%H:%M:%S"),
+            "method": "GPS positions with Eggtimer baro telemetry altitudes from the same log (baro_on_gps): liftoff from the telemetry "
+                      "flight clock, apogee/rates/main deploy from baro, track trimmed at baro touchdown",
+        }
+    else:
+        agl_source, recorder = "GPS (MSL minus pad median)", "NMEA GPS"
+        summary = analyze(site_id, target_date, samples, ground_baseline, extras=extras)
+        summary["source_data"] = info
+        if info["highest_fix_may_be_after_real_apogee"]:
+            summary["apogee"]["note"] = (
+                f"GPS lost lock under boost (down to {info['boost_min_sats']} satellites); the highest GPS fix is already "
+                f"falling at {info['highest_fix_descent_rate_fps']} fps, so it comes after the real apogee. Altitude and "
+                f"position here are that first good descent fix, not the true apogee. Use a baro altimeter for apogee altitude.")
+    return summary, samples, ground_baseline, agl_source, recorder
 
 
 # Standard flight KML converters live in flight_kml_convert.py (one per analysis path).
@@ -1908,17 +2048,16 @@ if __name__ == "__main__":
         samples, ground_baseline, info = load_nmea(args.nmea_path, args.flight_start_after, args.flight_end_before)
         if samples[0].t.date() != args.date:
             raise SystemExit(f"--date {args.date} doesn't match the log's own date {samples[0].t.date()} (local)")
-        summary = analyze(args.site, args.date, samples, ground_baseline)
-        summary["source_data"] = info
-        maybe_write_analysis(args, out_path, summary, samples, lambda x: x.agl_ft, "GPS (MSL minus pad median)")
-        if info["highest_fix_may_be_after_real_apogee"]:
-            summary["apogee"]["note"] = (
-                f"GPS lost lock under boost (down to {info['boost_min_sats']} satellites); the highest GPS fix is already "
-                f"falling at {info['highest_fix_descent_rate_fps']} fps, so it comes after the real apogee. Altitude and "
-                f"position here are that first good descent fix, not the true apogee. Use a baro altimeter for apogee altitude.")
+        extras = {}
+        summary, samples, ground_baseline, agl_source, recorder = analyze_nmea(args.site, args.date, args.nmea_path, samples, ground_baseline, info, extras)
         write_summary(out_path, summary)
+        if args.to_kml:
+            fk = fkc.kml_from_gps_full(args.site, args.date, samples, ground_baseline, summary, kml_rocket_name(args), extras,
+                                       recorder, agl_source)
+            link_kml(out_path, summary, write_flight_kml_file(fk, args.kml_out))
+        maybe_write_analysis(args, out_path, summary, samples, lambda x: x.agl_ft - ground_baseline, agl_source)
         headline = summary["delta_from_predictions"]["self_simulated_boost_adjusted"]
-        print(f"apogee {summary['apogee']['altitude_agl_ft']}ft (GPS), "
+        print(f"apogee {summary['apogee']['altitude_agl_ft']}ft ({agl_source}), "
               f"landing {summary['landing']['offset_from_pad_ft']['dist']}ft from pad, "
               f"boost-adjusted error {headline['ft']}ft ({headline['pct_of_descent_drift']}% of actual descent drift)")
     elif args.tracker == "blueraven":
