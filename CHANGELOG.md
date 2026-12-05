@@ -2,6 +2,12 @@
 
 Dated, terse log of notable changes. For the full design rationale and decision history, see [docs/spec.md](docs/spec.md).
 
+## 2026-12-05
+
+**Out-of-cycle AARG launch at Hutto on Sat 2026-12-19**
+- User request. Added with `launch_schedule.py --add hutto 2026-12-19 "AARG (out of cycle)"` as a confirmed one-off override in `launch_calendar.json`. Hutto's only other December event is the regular 12/5 launch; DARS (Gunter) and WTSV (Eggemeyer) also fly 12/19.
+- The cron forecasts T-0..T-7, so the first pull for it is 12/12, once this is on main.
+
 ## 2026-12-04
 
 **Flight KML names carry the motor: `<HHMM>_<rocket>_<motor>.kml`**
