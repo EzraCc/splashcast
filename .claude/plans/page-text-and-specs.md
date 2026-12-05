@@ -51,6 +51,7 @@ companion page lays out the whole JSON as a readable reference (the UX for the f
 - 2026-12-04: user testing found the real-flight box X dead over an open analysis and the analysis not
   following a flight switch. Fixed here (same files as this feature).
 - 2026-12-04: Hutto 2026-11-07 NMEA conversion (branch `hrrr-from-repo`): NMEA path had no KML, GPS altitude jumps broke liftoff/main/landing; fixed with the log's Eggtimer baro telemetry. HRRR actuals now read from the repo and bracket the apogee time (was fixed 11/13). Published data for it still to be generated on main.
+- 2026-12-04: real-flight sim starts after a post-apogee coast (find_sim_start), from the Hutto 11-07 review; apogee velocity from post-blackout fixes. On `hrrr-from-repo`. Open: whether forecasts should model a coast (needs a per-rocket coast time).
 
 ## Open questions
 - (none)
