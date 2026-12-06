@@ -1,7 +1,7 @@
 Status: in-progress
 Priority: high
 Type: new-feature
-Last updated: 2026-09-03
+Last updated: 2026-12-05
 
 # Rocketry flight-sim integration (embedded, cross-origin — no code sharing)
 
@@ -15,9 +15,10 @@ Last updated: 2026-09-03
 - [x] Static verification: JS brace/paren balance (no Node runtime available), no duplicate/dangling DOM ids, served content confirmed live via local dev server, CHANGELOG entry added
 - [x] Rocketry-side "embed mode" — **shipped, contract evolved**: rocketry actually returns one ascent per forecast model (`results: [{model, ascentPath}]`, `type: "rocketry:ascentResults"`), not the single `ascentPath`/`rocketry:ascentResult` originally specified below. Confirmed against a real sample payload rocketry provided (`/home/ezrac/github/rocketry/sim-files/hutto-0815-loc-iv-k400-ascent-results.json`). See "Update 2026-08-16" callout after the original contract section for the actual shape and the splashcast-side consumer changes this required — kept as an addendum rather than rewriting the original spec, since that's still an accurate record of what was asked for.
 - [x] Task 6 — Per-model ascent-path consumer rewrite (`descent3d.js` + `app.js`), tying each model's ascent curve to its own descent path so they toggle together via `state.selectedModels` — requested directly, see the Update callout.
-- [ ] Full interactive round-trip verification (real rocket/motor pick → live `postMessage` → renders correctly) — blocked until rocketry's own embed page exists
-- [ ] `postMessage` origin-rejection test (mismatched origin) — blocked, same reason
+- [ ] Full interactive round-trip verification (real rocket/motor pick → live `postMessage` → renders correctly) — ~~blocked until rocketry's own embed page exists~~ unblocked 2026-12-05: the user built and controls rocketry, so both sides can be changed together
+- [ ] `postMessage` origin-rejection test (mismatched origin) — unblocked, same reason
 - [ ] Delete the local `ascent-path-test.json` fixture once the real path is verified end-to-end
+- [ ] Load a rocketry sim against a real flight with GPS data (user, 2026-12-05): the sim's ascent and descent compared with the GPS track, alongside Model analysis. Not yet designed.
 - [x] Task 7 — Display rocket + motor name when a sim result is active (`app.js`, `index.html`, `app.css`), consuming rocketry's new optional `rocketConfig` field — see "Update 2026-08-16 (2)" below
 - [x] Task 8 — Real-browser bug fixes + per-model apogee markers, found via live production testing — see "Update 2026-08-16 (3)" below
 - [x] Task 9 — Background per-hour prefetch (`app.js`, `descent3d.js`), so the time slider updates apogee without leaving a frozen result — **splashcast-side only, no rocketry change needed** (confirmed directly: "they only digest what we send them") — see "Update 2026-08-16 (4)" below

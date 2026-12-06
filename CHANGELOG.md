@@ -2,6 +2,17 @@
 
 Dated, terse log of notable changes. For the full design rationale and decision history, see [docs/spec.md](docs/spec.md).
 
+## 2026-12-06
+
+**Follow-up: altimeter temperature error and real level heights, measured on 3 launch dates (no code change)**
+- HRRR f00 TMP/HGT for Hearne 07-11, Pawhuska 09-27 and Hutto 11-07 at 10/12/14 local. A pad-zeroed standard-atmosphere altimeter (the model Featherweight documents; rocketry sources say it's the norm, uncorrected for temperature) reads true height low by 1.0–2.7% (Nov) to 4.8–5.6% (July). Checked on Pawhuska's log: GPS 4.75% above the Eggtimer baro in every 2k ft band vs about 4% predicted.
+- Real level heights are 0–490 ft above `std_atm_ft()` placement. Landing shift from fixing levels and baro apogee together: 21–142 ft (slow preset, 2k–10k ft), about 1.5–4% of drift; levels alone up to 194 ft, because the two standard-atmosphere errors partly cancel. Fluctus GPS altitude unusable for the check (wanders 500–950 ft). New plan `real-level-heights.md`; findings doc section 6.
+
+**Write-up: where the descent model goes wrong, across all 8 real flights (`docs/real-flight-findings.md`)**
+- Per-fix restart band deltas for the 6 flights with a GPS track (Fluctus from its KML, mostly gap bands), against the HRRR analysis and every T-0/T-1 forecast; plus free-running sims with the measured timeline, the mean measured rates and both presets. The recomputed HRRR-analysis totals match all 5 published analysis files.
+- Findings: forecast wind dominates (median T-0 forecast 1.0–5.2× the HRRR analysis's free-run miss); no single shear layer, but the first band after the sim start is worst on J270/J435/J450; level spacing shows no link to error (ECMWF, fewest levels, best mean rank 2.3); inversions untestable (both Open-Meteo and the HRRR file publish temperature and geopotential height per level, but the pipeline keeps wind only and places levels by the ICAO standard atmosphere); presets cost 36–3,078 ft vs 15–82 ft for measured rates (777 ft on Pawhuska's 12-minute main).
+- Found: the stored wind profiles for the July/August flights are coarse (Hearne forecasts: 2 levels, 0 and 2,231 ft), so Model analysis forecast paths on those dates are low-resolution. Not fixed here. README links the doc.
+
 ## 2026-12-05
 
 **Real-flight box X closes only the box, not an open model analysis**

@@ -98,6 +98,7 @@ site/                     The deployable static app -- no backend, no local buil
 docs/
   spec.md                    Full design doc: problem statement, architecture, dated decision log.
   adding-a-site.md           Step-by-step guide for pointing this at a new club/site.
+  real-flight-findings.md    Where the modelled descent goes wrong, across the published real flights.
 scripts/
   minify_js.py                Regenerates site/assets/js/app.min.js from app.js (rjsmin) -- run by pages.yml at deploy time; the output is gitignored, never a checked-in second copy.
 .github/workflows/
@@ -168,4 +169,5 @@ Raw tracker logs are never committed (`pipeline/data/actuals/` is gitignored -- 
 ## Further reading
 
 - **[docs/spec.md](docs/spec.md)** — the project's running design doc: problem statement, architecture, and a dated decision log of *why* things are built the way they are.
+- **[docs/real-flight-findings.md](docs/real-flight-findings.md)** — what the real GPS flights say about where the descent model goes wrong (forecast wind vs drift physics vs descent rates), and what to work on next.
 - **[CHANGELOG.md](CHANGELOG.md)** — short, dated summary of notable changes.

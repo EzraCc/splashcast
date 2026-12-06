@@ -1,7 +1,7 @@
-Status: in-progress
+Status: done
 Priority: medium
 Type: refinement
-Last updated: 2026-12-04
+Last updated: 2026-12-05
 
 # Page text pass + "How it works" specs
 
@@ -35,7 +35,7 @@ companion page lays out the whole JSON as a readable reference (the UX for the f
 - [x] Landing comparison leads with the split; stray 3D markers after unpin fixed
 - [x] 2D landing markers removed (pick from the list); 3D configured-pad points no longer shifted by the pad move
 - [x] Box and analysis reframed: prediction, then flight ("flight went … shorter/farther"); Ascent note
-- [ ] Merge to main and push (awaiting user OK)
+- [x] Merge to main and push (c5e40f9)
 
 ## Decisions
 - Post-apogee coast handling is for real flights only (user, 2026-12-04). Forecast sims keep starting at apogee with the drogue out; a forecast coast would need a per-rocket coast time.

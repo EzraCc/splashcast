@@ -1,7 +1,7 @@
 Status: in-progress
 Priority: high
 Type: new-feature
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 # Real-flight path deltas: where along the descent does the model go wrong?
 
@@ -59,10 +59,11 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
 | apache_pass 07-04, hutto 08-01 H128W (BlueRaven LR) | No GPS (constant lat/lon); positions inferred | No |
 
 ## Tasks
-- [ ] Per-band comparison in `analyze_real_flight.py`: resample the GPS descent to the
+- [x] Per-band comparison in `analyze_real_flight.py`: resample the GPS descent to the
       sim's altitude grid (or each model's real levels), and record the real horizontal position
       and velocity per band against the modelled path, for the HRRR-analysis "actual" and each
       forecast model, all driven by the same real apogee, real rates and real launch time.
+      Done 2026-12-04/05: analysis file bands vs the HRRR actual; Model analysis (`model-compare.js`, archived model-comparison plan) adds every forecast capture/model in the browser from the same real start, rates and time.
 - [x] ~~**Span-agnostic drift core** (2026-12-03): standalone `splash_zones.drift_segment()`~~:
       superseded the same day (user): folded into `simulate()` itself, so all descents share one
       function.
@@ -71,13 +72,15 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
       start at any altitude with `start_vel_ftps`, default 50 ft step, and optionally return exit
       velocity. Real-flight comparison passes one phase per fix interval with its measured
       duration. `ft_to_dlatlon()` gives lat/lon.
-- [ ] **Vertical timeline from the real flight.** For isolated bands, drive each band with the
+- [x] **Vertical timeline from the real flight.** For isolated bands, drive each band with the
       *measured* time spent in it, interpolated from GPS/baro altitude vs time. Rate mismatch then
       can't masquerade as wind error. The full-descent re-sim still uses the auto-calculated,
       density-scaled rates (`implied_ground_rate()`); report rate error per band separately.
-- [ ] **Re-anchored deltas.** Restart the sim from the real GPS position/velocity at the top of each
+      Done 2026-12-04: each fix interval runs as its own phase with its measured duration (per-fix restart).
+- [x] **Re-anchored deltas.** Restart the sim from the real GPS position/velocity at the top of each
       band, and measure only that band's error. This separates error that *enters* in a band from
       error inherited from above. That's what points at a specific shear layer or altitude.
+      Done 2026-12-04: per-fix re-anchored sims in `flight_analysis.py`, mirrored by `mcRealVsModel`.
 - [ ] **Implied wind per band.** Where the vehicle is wind-locked (St ≪ 1, i.e. under main and
       most of the drogue at normal altitudes), track velocity ≈ wind. Back out the real wind
       per band and compare it with each model's wind at that altitude: speed error, direction error,
@@ -123,10 +126,12 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
 - [x] Shareable links (2026-12-04): `flight=HHMM&analysis=1&track=&band=` restore a flight with its
       analysis open. On the deployed site they need the analysis files published (see the
       publishing decision) to open the analysis.
-- [ ] Pick a default track variant once compared (user to choose; raw for now).
-- [ ] GPX vs KML test on Pawhuska (user, 2026-12-04): on hold.
+- [ ] Pick a default track variant once compared (user to choose; raw for now). 2026-12-06 (user): keep all
+      smoothing buttons; decide after community feedback.
+- [x] ~~GPX vs KML test on Pawhuska (user, 2026-12-04): on hold.~~ Dropped 2026-12-06 (user): sticking with KML.
 - [ ] Hutto Fluctus analysis: its raw fixes aren't in the samples the loader returns.
-- [ ] Re-publish Hearne/J270/J435 summaries with the GPS apogee velocity (published files predate it).
+- [x] Re-publish Hearne/J270/J435 summaries with the GPS apogee velocity (published files predate it).
+      Done 2026-12-04 (verified 2026-12-06): all three carry `apogee.horizontal_velocity_ftps`.
 - [x] NMEA loader (2026-12-03): `load_nmea()` + CLI `nmea`, boost-blackout handling, fallback
       main-deploy detector. Pawhuska runs end to end (output to scratch only).
 - [x] Publish Pawhuska's re-run summary (2026-12-04, user OK): from the GPS log, on main after merge.
@@ -136,18 +141,31 @@ Per-file detail (local only, names carry initials): `pipeline/data/actuals/FLIGH
 - [ ] Baro altitudes for GPS flights that *didn't* miss apogee (not wired: the CLI refuses rather than
       guessing). Also relevant to deltas: GPS altitude runs ~4% high vs baro on Pawhuska, which shifts
       which band a fix falls in. Decide whether bands use baro altitude when available.
-- [ ] Wind hours: analyze() blends fixed 11:00/13:00 profiles, clamped, so a 10:41 launch uses 11:00. Pick
+- [x] Wind hours: analyze() blends fixed 11:00/13:00 profiles, clamped, so a 10:41 launch uses 11:00. Pick
       the bracketing hours from the launch time instead (affects every flight's re-sim).
-- [ ] Summary output: a per-band delta table in the summary JSON. Publish derived per-band
+      Done 2026-12-04: `hrrr_bracket()` picks the bracketing hours from the real time (hourly 8-17).
+- [x] Summary output: a per-band delta table in the summary JSON. Publish derived per-band
       deltas only. The raw track stays private, as today.
-- [ ] Visualise: in 3D History, draw the real GPS descent (solid) against the modelled path
+      Done differently: per-band deltas live in the published analysis file (`analysis/<stem>_analysis.json`), not the summary JSON. ~~The raw track stays private~~: superseded 2026-12-04, the trimmed track is published in the standard KML and the analysis file.
+- [x] Visualise: in 3D History, draw the real GPS descent (solid) against the modelled path
       (dashed), with the per-band delta shown where they diverge. In 2D, a small "delta by altitude"
       chart in the real-flight popup or list.
-- [ ] Re-run all 7 existing flights through it and write up the findings: which bands carry
+      Done 2026-12-04/05: 3D History draws the GPS track against model paths with per-band Δ arrows; the by-altitude charts sit in the Model analysis panel rather than the popup.
+- [x] Re-run all 8 existing flights through it and write up the findings: which bands carry
       the error, whether it lines up with model level gaps or temperature inversions, and how much is
       rate mismatch. That write-up decides what to work on next.
-- [ ] Keep it source-format-agnostic: the per-band core works on the existing `FlightSample`
+      Done 2026-12-06: `docs/real-flight-findings.md`. 6 flights with tracks (Fluctus band numbers from its KML,
+      mostly gap averages), 2 landing-only. Script kept out of the repo (scratchpad); offer to add it.
+- [ ] Follow-ups from the write-up (2026-12-06), for the user to prioritise: (1) push flyers to enter
+      measured rates (presets cost 36–3,078 ft, > median forecast error on 3 of 6 flights); (2) coast-to-drogue
+      transition, first band after sim start worst on J270/J435/J450 (descent-physics plan, drogue CdA/β);
+      (3) July/Aug stored wind profiles are coarse (Hearne forecasts: 2 levels, 0 and 2,231 ft), so Model
+      analysis forecast paths on those dates are low-res: flag or backfill; (4) σ scoring must include the
+      HRRR analysis's own band error (Pawhuska up to 13.7 mph); (5) store temperature per level to test
+      inversions; (6) level spacing: no evidence, don't chase.
+- [x] Keep it source-format-agnostic: the per-band core works on the existing `FlightSample`
       list, so every current loader (AIM XTRA, BlueRaven, Fluctus, Deluxe) benefits.
+      Done via the standard KML (archived flight-kml-standard plan): every loader converts to KML and the analysis runs from that.
 
 ## Decisions
 - 2026-12-04 (user): smoothing runs on the raw 1 Hz fixes, then bands are cut; never smooth the bands.

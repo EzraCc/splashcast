@@ -1,7 +1,7 @@
-Status: in-progress
+Status: done
 Priority: high
 Type: new-feature
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 # Real flights as standard KML (convert, ingest, publish)
 
@@ -60,19 +60,24 @@ One `.kml` per flight, KML 2.2 + Google's `gx:` extension (Google Earth reads it
       test: no fixes outside rail→landing, no forbidden fields, no names
 - [x] `analyze_real_flight.py kml` subcommand (GPS + baro flights so far): summary + analysis from a standard KML, so the published
       file is the source of truth
-- [ ] Converters (`--to-kml`) from each loader, one flight at a time, checking the KML-driven summary
+- [x] Converters (`--to-kml`) from each loader, one flight at a time, checking the KML-driven summary
       and analysis match the raw-driven ones:
   - [x] Pawhuska (NMEA + Eggtimer baro, 2026-12-04: summary exact, analysis within last rounding digit): GPS lost liftoff → ~16 s past apogee
   - [x] Hearne (Deluxe CSV), 2026-12-04: KML summary == raw summary
   - [x] J270 / J435 (AIM XTRA CSV), 2026-12-04: same
   - [x] Hutto (Fluctus .fbb, gaps), 2026-12-04: same; fixes before the sim anchor dropped (no 3D lock)
   - [x] Apache Pass + Hutto H128W (BlueRaven, no GPS track), 2026-12-04: events + sim only
-- [ ] Open each in Google Earth (user) to check it reads as expected
-- [ ] Viewer: load the GPS track from the published KML; analysis built from it, published alongside
+  - All 8 existing flights converted. New loaders wait for new real GPS data (user, 2026-12-05).
+- [x] Open each in Google Earth (user) to check it reads as expected: Pawhuska spot-checked, "worked well
+      enough for now" (user, 2026-12-05)
+- [x] Viewer: load the GPS track from the published KML; analysis built from it, published alongside.
+      Done as: `analyze_real_flight.py kml ... --analysis` builds the summary and analysis JSON from the
+      published KML; the viewer reads the track from the analysis JSON (`track`, smoothing variants) and
+      links the KML (`track_kml`) for download. The browser does not parse KML itself.
 - [x] Publish on main after merge (cron rule: feature branches stay out of site/data): KMLs, summaries
       republished from them, analyses (user, 2026-12-04: "start putting these to the main repo"). Done 2026-12-04.
-- [ ] Real rocket names for the motor-only flights and the Hutto Fluctus flight, and the Pawhuska motor
-      (user: will look up / handle going forward)
+- [x] ~~Real rocket names for the motor-only flights and the Hutto Fluctus flight, and the Pawhuska motor~~
+      moved to Open questions 2026-12-05: user-owned data, not blocking the format.
 
 ## Decisions
 - 2026-12-04 (user): KML over GPX. GPX vs KML test on Pawhuska stays on hold unless KML falls short.
@@ -97,3 +102,6 @@ One `.kml` per flight, KML 2.2 + Google's `gx:` extension (Google Earth reads it
 - ~~Rocket/motor names in the KML?~~ Answered 2026-12-04 (user): rocket name + launch time in the file
   name, user-defined per flight; no people.
 - Include the ascent where GPS has it? Default: yes (rail → landing, as the user said).
+- ~~Real rocket names for the motor-only flights and the Hutto Fluctus flight, and the Pawhuska motor~~
+  dropped 2026-12-06 (user): existing flights keep what they have unless the user provides names/motors;
+  rocket name and motor are captured for new flights going forward.
