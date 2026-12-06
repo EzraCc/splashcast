@@ -1,6 +1,6 @@
 {
   "site_id": "hearne",
-  "generated_at": "2026-12-05T20:24:14",
+  "generated_at": "2026-12-06T07:31:32",
   "site_geometry": {
     "site_px": [
       1017.5,
@@ -28,10 +28,10 @@
   "launch_dates": [
     {
       "target_date": "2026-12-12",
-      "capture_date": "2026-12-05",
-      "lead_days": 7,
-      "label": "Sat, Dec 12 (T-7)",
-      "data_path": "data/hearne/live/2026-12-12/splash_zones_captured_2026-12-05.json",
+      "capture_date": "2026-12-06",
+      "lead_days": 6,
+      "label": "Sat, Dec 12 (T-6)",
+      "data_path": "data/hearne/live/2026-12-12/splash_zones_captured_2026-12-06.json",
       "history_path": "data/hearne/live/2026-12-12/points_history.json",
       "real_flight_paths": []
     },
