@@ -127,9 +127,54 @@ def _hourly_variables(model_key: str, site_id: str) -> list[str]:
         # published point's altitude mapping, needs its own validation
         # against the ISA baseline, touches pull_historical.py's parallel
         # path too) -- see docs/spec.md §9's "still open" list.
+        #
+        # Temperature and geopotential height per level added back 2026-12-06
+        # (.claude/plans/real-level-heights.md): the Baro/GPS altitude toggle
+        # places levels at their real heights and converts pad-zeroed ISA baro
+        # altitudes with each model's own temperature profile. Stored only for
+        # now; nothing reads them until that change ships. Temperature arrives
+        # in Fahrenheit like temperature_2m (temperature_unit=fahrenheit);
+        # consumers of the surface temperature filter to level_type "height".
         for lvl in config.levels_mb_for_site(site_id):
-            variables += [f"wind_speed_{lvl}hPa", f"wind_direction_{lvl}hPa"]
+            variables += [f"wind_speed_{lvl}hPa", f"wind_direction_{lvl}hPa",
+                          f"temperature_{lvl}hPa", f"geopotential_height_{lvl}hPa"]
     return variables
+
+
+# Optional per-level fields (2026-12-06): temperature/geopotential height at
+# pressure levels feed the planned real-level-heights change but nothing
+# published yet. If Open-Meteo ever rejects them for a model (a 400, the way
+# wind_gusts_{lvl}hPa hard-errors), the request is retried once without them,
+# so that model's wind still lands.
+def _is_level_extra(name: str) -> bool:
+    return name.endswith("hPa") and name.startswith(("temperature_", "geopotential_height_"))
+
+
+def _without_level_extras(params: dict) -> dict | None:
+    names = params["hourly"].split(",")
+    kept = [n for n in names if not _is_level_extra(n)]
+    if len(kept) == len(names):
+        return None
+    return {**params, "hourly": ",".join(kept)}
+
+
+def _get_json(url: str, params: dict, timeout: int, label: str) -> dict:
+    """One GET, retried once without the optional level fields if Open-Meteo
+    rejects the request as a whole (HTTP 400 or an error body)."""
+    with requests.Session() as session:
+        resp = session.get(url, params=params, timeout=timeout)
+        data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+        if resp.status_code == 400 or data.get("error"):
+            fallback = _without_level_extras(params)
+            if fallback is not None:
+                log.warning(f"{label}: Open-Meteo rejected the request ({str(data.get('reason') or resp.status_code)[:160]}); "
+                            "retrying without per-level temperature/geopotential height")
+                resp = session.get(url, params=fallback, timeout=timeout)
+                data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+        resp.raise_for_status()
+    if data.get("error"):
+        raise RuntimeError(f"Open-Meteo error for {label}: {data.get('reason')}")
+    return data
 
 
 def fetch_model(model_key: str, target_date: date, site_id: str = "hutto", attempts: int = 3, timeout: int = REQUEST_TIMEOUT_S) -> dict:
@@ -175,18 +220,12 @@ def fetch_model(model_key: str, target_date: date, site_id: str = "hutto", attem
         if attempt:
             _sleep(1.0)  # don't immediately re-fire at a model that just timed out/failed
         try:
-            # Session as a context manager, not requests.get() directly -- guarantees
+            # (_get_json) Session as a context manager, not requests.get() directly -- guarantees
             # the underlying connection is torn down the moment this raises (Session.
             # __exit__ always runs, even on exception), rather than leaving an
             # abandoned in-flight request for Open-Meteo to keep processing while we've
             # already stopped waiting on it and are about to fire attempt N+1.
-            with requests.Session() as session:
-                resp = session.get(model_info["url"], params=params, timeout=timeout)
-                resp.raise_for_status()
-                data = resp.json()
-            if data.get("error"):
-                raise RuntimeError(f"Open-Meteo error for {model_key}: {data.get('reason')}")
-            return data
+            return _get_json(model_info["url"], params, timeout, model_key)
         except Exception as e:
             last_exc = e
             log.debug(f"{model_key} fetch attempt {attempt + 1}/{attempts} failed: {e}")
@@ -236,13 +275,7 @@ def fetch_grouped_models(model_keys: list[str], target_date: date, site_id: str 
         if attempt:
             _sleep(1.0)
         try:
-            with requests.Session() as session:
-                resp = session.get(url, params=params, timeout=timeout)
-                resp.raise_for_status()
-                data = resp.json()
-            if data.get("error"):
-                raise RuntimeError(f"Open-Meteo error for {label}: {data.get('reason')}")
-            return data
+            return _get_json(url, params, timeout, label)
         except Exception as e:
             last_exc = e
             log.debug(f"{label} grouped fetch attempt {attempt + 1}/{attempts} failed: {e}")

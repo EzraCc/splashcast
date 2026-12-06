@@ -809,7 +809,10 @@ def build_temperature_data(df: pd.DataFrame, target_date: date) -> dict:
 
     out: dict = {"prior_day": {}, "morning": {}, "hourly": {h: {} for h in hours}}
     for m in config.LIVE_PROFILE_MODELS:
-        m_df = df[df["model"] == m]
+        # Surface rows only: since 2026-12-06 the captures also carry
+        # temperature_<lvl>hPa, which parses to the same "temperature" variable
+        # (level_type "pressure"). temperature_2m is "height"; apparent_temperature has no level.
+        m_df = df[(df["model"] == m) & (df["level_type"].fillna("") != "pressure")]
         if m_df.empty:
             continue
         out["prior_day"][m] = {

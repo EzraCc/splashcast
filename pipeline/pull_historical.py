@@ -133,9 +133,23 @@ def _base_row(model: str, source_type: str, run_init_time: datetime, lead_time_h
 
 def extract_profile(H: Herbie, model: str, source_type: str, run_init_time: datetime, lead_time_hours: int, site_id: str) -> pd.DataFrame:
     level_pattern = "|".join(str(l) for l in config.levels_mb_for_site(site_id))
-    ds = H.xarray(f":(UGRD|VGRD):({level_pattern}) mb", remove_grib=True)
-    picked = ds.herbie.pick_points(_point_df(site_id), method="nearest")
-    df = picked[["u", "v", "isobaricInhPa", "valid_time"]].to_dataframe().reset_index()
+    # TMP/HGT added 2026-12-06 (.claude/plans/real-level-heights.md): real
+    # level heights and the temperature profile for the Baro/GPS toggle.
+    # Optional: wind is what the published profile needs, so if TMP/HGT can't
+    # be read (a file without them, a Herbie/cfgrib quirk) the hour falls back
+    # to the wind-only request and they stay NaN, rather than losing the hour.
+    try:
+        ds = H.xarray(f":(UGRD|VGRD|TMP|HGT):({level_pattern}) mb", remove_grib=True)
+        picked = ds.herbie.pick_points(_point_df(site_id), method="nearest")
+        cols = ["u", "v", "isobaricInhPa", "valid_time"] + [c for c in ("t", "gh") if c in picked.data_vars]
+        df = picked[cols].to_dataframe().reset_index()
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"TMP/HGT unavailable ({e}); pulling wind only")
+        ds = H.xarray(f":(UGRD|VGRD):({level_pattern}) mb", remove_grib=True)
+        picked = ds.herbie.pick_points(_point_df(site_id), method="nearest")
+        df = picked[["u", "v", "isobaricInhPa", "valid_time"]].to_dataframe().reset_index()
+    df["temperature_k"] = df["t"] if "t" in df else np.nan
+    df["geopotential_height_m"] = df["gh"] if "gh" in df else np.nan
     df["wind_speed"] = np.sqrt(df["u"] ** 2 + df["v"] ** 2)
     df["wind_direction"] = np.degrees(np.arctan2(-df["u"], -df["v"])) % 360
     df["pressure_level_hpa"] = df["isobaricInhPa"]
@@ -146,7 +160,7 @@ def extract_profile(H: Herbie, model: str, source_type: str, run_init_time: date
         [
             "model", "source_type", "run_init_time", "valid_time", "lead_time_hours",
             "site_id", "lat", "lon", "pressure_level_hpa",
-            "wind_speed", "wind_direction", "captured_at",
+            "wind_speed", "wind_direction", "temperature_k", "geopotential_height_m", "captured_at",
         ]
     ]
 
@@ -165,6 +179,19 @@ def extract_surface(H: Herbie, model: str, source_type: str, run_init_time: date
     df["wind_speed"] = np.sqrt(df["u10"] ** 2 + df["v10"] ** 2)
     df["wind_direction"] = np.degrees(np.arctan2(-df["u10"], -df["v10"])) % 360
     df["pressure_level_hpa"] = np.nan
+    # Surface pressure, model terrain height and 2 m temperature (2026-12-06):
+    # the pad-pressure zero a baro altimeter reads from, and the floor for
+    # placing levels at real heights. Separate requests: different level types.
+    # Each optional: a missing field stays NaN and the 10 m wind row still lands.
+    for col, pattern in (("surface_pressure_pa", ":PRES:surface"), ("surface_height_m", ":HGT:surface"),
+                         ("temperature_2m_k", ":TMP:2 m above ground")):
+        try:
+            sds = H.xarray(pattern, remove_grib=True)
+            sp = sds.herbie.pick_points(_point_df(site_id), method="nearest")
+            df[col] = float(np.atleast_1d(sp[list(sp.data_vars)[0]].values.squeeze())[0])
+        except Exception as e:  # noqa: BLE001
+            log.warning(f"{pattern} unavailable ({e}); left empty")
+            df[col] = np.nan
     base = _base_row(model, source_type, run_init_time, lead_time_hours, site_id)
     for k, v in base.items():
         df[k] = v
@@ -172,7 +199,7 @@ def extract_surface(H: Herbie, model: str, source_type: str, run_init_time: date
         [
             "model", "source_type", "run_init_time", "valid_time", "lead_time_hours",
             "site_id", "lat", "lon", "pressure_level_hpa",
-            "wind_speed", "wind_direction", "captured_at",
+            "wind_speed", "wind_direction", "surface_pressure_pa", "surface_height_m", "temperature_2m_k", "captured_at",
         ]
     ]
 
@@ -248,7 +275,27 @@ def pull_actual(saturday: date, site_id: str = "hutto") -> pd.DataFrame | None:
         return None
     df = pd.concat(frames, ignore_index=True)
     df.to_parquet(out_path)
+    write_actual_levels(df, saturday, site_id)
     return df
+
+
+ACTUAL_LEVEL_COLUMNS = ["valid_time", "pressure_level_hpa", "temperature_k", "geopotential_height_m",
+                        "surface_pressure_pa", "surface_height_m", "temperature_2m_k"]
+
+
+def write_actual_levels(df: pd.DataFrame, saturday: date, site_id: str):
+    """The raw actual parquet is gitignored (it lives on the cron runner), so
+    the temperature/height part is also written, small, next to the committed
+    live captures: pipeline/data/<site>/live/<date>/actual_levels.parquet.
+    Wind stays where it already is (points_history.json's actual_wind_profile).
+    Skipped for pulls made before TMP/HGT were extracted."""
+    cols = [c for c in ACTUAL_LEVEL_COLUMNS if c in df.columns]
+    if "temperature_k" not in cols or df["temperature_k"].isna().all():
+        return None
+    out = Path(config.DATA_DIR) / site_id / "live" / str(saturday) / "actual_levels.parquet"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df[cols].to_parquet(out)
+    return out
 
 
 def pull_forecast(saturday: date, model_key: str, lead_days: int, site_id: str = "hutto") -> pd.DataFrame | None:

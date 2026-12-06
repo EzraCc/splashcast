@@ -46,17 +46,24 @@ showed about 330 ft between it and `std_atm_ft()` (CHANGELOG, "Info-hint states 
 ## Tasks
 - [x] Phase 1: experiment on 3 dates × 3 hours × 3 apogees × 2 presets; altimeter check on Pawhuska
 - [x] Decide the altitude frame: Baro/GPS toggle (2026-12-06)
-- [ ] Cron pullers: pull temperature and geopotential height for future captures: Open-Meteo `temperature_<lvl>hPa` and
+- [x] Cron pullers: pull temperature and geopotential height for future captures (2026-12-06; HRRR levels committed as `live/<date>/actual_levels.parquet`): Open-Meteo `temperature_<lvl>hPa` and
       `geopotential_height_<lvl>hPa`; HRRR TMP and HGT (same GRIB, plus PRES/HGT surface)
-- [ ] Backfill existing dates: Open-Meteo historical-forecast API (forecast captures), NOAA archive re-pull (HRRR actuals)
+- [x] ~~Backfill existing dates~~ Dropped 2026-12-06 (user): no historical pulls; temperature and height
+      are captured going forward only. Scope had been 380 forecast captures (60 site/target dates, from
+      2026-04-02) and 45 HRRR-actual dates.
+- [x] Graceful degradation in the pullers (2026-12-06): Open-Meteo retries once without the per-level
+      fields if a request is rejected; HRRR falls back to wind only and leaves NaN; no
+      `actual_levels.parquet` without temperature. Tested both by forcing failures.
 - [ ] Place levels at real heights (`build_profile_single()`, `build_actual_profile()`, app.js
-      mirror), with a per-hour, per-model fallback to `std_atm_ft()` when heights are missing
+      mirror), with a per-hour, per-model fallback to `std_atm_ft()` when heights are missing. That is
+      every capture before 2026-12-06, so the fallback is the normal path for all history; the Baro/GPS
+      toggle must say when it has no temperature data for a date (and do nothing there).
 - [ ] Baro altitudes from real flights: convert to true height with the HRRR temperature profile
       (or keep everything in pressure altitude, per the frame decision)
 - [ ] Density scaling of descent rates from the real temperature (`descent_rate_at()` uses ISA
       density; +15 °C is about 5% thinner air, about 2.5% faster descent). Second order; measure first.
-- [ ] Re-pull the HRRR actuals for past flight dates with TMP/HGT; re-score the 8 flights and the
-      accuracy table
+- [ ] ~~Re-pull the HRRR actuals for past flight dates~~ (dropped 2026-12-06, no historical pulls); re-score
+      flights flown after 2026-12-06 once they have temperature data
 - [ ] Toggle UI (Baro | GPS) with an info button, specs.json section, permalink param
 - [ ] Read the sim-apogee code (rocketry result + typed apogee) before deciding its frame
 - [ ] Inversions: test once temperature per level is stored (from the path-deltas write-up)
@@ -95,6 +102,9 @@ showed about 330 ft between it and `std_atm_ft()` (CHANGELOG, "Info-hint states 
 - Order: push and merge today's work, then pull the data. Update the cron pullers for future
   captures first, then backfill the existing dates (Open-Meteo historical-forecast API for forecasts,
   NOAA archive for HRRR actuals). The backfill may take a while.
+
+- 2026-12-06 (user): no historical backfill. Everything before 2026-12-06 keeps the standard-atmosphere
+  placement; the pullers must degrade gracefully when the new fields are missing.
 
 ## Detours
 - Script and cached GRIB subsets: `/tmp/claude-1000/s/655304375668/scratchpad/levels/` (not in the
