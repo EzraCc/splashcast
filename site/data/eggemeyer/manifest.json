@@ -1,6 +1,6 @@
 {
   "site_id": "eggemeyer",
-  "generated_at": "2026-12-13T13:35:47",
+  "generated_at": "2026-12-14T03:48:34",
   "site_geometry": {
     "site_px": [
       1704.5,
@@ -28,10 +28,10 @@
   "launch_dates": [
     {
       "target_date": "2026-12-19",
-      "capture_date": "2026-12-13",
-      "lead_days": 6,
-      "label": "Sat, Dec 19 (T-6)",
-      "data_path": "data/eggemeyer/live/2026-12-19/splash_zones_captured_2026-12-13.json",
+      "capture_date": "2026-12-14",
+      "lead_days": 5,
+      "label": "Sat, Dec 19 (T-5)",
+      "data_path": "data/eggemeyer/live/2026-12-19/splash_zones_captured_2026-12-14.json",
       "history_path": "data/eggemeyer/live/2026-12-19/points_history.json",
       "real_flight_paths": []
     },
