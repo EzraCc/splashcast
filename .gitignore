@@ -40,3 +40,7 @@ temp/
 # they were the only copy of a GPS track. Since 2026-12-04 the trimmed track is
 # published as the flight's standard KML and the analysis is rebuilt from it,
 # so both are committed (see README, "Standard flight KML").
+
+# Gust analysis downloads / derived caches (pipeline/gust_analysis/) -- re-fetchable;
+# the scripts and results/ tables are committed.
+pipeline/gust_analysis/cache/

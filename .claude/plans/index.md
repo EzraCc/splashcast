@@ -22,3 +22,4 @@
 | Page text pass + "How it works" specs | done | medium | refinement | plans-archive/page-text-and-specs.md | 2026-12-05 |
 | Model comparison (T-x vs T+1 / real flight, field 1 vs field 2) | done | high | new-feature | plans-archive/model-comparison.md | 2026-12-05 |
 | Real level heights + altimeter temperature error | in-progress | high | refinement | real-level-heights.md | 2026-12-06 |
+| Ground wind, gusts and RRFS | in-progress | high | new-feature | ground-wind-gusts.md | 2027-01-01 |

@@ -2,6 +2,28 @@
 
 Dated, terse log of notable changes. For the full design rationale and decision history, see [docs/spec.md](docs/spec.md).
 
+## 2027-01-01
+
+**Gust analysis scripts rebuilt in the repo (`pipeline/gust_analysis/`), plus a station-distance test**
+- The 2026-12-07/08 scripts lived only in the session scratchpad and were lost. Rebuilt from the plan's written method: `common.py` (loader, rolling baselines, observed choppiness), `fetch_asos1min.py`, `gust_factor_stats.py`, `backtest.py`, `shear.py`, `station_vs_site.py`, each writing a table to `results/`. Downloads go in `cache/` (gitignored). Analysis code lives in the repo from now on, even work in progress (user).
+- Reproduced on 2,175 rated launch site-hours (was 1,979): proposed rule precision 0.64 (same), catch rate 0.63 (was 0.70); Hutto 12-05 lit 11am-5pm vs observed choppy from 10am (same); 80 m shear trade-off 0.77 / 0.38 (was 0.75 / 0.42). Differences come from the rebuilt capture selection (shortest non-negative lead, same-day `_morning` snapshot wins, as in `splash_zones.py`).
+- Distance test (user idea): Open-Meteo historical forecasts at each site and at its 1-minute station, 13,583 paired hours. The station-point forecast matches station sustained wind better (error 2.15 → 1.63 mph) but barely ranks choppy hours better (per-site gain 0.00-0.07; distance vs gain 0.31 across 11 sites). Station exposure (Camp Mabry 16% choppy hours vs College Station 1.5%) outweighs distance. No site code changed.
+
+**Gust-frequency outlook for one site and date (`pipeline/gust_analysis/day_outlook.py`)**
+- First real use: Hutto 2027-01-02, asked for by the club. Per launch hour: model median and range of sustained and gust (fresh Open-Meteo pull plus the latest capture), the warning-light vote, and how choppy the 1-minute station actually was in past hours with a similar forecast (all stations, the site's own station alone, and our captures).
+- Hutto 01-02: light lit 9am-5pm; 10am-5pm median sustained 17-19.5 mph, gusts 28-32, 1-3 of 7 models at or over 20 mph sustained from noon. In 8 past days with similar forecasts, Camp Mabry had an 8+ mph spike in a median 70% of minutes (every such hour >= 30%).
+- Local pull first: local `main` was 62 cron commits behind; fast-forwarded (data only, no overlap with uncommitted edits).
+
+**Follow-up: gust result tables regenerated after pulling captures through Dec 29**
+- `results/` now covers valid times to 2026-12-29 (was 12-14): 2,467 rated launch site-hours (was 2,175). Proposed rule precision 0.61, catch rate 0.64 (earlier today: 0.64 / 0.63). The Hutto 01-02 outlook file is left as run, a record of what was reported.
+
+## 2026-12-07
+
+**Investigation: near-ground wind per model, RRFS, gust factor by model and hour (no code change)**
+- 80 m wind is available from GFS, ECMWF, GEM, ICON, ARPEGE, HRRR and RRFS; we store it only for NBM. NBM's 120/180 m (requested in `config.LIVE_NBM_HEIGHTS_M`) come back null. The first pressure level above ground sits 175-1,365 ft up, depending on model, site and weather.
+- RRFS is on the free API as `ncep_rrfs_conus` (about 84 h, hourly, all 18 levels, 80/100/120 m, gusts, temperature and height at each level; no precipitation probability).
+- Gust factor (gust/sustained, sustained of 5 mph or more, 308 captures): the median ranges from 1.35 (GEM) to 1.88 (ECMWF). GFS and HRRR peak overnight and are lowest mid-afternoon; ECMWF and ARPEGE peak in the afternoon. In launch hours GFS rises from 1.11 (Aug) to 1.53 (Dec) and HRRR from 1.25 to 1.75, while ECMWF, GEM, ICON and NBM stay flat. A single fixed threshold can't work across models. Details in the plan file.
+
 ## 2026-12-06
 
 **Pullers store temperature and geopotential height per pressure level (Open-Meteo and HRRR actuals); nothing reads them yet**
