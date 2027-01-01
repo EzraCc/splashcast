@@ -3873,6 +3873,24 @@ function windVaneHTML(directionDeg) {
   return `<span class="wind-vane" style="transform:rotate(${towardRounded}deg)" title="${towardRounded}&deg;">&uarr;</span>`;
 }
 
+// Shared by the bar cells and the line-chart preview (addWindLineRow()).
+// Own 4-column grid (Model | Sustained | Gust | Direction), same headed-grid
+// convention the rain cell's own .tt-rain-grid already uses (see
+// addRainCell()) -- per direction, easier to scan down one column at a time
+// than parsing "10 mph (G8) <arrow>" as one run-on string per model.
+function windTooltipHTML(vals, tooltipLabel) {
+  const rows = vals.map(({ m, speed, gust, direction }) => {
+    const isHigh = speed !== null && speed >= DATA.wind_nogo_mph;
+    return `<div class="tt-model-name">${modelNameHTML(m)}</div>` +
+      `<div class="tt-model-pct${isHigh ? ' pct-high' : ''}">${speed === null ? 'no data' : Math.round(speed) + ' mph'}</div>` +
+      `<div class="tt-model-pct">${gust === null ? '—' : Math.round(gust) + ' mph'}</div>` +
+      `<div class="tt-model-pct">${direction === null ? '—' : windVaneHTML(direction)}</div>`;
+  }).join('');
+  return '<div class="tt-wind-grid"><div class="tt-wind-head">Model</div><div class="tt-wind-head">Sustained</div>' +
+    `<div class="tt-wind-head">Gust</div><div class="tt-wind-head">Direction</div>${rows}</div>` +
+    `<div class="tt-cloud-footer" style="color:var(--text-muted);">${tooltipLabel} ground-level wind (10m AGL)</div>`;
+}
+
 function addWindCell(grid, cellData, tooltipLabel) {
   const cell = document.createElement('div');
 
@@ -3970,22 +3988,7 @@ function addWindCell(grid, cellData, tooltipLabel) {
   }
 
   cell.addEventListener('mousemove', evt => {
-    // Own 4-column grid (Model | Sustained | Gust | Direction), same
-    // headed-grid convention the rain cell's own .tt-rain-grid already
-    // uses (see addRainCell()) -- per direction, easier to scan down one
-    // column at a time than parsing "10 mph (G8) <arrow>" as one run-on
-    // string per model.
-    const rows = vals.map(({ m, speed, gust, direction }) => {
-      const isHigh = speed !== null && speed >= DATA.wind_nogo_mph;
-      return `<div class="tt-model-name">${modelNameHTML(m)}</div>` +
-        `<div class="tt-model-pct${isHigh ? ' pct-high' : ''}">${speed === null ? 'no data' : Math.round(speed) + ' mph'}</div>` +
-        `<div class="tt-model-pct">${gust === null ? '—' : Math.round(gust) + ' mph'}</div>` +
-        `<div class="tt-model-pct">${direction === null ? '—' : windVaneHTML(direction)}</div>`;
-    }).join('');
-    tooltip.innerHTML =
-      '<div class="tt-wind-grid"><div class="tt-wind-head">Model</div><div class="tt-wind-head">Sustained</div>' +
-      `<div class="tt-wind-head">Gust</div><div class="tt-wind-head">Direction</div>${rows}</div>` +
-      `<div class="tt-cloud-footer" style="color:var(--text-muted);">${tooltipLabel} ground-level wind (10m AGL)</div>`;
+    tooltip.innerHTML = windTooltipHTML(vals, tooltipLabel);
     tooltip.style.display = 'block';
     positionTooltip(evt);
   });
@@ -4024,6 +4027,219 @@ function addWindRow(grid) {
 
   DATA.hours.forEach(h => {
     addWindCell(grid, DATA.wind.hourly[h], hourAmPm(h));
+  });
+}
+
+// --- Wind mean ± SD chart (ground-wind-gusts plan; preview 2026-12-07,
+// reworked 2027-01-01) ------------------------------------------------------
+// Sits under the bar row for a side-by-side comparison; the bars stay until
+// the user picks one. One line per model (the first preview) was too many to
+// read, so this summarizes the models the legend has selected
+// (weatherPanelModels()) at every published hour (DATA.wind.hourly,
+// 8am-5pm), not just the panel's 5 checkpoint columns:
+//   - Sustained: mean across models, a dot per hour, and whiskers at ±1
+//     sample SD (n-1) showing how much the models disagree. An hour with one
+//     model gets a dot and no whisker; an hour with none is a gap in the
+//     line, never bridged. The lower whisker stops at 0 mph.
+//   - Gust: the same mean ± 1 SD, as a thinner dashed line with hollow dots
+//     (like the bars' hollow gust caps) and fainter whiskers, drawn under
+//     sustained so the two sets stay apart where they overlap. (First cut
+//     had no gust whiskers; user asked for them, 2027-01-01.)
+// Both are summary series, not models, so they use text inks, not a model
+// color; a two-item key sits in the row label.
+// Hovering an hour shows each model's own sustained (filled) and gust
+// (hollow) value as a small dot in its color along the whiskers, plus the stats and the shared per-model tooltip.
+// X uses the time slider's timeSliderMinMax() mapping, so each hour sits
+// under its column/tick. One mph axis with the 10/20 mph dashed reference
+// lines (same numbers as the bars' lines and tier breakpoints).
+let windLineTimeMarker = null; // set while the chart is on screen; called from updateTimeSliderUI()
+let windLineResizeObserver = null; // one at a time; each panel re-render replaces it
+const WIND_LINE_HEIGHT_PX = 150;
+
+function addWindLineRow(grid) {
+  const lab = document.createElement('div');
+  lab.className = 'weather-row-label wind-line-label';
+  // Key lives in the label column: end labels inside the plot would need a
+  // right margin, which would pull the hours out from under their columns.
+  const sw = (line, dot) => `<svg width="18" height="10" aria-hidden="true"><line x1="1" x2="17" y1="5" y2="5" class="${line}"/><circle cx="9" cy="5" r="3" class="${dot}"/></svg>`;
+  lab.innerHTML = 'Mean <span class="wind-line-sub">± 1 SD</span>' +
+    `<span class="wl-key">${sw('wl-mean', 'wl-mean-dot')} Sustained</span><span class="wl-key">${sw('wl-gust-mean', 'wl-gust-dot')} Gust</span>`;
+  grid.appendChild(lab);
+  grid.appendChild(document.createElement('div'));
+  grid.appendChild(document.createElement('div'));
+
+  const box = document.createElement('div');
+  box.className = 'wind-line-chart';
+  box.style.gridColumn = `span ${DATA.hours.length}`;
+  box.style.height = WIND_LINE_HEIGHT_PX + 'px';
+  grid.appendChild(box);
+
+  // Drawn at real pixel size (not a stretched viewBox, which would squash
+  // the round markers and text), redrawn whenever the box resizes.
+  if (windLineResizeObserver) windLineResizeObserver.disconnect();
+  let lastW = 0;
+  windLineResizeObserver = new ResizeObserver(() => {
+    const w = Math.round(box.clientWidth);
+    if (w > 0 && w !== lastW) { lastW = w; drawWindLines(box, w, WIND_LINE_HEIGHT_PX); }
+  });
+  windLineResizeObserver.observe(box);
+}
+
+// Mean and sample SD (n-1) of the non-null values; sd is null below 2 values.
+function windStats(values) {
+  const v = values.filter(x => x !== null);
+  if (!v.length) return null;
+  const mean = v.reduce((a, b) => a + b, 0) / v.length;
+  const sd = v.length > 1 ? Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (v.length - 1)) : null;
+  return { n: v.length, mean, sd, min: Math.min(...v), max: Math.max(...v) };
+}
+
+function drawWindLines(box, W, H) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs) => {
+    const e = document.createElementNS(NS, tag);
+    Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+    return e;
+  };
+  const hours = Object.keys(DATA.wind.hourly).map(Number).sort((a, b) => a - b);
+  const models = weatherPanelModels();
+  const cell = (h, m) => (DATA.wind.hourly[h] || {})[m] || { speed: null, gust: null, direction: null };
+  const stats = hours.map(h => ({
+    h,
+    speed: windStats(models.map(m => cell(h, m).speed)),
+    gust: windStats(models.map(m => cell(h, m).gust)),
+  }));
+
+  const [tMin, tMax] = timeSliderMinMax();
+  const plotW = W;
+  const x = minutes => ((minutes - tMin) / (tMax - tMin)) * plotW;
+  const top = 8, bottom = H - 16; // room for the hour labels underneath
+  // Scale to what's drawn (whisker tops, gust means), never below the bars'
+  // own 0-25 mph scale, rounded up to a 5 mph step.
+  let peak = WIND_BAR_MAX_MPH;
+  stats.forEach(s => {
+    if (s.speed) peak = Math.max(peak, s.speed.mean + (s.speed.sd || 0));
+    if (s.gust) peak = Math.max(peak, s.gust.mean + (s.gust.sd || 0));
+  });
+  const yMax = Math.ceil(peak / 5) * 5;
+  const y = mph => bottom - (Math.min(mph, yMax) / yMax) * (bottom - top);
+
+  box.innerHTML = '';
+  const svg = el('svg', { width: W, height: H, class: 'wind-line-svg', role: 'img',
+    'aria-label': `Ground wind, mean of ${models.length} models by hour, with plus or minus one standard deviation whiskers, and mean gust dashed` });
+  box.appendChild(svg);
+
+  // Reference lines + their labels, right-aligned in the empty strip past
+  // the last hour (at the left edge the 8am data point sits on them).
+  [10, DATA.wind_nogo_mph].forEach(mph => {
+    svg.appendChild(el('line', { x1: 0, x2: plotW, y1: y(mph), y2: y(mph), class: 'wl-ref' }));
+    const t = el('text', { x: plotW - 2, y: y(mph) - 2, class: 'wl-axis', 'text-anchor': 'end' });
+    t.textContent = mph === DATA.wind_nogo_mph ? `${mph} mph no-go` : `${mph}`;
+    svg.appendChild(t);
+  });
+  svg.appendChild(el('line', { x1: 0, x2: plotW, y1: bottom, y2: bottom, class: 'wl-base' }));
+
+  // Hour labels under the axis, every published hour; checkpoint hours bolder.
+  hours.forEach(h => {
+    const t = el('text', { x: x(h * 60), y: H - 3, class: 'wl-axis wl-hour' + (DATA.hours.includes(h) ? ' wl-hour-major' : '') });
+    t.textContent = hourAmPm(h).replace(/\s?([ap])m$/i, '$1');
+    svg.appendChild(t);
+  });
+
+  // Mean path for one key, split wherever no model reported.
+  const meanPath = key => {
+    let d = '', pen = false;
+    stats.forEach(s => {
+      if (!s[key]) { pen = false; return; }
+      d += `${pen ? 'L' : 'M'}${x(s.h * 60).toFixed(1)},${y(s[key].mean).toFixed(1)}`;
+      pen = true;
+    });
+    return d;
+  };
+
+  // Whiskers: ±1 SD, 6 px caps, drawn behind their own line and dots.
+  const CAP = 3;
+  const whiskers = (key, cls) => stats.forEach(s => {
+    if (!s[key] || s[key].sd === null) return;
+    const cx = x(s.h * 60);
+    const yHi = y(s[key].mean + s[key].sd), yLo = y(Math.max(0, s[key].mean - s[key].sd));
+    svg.appendChild(el('path', {
+      d: `M${cx},${yHi}V${yLo}M${cx - CAP},${yHi}h${CAP * 2}M${cx - CAP},${yLo}h${CAP * 2}`,
+      class: cls,
+    }));
+  });
+  const meanDots = (key, cls) => stats.forEach(s => {
+    if (!s[key]) return;
+    svg.appendChild(el('circle', { cx: x(s.h * 60), cy: y(s[key].mean), r: 4, class: cls }));
+  });
+
+  // Gust first, so sustained draws on top where the two meet. Gust dots are
+  // hollow, like the bars' hollow gust caps; its whiskers wear the fainter
+  // gust ink so the two sets stay apart where they overlap.
+  whiskers('gust', 'wl-whisker wl-whisker-gust');
+  const gustD = meanPath('gust');
+  if (gustD) svg.appendChild(el('path', { d: gustD, class: 'wl-gust-mean' }));
+  meanDots('gust', 'wl-gust-dot');
+
+  whiskers('speed', 'wl-whisker');
+  const speedD = meanPath('speed');
+  if (speedD) svg.appendChild(el('path', { d: speedD, class: 'wl-mean' }));
+  meanDots('speed', 'wl-mean-dot');
+
+  // Current slider time.
+  const nowLine = el('line', { y1: top, y2: bottom, class: 'wl-now' });
+  svg.appendChild(nowLine);
+  windLineTimeMarker = minutes => { const px = x(minutes); nowLine.setAttribute('x1', px); nowLine.setAttribute('x2', px); };
+  windLineTimeMarker(state.timeMinutes);
+
+  // Hover layer: crosshair at the nearest hour, each model's own sustained
+  // value as a small dot in its color, and the stats + per-model tooltip.
+  const hoverG = el('g', { class: 'wl-hover', visibility: 'hidden' });
+  const cross = el('line', { y1: top, y2: bottom, class: 'wl-cross' });
+  hoverG.appendChild(cross);
+  const dots = {};
+  models.forEach(m => {
+    dots[m] = {
+      speed: el('circle', { r: 4, class: 'wl-dot', fill: MODEL_COLORS_HEX[m] }),
+      gust: el('circle', { r: 3.5, class: 'wl-dot-gust', stroke: MODEL_COLORS_HEX[m] }),
+    };
+    hoverG.appendChild(dots[m].gust);
+    hoverG.appendChild(dots[m].speed);
+  });
+  svg.appendChild(hoverG);
+  const hit = el('rect', { x: 0, y: 0, width: W, height: H, fill: 'transparent' });
+  svg.appendChild(hit);
+
+  const fmt = v => Math.round(v);
+  const statLine = (label, s) => !s ? `${label}: no data` :
+    `${label}: <b>${fmt(s.mean)} mph</b>` + (s.sd === null ? ' (1 model)' : ` ± ${fmt(s.sd)} · range ${fmt(s.min)}–${fmt(s.max)}`);
+
+  hit.addEventListener('mousemove', evt => {
+    const rect = svg.getBoundingClientRect();
+    const px = evt.clientX - rect.left;
+    const i = stats.reduce((best, s, j) => Math.abs(x(s.h * 60) - px) < Math.abs(x(stats[best].h * 60) - px) ? j : best, 0);
+    const s = stats[i], hx = x(s.h * 60);
+    cross.setAttribute('x1', hx); cross.setAttribute('x2', hx);
+    models.forEach(m => {
+      ['speed', 'gust'].forEach(key => {
+        const v = cell(s.h, m)[key], d = dots[m][key];
+        if (v === null) { d.setAttribute('visibility', 'hidden'); return; }
+        d.setAttribute('visibility', 'visible');
+        d.setAttribute('cx', hx); d.setAttribute('cy', y(v));
+      });
+    });
+    hoverG.setAttribute('visibility', 'visible');
+    const n = s.speed ? s.speed.n : 0;
+    tooltip.innerHTML =
+      `<div class="tt-wind-stats"><div>${statLine('Sustained', s.speed)}</div><div>${statLine('Gust', s.gust)}</div>` +
+      `<div class="tt-wind-stats-note">Mean ± 1 SD across ${n} model${n === 1 ? '' : 's'}</div></div>` +
+      windTooltipHTML(models.map(m => ({ m, ...cell(s.h, m) })), hourAmPm(s.h));
+    tooltip.style.display = 'block';
+    positionTooltip(evt);
+  });
+  hit.addEventListener('mouseleave', () => {
+    hoverG.setAttribute('visibility', 'hidden');
+    hideTooltip();
   });
 }
 
@@ -4150,6 +4366,7 @@ function updateTimeSliderUI(sliderEls, timeMinutes) {
   const centerFromLeft = `calc(100% * ${frac})`;
   thumb.style.left = `calc(${centerFromLeft} - 9px)`;
   readout.style.left = centerFromLeft;
+  if (windLineTimeMarker) windLineTimeMarker(timeMinutes);
   readout.textContent = formatTimeLabel(timeMinutes);
   const hours = sliderRealHours();
   slider.setAttribute('aria-valuenow', String(Math.round(timeMinutes)));
@@ -4351,7 +4568,8 @@ function renderWeatherPanel() {
   // Right after Rain, not leading the panel any more -- per direction, it's
   // a ground-level reading (10m AGL), grouped with Rain/Temp's own
   // near-surface readings rather than sitting apart at the top.
-  if (DATA.wind) { addWindSectionHeading(grid); addWindRow(grid); }
+  windLineTimeMarker = null;
+  if (DATA.wind) { addWindSectionHeading(grid); addWindRow(grid); addWindLineRow(grid); }
   if (DATA.temperature) { addTempSectionHeading(grid); addTempRow(grid); }
 
   // No per-model color key here -- the main "Model" legend in the side

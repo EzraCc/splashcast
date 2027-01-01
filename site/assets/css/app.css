@@ -647,6 +647,34 @@
      the gray one did elsewhere. opacity keeps it reading as a reference
      line, not another data mark. */
   .chart-ref-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--text-primary); opacity: 0.3; pointer-events: none; }
+  /* Wind mean ± SD chart (addWindLineRow(), app.js) -- sits under the bars
+     for a side-by-side look; spans the hourly columns so its x axis lines
+     up with the time slider's ticks. Summary series, not models, so they
+     wear text inks (theme tokens: dark mode follows without its own rules);
+     only the hover dots carry model colors (inline, MODEL_COLORS_HEX).
+     Hierarchy: mean line strongest, whiskers a step back, gust mean
+     thinner/dashed/muted with hollow dots and fainter
+     whiskers, reference lines faintest. */
+  .wind-line-chart { position: relative; min-width: 0; align-self: stretch; }
+  .wind-line-svg { display: block; overflow: visible; }
+  .wind-line-sub { font-size: var(--fs-2xs); color: var(--text-muted); letter-spacing: 0.03em; white-space: nowrap; }
+  .wl-key { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: var(--fs-2xs); color: var(--text-secondary); font-weight: 400; white-space: nowrap; }
+  .wl-ref { stroke: var(--text-primary); stroke-opacity: 0.3; stroke-dasharray: 3 3; stroke-width: 1; }
+  .wl-base { stroke: var(--border); stroke-width: 1; }
+  .wl-axis { font-size: 10px; fill: var(--text-muted); }
+  .wl-hour { text-anchor: middle; }
+  .wl-hour-major { fill: var(--text-secondary); font-weight: 600; }
+  .wl-mean { fill: none; stroke: var(--text-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .wl-mean-dot { fill: var(--text-primary); stroke: var(--surface-1); stroke-width: 2; }
+  .wl-whisker { fill: none; stroke: var(--text-primary); stroke-opacity: 0.45; stroke-width: 1.5; stroke-linecap: round; }
+  .wl-gust-mean { fill: none; stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 4 3; stroke-linecap: round; }
+  .wl-whisker-gust { stroke: var(--text-secondary); stroke-opacity: 0.4; }
+  .wl-gust-dot { fill: var(--surface-1); stroke: var(--text-secondary); stroke-width: 1.5; }
+  .wl-key .wl-mean-dot { stroke: none; } /* the ring would cut the short key line into dashes */
+  .wl-now { stroke: var(--accent); stroke-width: 1.5; stroke-opacity: 0.7; }
+  .wl-cross { stroke: var(--text-primary); stroke-opacity: 0.35; stroke-width: 1; }
+  .wl-dot { stroke: var(--surface-1); stroke-width: 1.5; }
+  .wl-dot-gust { fill: var(--surface-1); stroke-width: 1.5; }
   /* "Pop" state: a majority of reporting models agree this layer/hour is
      >=50% covered (config.CLOUD_COVER_NOGO_PCT, Tripoli Unified Safety Code
      9-5/9-6) -- the safety-relevant threshold clubs actually watch for, not
@@ -1598,6 +1626,8 @@
   .tooltip .tt-wind-grid { display: grid; grid-template-columns: auto auto auto auto; column-gap: 12px; row-gap: 3px; }
   .tooltip .tt-wind-head { font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; text-align: right; }
   .tooltip .tt-wind-head:first-child { text-align: left; }
+  .tooltip .tt-wind-stats { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); line-height: 1.5; }
+  .tooltip .tt-wind-stats-note { font-size: var(--fs-2xs); color: var(--text-muted); }
 
   /* Real-flight info box: same fixed/positioned-at-cursor mechanism as
      .tooltip, but stays open once pinned (see realFlightPinned in app.js) --

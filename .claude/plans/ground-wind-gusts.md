@@ -289,6 +289,7 @@ Asked for by the club: will gust frequency make the day unflyable?
 - [x] Gust factor distribution per model and hour band from stored captures
 - [x] Threshold design researched: gap vs own normal + sustained >= 14 (see Resume here); user sign-off pending
 - [x] Line-chart preview under the bars, local only (2026-12-07)
+- [x] Preview reworked to mean ± 1 SD whiskers + dashed mean gust; per-model lines were too many (user, 2027-01-01)
 - [x] Rebuild analysis scripts in the repo (pipeline/gust_analysis/), not the scratchpad (user, 2027-01-01)
 - [x] Distance test: forecast at the airport vs forecast at the site, both against the airport's
       1-minute observations (user idea, 2027-01-01). Does station distance limit the rule's skill?
@@ -302,6 +303,9 @@ Asked for by the club: will gust frequency make the day unflyable?
 
 ## Decisions
 - Bars stay in place; a line version sits under them for comparison (user, 2026-12-07).
+- ~~Line version = one sustained line per model + min-max gust band~~ — superseded 2027-01-01: too many lines to be useful (user).
+- ~~Line version = mean of the selected models ± 1 sample SD whiskers, mean gust dashed without whiskers; per-model values on hover (user, 2027-01-01).~~ — superseded 2027-01-01: user wants gust whiskers too.
+- Line version = mean ± 1 sample SD whiskers for both sustained (solid, filled dots) and gust (dashed, hollow dots, fainter whiskers); per-model values on hover (user, 2027-01-01).
 - Gust factor stays hidden unless models broadly run above their own normal: a check-engine-light
   approach (user idea, 2026-12-07).
 - ~~Flag on gust factor (gust/sustained)~~ superseded 2026-12-08: it missed Dec 5; use the

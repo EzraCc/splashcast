@@ -17,7 +17,21 @@ Dated, terse log of notable changes. For the full design rationale and decision 
 **Follow-up: gust result tables regenerated after pulling captures through Dec 29**
 - `results/` now covers valid times to 2026-12-29 (was 12-14): 2,467 rated launch site-hours (was 2,175). Proposed rule precision 0.61, catch rate 0.64 (earlier today: 0.64 / 0.63). The Hutto 01-02 outlook file is left as run, a record of what was reported.
 
+**Follow-up: wind line preview reworked to mean ± 1 SD (supersedes the 2026-12-07 one-line-per-model preview below)**
+- User: six model lines were too many to read. The preview row (still under the bars, bars unchanged) now shows the mean sustained wind of the legend-selected models per published hour (8am-5pm): a 2 px line, a dot per hour, and whiskers at ±1 sample SD (n-1); lower whisker stops at 0 mph, one model = dot only, no models = gap. Mean gust is one thinner dashed line, no whiskers (two whisker sets collide in 150 px). The min-max gust band is gone.
+- Summary series wear text inks, not model colors; a two-item key (Sustained / Gust) sits in the row label, since end labels would need a right margin that breaks alignment with the time slider. Hover: each model's own value as a dot in its color at that hour, plus mean ± SD and range for sustained and gust above the usual per-model tooltip. Y scale fits whisker tops and gust means (min 0-25 mph). 10/20 mph reference labels moved to the right edge, off the 8am point.
+- Checked in Chromium, light and dark, Hutto 2027-01-02 and Hearne 2026-12-07: 10 whiskers and 10 mean dots each, no page errors. Hutto 1pm: sustained 19 ± 2 mph, gust 32 ± 2, 6 models. Not pushed.
+
+**Follow-up: gust gets ±1 SD whiskers too (supersedes "no whiskers" in the entry above)**
+- User asked. Gust mean now has the same ±1 sample SD whiskers, in the fainter gust ink (40% opacity), with hollow dots matching the bars' hollow gust caps; drawn under sustained so overlaps stay readable. Hover adds each model's gust as a hollow dot in its color. Y scale now fits gust mean + SD. Key swatches show the filled/hollow dot.
+- Checked in Chromium, light and dark, Hutto 2027-01-02 and Hearne 2026-12-07: 20 whiskers each, no page errors. Hearne 9-10am gust whiskers reach down toward the sustained line; still distinct by ink and dot style. Not pushed.
+
 ## 2026-12-07
+
+**Wind line-chart preview under the bars (local, for side-by-side comparison)**
+- User request (`ground-wind-gusts.md`): try lines instead of bars, keep the bars in place. New "Lines / preview" row under Wind: one 2 px sustained line per model in the model colors, across every published hour (8am-5pm, `DATA.wind.hourly`; the bars only show the 5 checkpoint columns). Gusts are one shaded band (lowest to highest model gust per hour), not 6 more lines.
+- Hover: crosshair at the nearest hour, markers, the nearest model's own gust as a dashed line (other lines dim), and the same tooltip the bars use (`windTooltipHTML()`, now shared). A vertical line follows the time slider. X uses `timeSliderMinMax()`, so hours sit under their columns. Y is mph from 0 to at least 25, rising in steps of 5 to fit the highest gust; dashed 10 mph and 20 mph no-go lines.
+- Checked in Chromium, light and dark, Argonia and Hearne 2026-12-07 captures: no page errors. On Hearne the band tops at the 31.5 mph ICON gust, so the scale goes to 35. Not pushed.
 
 **Investigation: near-ground wind per model, RRFS, gust factor by model and hour (no code change)**
 - 80 m wind is available from GFS, ECMWF, GEM, ICON, ARPEGE, HRRR and RRFS; we store it only for NBM. NBM's 120/180 m (requested in `config.LIVE_NBM_HEIGHTS_M`) come back null. The first pressure level above ground sits 175-1,365 ft up, depending on model, site and weather.
